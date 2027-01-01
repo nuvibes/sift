@@ -4,6 +4,7 @@ import { drilldown } from './drilldown.svelte';
 import DrilldownPage from './DrilldownPage.svelte';
 import Users from './Users.svelte';
 import { GRANTS_PAGE } from './Users.search';
+import { words } from '$lib/design/testing.svelte';
 
 const mocks = vi.hoisted(() => ({
 	get: vi.fn(),
@@ -68,8 +69,6 @@ async function draw(users = [GUEST, OTHER]) {
 	];
 	await settle();
 }
-
-const words = (one: Element) => (one.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim();
 
 async function choose(verb: string, username = 'wren') {
 	await vi.waitFor(() => {

@@ -8,6 +8,7 @@ import { imports } from '$lib/library/imports.svelte';
 import codepoints from '$lib/generated/icon-codepoints.json';
 import { rail } from './rail-state.svelte';
 import { noServerAt } from '../../../test-setup';
+import { words } from '$lib/design/testing.svelte';
 
 noServerAt('/api/downloads/seen');
 
@@ -591,8 +592,6 @@ describe('the Downloads row marks its outcomes as seen', () => {
 		instance = mount(Rail, { target: host });
 		flushSync();
 	}
-
-	const words = (row: Element) => (row.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim();
 
 	async function openMenuOf(id: string): Promise<HTMLElement[]> {
 		const trigger = host

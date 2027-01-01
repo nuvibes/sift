@@ -4,6 +4,7 @@ import { flushSync, mount, unmount } from 'svelte';
 import LibraryScreen from './LibraryScreen.svelte';
 import { session, type Viewer } from '$lib/shell/session.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
+import { words } from '$lib/design/testing.svelte';
 
 let host: HTMLElement;
 let mounted: Record<string, unknown> | null = null;
@@ -98,9 +99,6 @@ async function open() {
 	mounted = mount(LibraryScreen, { target: host });
 	await settle();
 }
-
-const words = (row: Element | null | undefined) =>
-	(row?.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim();
 const menuRows = () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
 const badge = () => host.querySelector('.marks [role="img"]')?.getAttribute('aria-label');
 

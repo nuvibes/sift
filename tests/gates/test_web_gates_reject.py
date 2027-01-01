@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
+from collections import Counter
 from pathlib import Path
 
 import pytest
 
-from tests.gates.client_copy import ClientCopy
+from tests.gates.client_copy import FRONTEND, ClientCopy
 
 pytestmark = [pytest.mark.gate]
 
@@ -838,3 +840,236 @@ def test_a_portal_with_no_aim_is_caught(client: ClientCopy) -> None:
 
     with client.planted(plant, aimed):
         assert "GateFixturePortal" not in client.run("check_bits_first.js").stderr
+
+
+def _capped(rules: str) -> str:
+    return f"<div class='capped'>x</div>\n\n<style>\n{rules}\n</style>\n"
+
+
+@pytest.mark.parametrize(
+    "rules",
+    [
+        ".capped { max-block-size: 20vh; }",
+        ".capped { max-height: 200px; display: grid; }",
+        ".other :global(.scroll-root) { max-block-size: 9px; }\n.capped { max-height: 9px; }",
+    ],
+)
+def test_a_capped_box_that_spills_is_caught(client: ClientCopy, rules: str) -> None:
+    with client.planted(SOURCE / "routes" / "GateFixtureCapped.svelte", _capped(rules)):
+        answer = client.run("check_capped_scroller.js")
+    assert answer.returncode == 1, "the gate passed a capped box that says nothing of its overflow"
+    assert "GateFixtureCapped.svelte  .capped" in answer.stderr
+
+
+@pytest.mark.parametrize(
+    "rules",
+    [
+        ".capped { max-block-size: 20vh; overflow: auto; }",
+        ".capped { max-block-size: 20vh; grid-template-rows: minmax(0, 1fr); }",
+        ".capped { max-block-size: none; }",
+        ".capped { max-block-size: 100%; object-fit: contain; }",
+        ".capped { max-block-size: 100%; aspect-ratio: 1; }",
+        ".capped { max-block-size: 9lh; resize: none; }",
+        ".capped :global(.scroll-root) { max-block-size: 20vh; }",
+        ".capped :global(.ui-menu) { max-block-size: 20vh; }",
+        ".capped img { max-block-size: 20vh; }",
+    ],
+)
+def test_a_capped_box_that_cannot_spill_is_not_reported(client: ClientCopy, rules: str) -> None:
+    with client.planted(SOURCE / "routes" / "GateFixtureHeld.svelte", _capped(rules)):
+        answer = client.run("check_capped_scroller.js")
+    assert "GateFixtureHeld" not in answer.stderr
+
+
+def test_a_rating_printed_as_a_number_is_caught(client: ClientCopy) -> None:
+    plant = SOURCE / "routes" / "GateFixtureRating.svelte"
+    handed = (
+        "<script lang='ts'>\n\tlet { file, rating } = $props();\n</script>\n"
+        "<RatingChip {rating} value={file.rating} onpick={() => (rating > 3 ? 1 : 2)} />\n"
+        "{#if file.rating}<p>{file.rating ? 'Rated' : 'Not rated'} {ratingWords(file.rating)}</p>{/if}\n"
+    )
+    for printed in (
+        "{file.rating}",
+        "{rating ?? 0}",
+        "{`${file.rating} of 5`}",
+        "{file.rating / 2}",
+    ):
+        with client.planted(plant, f"{handed}<p>Rated {printed}</p>\n"):
+            answer = client.run("check_handrolled.js")
+        assert answer.returncode == 1, f"the gate passed {printed}, a rating out of ten"
+        assert "1x  routes/GateFixtureRating.svelte" in answer.stderr
+
+    with client.planted(plant, handed):
+        assert "GateFixtureRating" not in client.run("check_handrolled.js").stderr
+
+
+def test_a_second_strip_of_the_icon_letters_is_caught(client: ClientCopy) -> None:
+    plant = SOURCE / "lib" / "components" / "common" / "GateFixtureLetters.test.ts"
+    for letters in (r"/[\uE000-\uF8FF]/g", r"/[\u{E000}-\u{F8FF}]/gu"):
+        with client.planted(
+            plant, f"export const read = (a: string) => a.replace({letters}, '');\n"
+        ):
+            answer = client.run("check_handrolled.js")
+        assert answer.returncode == 1, "the gate passed a second strip of the icon letters"
+        assert "GateFixtureLetters" in answer.stderr
+
+
+def test_a_module_a_component_shadows_is_caught(client: ClientCopy) -> None:
+    beside = SOURCE / "routes"
+    with (
+        client.planted(beside / "GateFixtureShadow.svelte", "<p>x</p>\n"),
+        client.planted(beside / "gateFixtureShadow.svelte.ts", "export const a = 1;\n"),
+    ):
+        answer = client.run("check_case_collisions.js")
+    assert answer.returncode == 1, "the gate passed a module a case-blind disk reads as a component"
+    assert "gateFixtureShadow.svelte.ts" in answer.stderr
+
+
+def test_an_each_keyed_on_a_constant_is_caught(client: ClientCopy) -> None:
+    plant = SOURCE / "routes" / "GateFixtureKeyed.svelte"
+    keyed = "{{#each [1] as one, at ({key})}}<p>{{one}}</p>{{/each}}\n"
+
+    with client.planted(plant, keyed.format(key="one.id ?? 'nameless'")):
+        answer = client.run("check_keyed_each_is_unique.js")
+    assert answer.returncode == 1, "the gate passed a key two rows can share"
+    assert "GateFixtureKeyed" in answer.stderr
+
+    with client.planted(plant, keyed.format(key="`${at}:${one.id ?? 'nameless'}`")):
+        assert client.run("check_keyed_each_is_unique.js").returncode == 0
+
+
+def test_a_rule_only_a_spread_keeps_alive_is_caught(client: ClientCopy) -> None:
+    plant = SOURCE / "routes" / "GateFixtureSpread.svelte"
+    body = (
+        "<script lang='ts'>\n\tlet { ...rest } = $props();\n</script>\n"
+        '<div class="worn" {...rest}>x</div>\n\n'
+        "<style>\n\t.worn {\n\t\tcolor: var(--sift-ink);\n\t}\n"
+        "\t.never-written {\n\t\tcolor: var(--sift-ink);\n\t}\n</style>\n"
+    )
+    with client.planted(plant, body):
+        answer = client.run("check_no_dead_css_under_a_spread.js")
+    assert answer.returncode == 1, "the gate passed a rule nothing wears"
+    assert "GateFixtureSpread.svelte: .never-written" in answer.stderr
+    assert "GateFixtureSpread.svelte: .worn" not in answer.stderr
+
+
+def test_a_build_that_reaches_off_the_machine_is_caught(client: ClientCopy) -> None:
+    built = Path("..") / "src" / "sift" / "web" / "index.html"
+    nothing = client.run("check_no_external_refs.js")
+    assert nothing.returncode == 1, "the gate passed with no build to read"
+    assert "nothing to check" in nothing.stderr
+
+    for reaching in (
+        '<script src="https://cdn.example/a.js"></script>',
+        "<style>@import 'https://cdn.example/a.css';</style>",
+        "<p>fonts.googleapis.com</p>",
+    ):
+        with client.planted(built, f"<html>{reaching}</html>\n"):
+            answer = client.run("check_no_external_refs.js")
+        assert answer.returncode == 1, f"the gate passed {reaching}"
+
+    with client.planted(built, '<html><script src="/a.js"></script></html>\n'):
+        assert client.run("check_no_external_refs.js").returncode == 0
+
+
+def test_a_line_under_the_last_row_of_a_pane_is_caught(client: ClientCopy) -> None:
+    plant = SOURCE / "lib" / "settings-ui" / "GateFixtureLine.svelte"
+    drawn = "<div class='row'>x</div>\n\n<style>\n\t{rule} {{\n\t\t{edge}: 1px solid red;\n\t}}\n</style>\n"
+
+    with client.planted(plant, drawn.format(rule=".row", edge="border-block-end")):
+        answer = client.run("check_row_lines.js")
+    assert answer.returncode == 1, "the gate passed a line no second row stands under"
+    assert "GateFixtureLine" in answer.stderr
+
+    with client.planted(plant, drawn.format(rule=".row + .row", edge="border-block-start")):
+        assert client.run("check_row_lines.js").returncode == 0
+
+
+def test_a_setting_read_and_never_followed_is_caught(client: ClientCopy) -> None:
+    plant = SOURCE / "lib" / "GateFixtureReads.ts"
+    reads = "import {{ {names} }} from '$lib/settings-ui/settings';\nvoid fetchSettingValues;\n"
+
+    with client.planted(plant, reads.format(names="fetchSettingValues")):
+        answer = client.run("check_settings_followed.js")
+    assert answer.returncode == 1, "the gate passed a screen that is never told of a new setting"
+    assert "GateFixtureReads" in answer.stderr
+
+    with client.planted(plant, reads.format(names="fetchSettingValues, onSettingsSaved")):
+        assert client.run("check_settings_followed.js").returncode == 0
+
+
+def test_a_name_on_a_pane_the_search_cannot_find_is_caught(client: ClientCopy) -> None:
+    plant = SOURCE / "lib" / "settings-ui" / "GateFixtureUnfound.svelte"
+    body = (
+        "<script lang='ts'>\n"
+        "\timport LabelledRow from '$lib/components/common/LabelledRow.svelte';\n"
+        "</script>\n\n"
+        '<LabelledRow label="A name no search declares">x</LabelledRow>\n'
+    )
+    with client.planted(plant, body):
+        answer = client.run("check_settings_search_covers_panes.js")
+    assert answer.returncode == 1, "the gate passed a setting nobody can search for"
+    assert 'GateFixtureUnfound.svelte:5  "A name no search declares"' in answer.stderr
+
+
+@pytest.mark.parametrize(
+    ("license_said", "answers"),
+    [("MIT", 0), ("(MIT OR SSPL-1.0)", 0), ("(MIT AND SSPL-1.0)", 1), ("SSPL-1.0", 1), (None, 1)],
+)
+def test_a_package_whose_license_forbids_it_is_caught(
+    tmp_path: Path, license_said: str | None, answers: int
+) -> None:
+    package = {"name": "gate-fixture", "version": "1.0.0"}
+    if license_said:
+        package["license"] = license_said
+    held = tmp_path / "node_modules" / "gate-fixture"
+    held.mkdir(parents=True)
+    (held / "package.json").write_text(json.dumps(package), encoding="utf-8")
+    (tmp_path / "package.json").write_text(
+        json.dumps({"name": "x", "version": "1.0.0", "dependencies": {"gate-fixture": "1.0.0"}}),
+        encoding="utf-8",
+    )
+    (tmp_path / "scripts").mkdir()
+    for name in ("check_licenses.js", "spawn-tool.js"):
+        body = (FRONTEND / "scripts" / name).read_text(encoding="utf-8")
+        (tmp_path / "scripts" / name.replace(".js", ".mjs")).write_text(
+            body.replace("./spawn-tool.js", "./spawn-tool.mjs"), encoding="utf-8"
+        )
+    answer = ClientCopy(tmp_path).run("check_licenses.mjs")
+    assert answer.returncode == answers, answer.stderr
+    assert ("gate-fixture@1.0.0" in answer.stderr) is bool(answers)
+
+
+def untested(scripts: dict[str, str], tests: str) -> list[str]:
+    parts = {name: set(re.findall(r"\./lib/([\w-]+)\.js", text)) for name, text in scripts.items()}
+    used = Counter(part for of_one in parts.values() for part in of_one)
+    return [
+        name
+        for name, of_one in parts.items()
+        if name not in tests
+        and not any(used[part] == 1 and f"lib/{part}" in tests for part in of_one)
+    ]
+
+
+def test_every_gate_has_a_test_that_names_it() -> None:
+    scripts = {
+        path.name: path.read_text(encoding="utf-8")
+        for path in sorted((FRONTEND / "scripts").glob("check_*.js"))
+    }
+    tests = [*Path(__file__).parent.glob("test_*.py"), *(FRONTEND / SOURCE).rglob("*.test.ts")]
+    assert len(scripts) > 50 and len(tests) > 500, "the walk found too little to answer"
+    missing = untested(scripts, "\n".join(path.read_text(encoding="utf-8") for path in tests))
+    assert not missing, (
+        "no test names these gates, so nothing shows that they can refuse. Plant the fault each is "
+        f"for, in this file, and see it refused: {missing}"
+    )
+
+
+def test_a_gate_no_test_names_is_found() -> None:
+    scripts = {
+        "check_named.js": "import { a } from './lib/tree.js';",
+        "check_by_its_part.js": "import { a } from './lib/own-part.js';",
+        "check_forgotten.js": "import { a } from './lib/tree.js';",
+    }
+    tests = 'client.run("check_named.js")\nimport { a } from "scripts/lib/own-part.js"; lib/tree.js'
+    assert untested(scripts, tests) == ["check_forgotten.js"]

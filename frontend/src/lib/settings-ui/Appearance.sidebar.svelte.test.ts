@@ -43,6 +43,7 @@ vi.mock('./TileMarksPicture.svelte', async () => ({
 
 import Appearance from './Appearance.svelte';
 import { TILE_SIZE_NOTE } from '$lib/settings-ui/SharingLegend.svelte';
+import { words } from '$lib/design/testing.svelte';
 
 const UNITS = 'records.units';
 
@@ -63,8 +64,6 @@ async function show() {
 	drawn = mount(Appearance, { target: host });
 	await settle();
 }
-
-const words = (one: Element) => (one.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim();
 const order = () =>
 	[...host.querySelectorAll<HTMLElement>('ul.rows li')].map((row) =>
 		row.classList.contains('rule')

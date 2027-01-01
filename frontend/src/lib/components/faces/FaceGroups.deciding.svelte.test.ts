@@ -4,6 +4,7 @@ import { flushSync, mount, unmount, tick } from 'svelte';
 import FaceGroups from './FaceGroups.svelte';
 import type { PileStatus } from '$lib/people/faces.svelte';
 import { noServerAt } from '../../../test-setup';
+import { words } from '$lib/design/testing.svelte';
 
 noServerAt('/api/creator-art', '/api/settings/interface');
 
@@ -97,8 +98,6 @@ async function render(status: PileStatus = 'open') {
 	mounted = mount(FaceGroups, { target: host, props: { status } }) as Record<string, unknown>;
 	await settle();
 }
-
-const words = (one: Element) => (one.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim();
 
 async function fromCardMenu(row: string) {
 	(host.querySelector('button[aria-label="More for this group"]') as HTMLButtonElement).click();

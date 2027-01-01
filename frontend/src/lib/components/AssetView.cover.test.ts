@@ -61,6 +61,7 @@ import { pictureUp } from '$lib/design/testing-picture';
 import { abLoop } from '$lib/player/loop.svelte';
 import { screenOffer, type Surface } from '$lib/remote/offer.svelte';
 import { commanded } from '$lib/shell/shortcuts';
+import { words } from '$lib/design/testing.svelte';
 
 vi.setConfig({ testTimeout: 30_000 });
 
@@ -134,12 +135,6 @@ async function open(props: Partial<ComponentProps<typeof AssetView>> = {}) {
 	await eventually(() => expect(host.querySelector('.stage')).not.toBeNull());
 	pictureUp(host);
 }
-
-const words = (node: Element | null | undefined) =>
-	(node?.textContent ?? '')
-		.replace(/[\uE000-\uF8FF]/g, '')
-		.replace(/\s+/g, ' ')
-		.trim();
 const labelled = (label: string) =>
 	[...host.querySelectorAll('button')].find(
 		(one) => (one.getAttribute('aria-label') ?? words(one)) === label

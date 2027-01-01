@@ -7,6 +7,7 @@ import { rereadInterfaceState } from '$lib/shell/interface-state.svelte';
 import { jobChanges, libraryChanges, recorded } from '$lib/library/changes.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
 import { pictureUp } from '$lib/design/testing-picture';
+import { words } from '$lib/design/testing.svelte';
 
 vi.mock('$lib/shell/session.svelte', () => ({ session: { isAdmin: true, canSave: false } }));
 vi.mock('$app/state', () => ({
@@ -858,10 +859,6 @@ describe("the fold on the file's own row", () => {
 	});
 });
 
-function words(one: Element): string {
-	return (one.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim();
-}
-
 describe('the sections under the picture', () => {
 	const KEYS = ['sift.file.fold.enrichment', 'sift.file.fold.record'];
 	beforeEach(() => KEYS.forEach((key) => localStorage.removeItem(key)));
@@ -950,7 +947,7 @@ describe('the sections under the picture', () => {
 describe('run task on the file', () => {
 	function row(named: string): HTMLElement | undefined {
 		return [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
-			(one) => (one.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim() === named
+			(one) => words(one) === named
 		);
 	}
 

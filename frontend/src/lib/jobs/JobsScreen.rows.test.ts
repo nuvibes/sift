@@ -6,6 +6,7 @@ import { toasts } from '$lib/shell/toasts.svelte';
 import type { Job, JobsPage } from './family';
 import { choreOf, passOf, range, record } from './testing-records';
 import JobsScreen from './JobsScreen.svelte';
+import { words } from '$lib/design/testing.svelte';
 
 function job(id: string, state: Job['state'], name: string, over: Partial<Job> = {}): Job {
 	return {
@@ -187,8 +188,6 @@ async function open(): Promise<void> {
 	await vi.waitFor(() => expect(host.textContent).toContain('kestrel-vane.mp4'));
 	flushSync();
 }
-
-const words = (one: Element) => (one.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim();
 
 async function fromOptions(starts: string, also = ''): Promise<void> {
 	const door = [...host.querySelectorAll<HTMLElement>('button')].find((one) =>

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount } from 'svelte';
 import { runNowVerb } from '$lib/grid/verbs';
 import VerbButtons from './VerbButtons.svelte';
+import { words } from '$lib/design/testing.svelte';
 
 let host: HTMLElement;
 
@@ -24,10 +25,6 @@ const GROUPS = [
 		passes: [{ key: 'faces', label: 'Faces', help: '' }]
 	}
 ];
-
-function words(row: Element): string {
-	return (row.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim();
-}
 
 function row(named: string): HTMLElement | undefined {
 	return [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(

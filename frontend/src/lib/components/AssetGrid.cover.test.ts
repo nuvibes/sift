@@ -96,6 +96,7 @@ import { session, type Viewer } from '$lib/shell/session.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
 import { swapMode } from '$lib/swap/mode.svelte';
 import { appearance } from '$lib/theme/appearance.svelte';
+import { words } from '$lib/design/testing.svelte';
 
 vi.setConfig({ testTimeout: 30_000 });
 
@@ -160,12 +161,6 @@ async function wall(props: Partial<ComponentProps<typeof AssetGrid>> = {}) {
 	});
 	if (server.total > 0) await eventually(() => expect(tile('a0')).not.toBeNull());
 }
-
-const words = (node: Element | null | undefined) =>
-	(node?.textContent ?? '')
-		.replace(/[\uE000-\uF8FF]/g, '')
-		.replace(/\s+/g, ' ')
-		.trim();
 const said = () => vi.mocked(toasts.show).mock.calls.map(([one]) => wordsOf(one));
 const tile = (id: string) => host.querySelector<HTMLElement>(`[data-tile-id="${id}"]`)!;
 const drawn = () =>

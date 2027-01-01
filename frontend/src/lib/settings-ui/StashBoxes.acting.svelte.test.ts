@@ -3,6 +3,7 @@ import { flushSync, mount, unmount } from 'svelte';
 import { api } from '$lib/api/client';
 import StashBoxes from './StashBoxes.svelte';
 import { KNOWN_BOXES } from './stash-boxes.svelte';
+import { words } from '$lib/design/testing.svelte';
 
 const A_BOX = {
 	id: 'b1',
@@ -53,8 +54,6 @@ async function type(box: HTMLInputElement, text: string) {
 	box.dispatchEvent(new Event('input', { bubbles: true }));
 	await settle(1);
 }
-
-const words = (one: Element) => (one.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim();
 
 async function submit(one: HTMLFormElement) {
 	one.requestSubmit();

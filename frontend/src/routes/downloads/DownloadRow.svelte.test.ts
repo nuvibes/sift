@@ -117,9 +117,7 @@ async function menu(): Promise<string[]> {
 	more?.click();
 	let rows: string[] = [];
 	await vi.waitFor(() => {
-		rows = [...document.querySelectorAll('[role="menuitem"]')].map((row) =>
-			(row.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim()
-		);
+		rows = [...document.querySelectorAll('[role="menuitem"]')].map((row) => words(row));
 		expect(rows.length).toBeGreaterThan(0);
 	});
 	return rows;

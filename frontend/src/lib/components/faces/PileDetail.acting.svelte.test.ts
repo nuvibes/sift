@@ -83,11 +83,10 @@ import { wordsOf, type ToastWords } from '$lib/components/common/toast-pieces';
 import { heldBoard } from '$lib/organize/organize.svelte';
 import PileDetail from './PileDetail.svelte';
 import { ApiError } from '$lib/api/client';
+import { words } from '$lib/design/testing.svelte';
 
 let host: HTMLElement;
 let mounted: Record<string, unknown> | null = null;
-
-const words = (row: Element) => (row.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim();
 const buttons = () => [...document.querySelectorAll<HTMLButtonElement>('button')];
 const tile = (id: string) => document.querySelector<HTMLElement>(`[data-tile-id="${id}"]`)!;
 const menuRows = () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];

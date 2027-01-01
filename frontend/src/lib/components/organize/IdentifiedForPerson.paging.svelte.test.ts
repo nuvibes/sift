@@ -72,11 +72,10 @@ vi.mock('$lib/api/client', async (importActual) => ({
 
 import { PRESS_HOLD_MS } from '$lib/components/common/tile-gesture.svelte';
 import IdentifiedForPerson from './IdentifiedForPerson.svelte';
+import { words } from '$lib/design/testing.svelte';
 
 let host: HTMLElement;
 let mounted: Record<string, unknown> | null = null;
-
-const words = (one: Element) => (one.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim();
 const tile = (id: string) => document.querySelector<HTMLElement>(`[data-tile-id="${id}"]`);
 const drawn = () =>
 	[...document.querySelectorAll('[data-tile-id]')].map((one) => one.getAttribute('data-tile-id'));

@@ -57,6 +57,7 @@ import { PRESS_HOLD_MS } from '$lib/components/common/tile-gesture.svelte';
 import type { PagerProps } from '$lib/components/common/Pager.svelte';
 import type { FaceGroup } from '$lib/people/faces.svelte';
 import FaceGroups from './FaceGroups.svelte';
+import { words } from '$lib/design/testing.svelte';
 
 function group(id: string, status = 'open') {
 	return {
@@ -69,8 +70,6 @@ function group(id: string, status = 'open') {
 
 let host: HTMLElement;
 let mounted: Record<string, unknown> | null = null;
-
-const words = (one: Element) => (one.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim();
 const cards = () => [...host.querySelectorAll<HTMLElement>('a.faces')];
 const pickedCount = () => host.querySelectorAll('a.faces.picked').length;
 const drawn = () => cards().map((one) => one.getAttribute('data-tile-id'));

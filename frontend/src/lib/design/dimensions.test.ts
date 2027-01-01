@@ -54,14 +54,15 @@ interface Offence {
 	text: string;
 }
 
-function declarations(body: string): { line: number; text: string }[] {
+function linesOf(body: string): { line: number; text: string }[] {
 	const withoutComments = body.replace(/\/\*[\s\S]*?\*\//g, (block) =>
 		block.replace(/[^\n]/g, ' ')
 	);
-	return withoutComments
-		.split('\n')
-		.map((text, index) => ({ line: index + 1, text }))
-		.filter((row) => row.text.includes(':'));
+	return withoutComments.split('\n').map((text, index) => ({ line: index + 1, text }));
+}
+
+function declarations(body: string): { line: number; text: string }[] {
+	return linesOf(body).filter((row) => row.text.includes(':'));
 }
 
 function allowed(file: string, list: readonly RegExp[]): boolean {
@@ -152,6 +153,53 @@ describe('floating chrome anchors to the app, not to the window', () => {
 			'A width measured against the window is measured against the rail as well.\n' +
 				offences.map((one) => `  ${one.file}:${one.line}  ${one.text}`).join('\n')
 		).toEqual([]);
+	});
+});
+
+describe('a layout is chosen by the room it has', () => {
+	const PHONE_LINE = new Set(
+		[
+			...readFileSync(join(SOURCE, 'lib/components/common/phone-width.svelte.ts'), 'utf8').matchAll(
+				/-width: (\d+)px/g
+			)
+		].map((match) => match[1])
+	);
+
+	const ofTheWindow = (body: string) =>
+		linesOf(body).filter(
+			({ text }) =>
+				/@media\b/.test(text) &&
+				[...text.matchAll(/width\s*(?::|[<>]=?)\s*(\d+(?:\.\d+)?)/g)].some(
+					(match) => !PHONE_LINE.has(match[1])
+				)
+		);
+
+	it('no @media asks a width but the phone line', () => {
+		const offences = sources().flatMap((path) =>
+			ofTheWindow(readFileSync(path, 'utf8')).map(({ line, text }) => ({
+				file: relative(SOURCE, path).replaceAll('\\', '/'),
+				line,
+				text: text.trim()
+			}))
+		);
+
+		expect(
+			offences,
+			'A width in @media is the width of the window, and the rail may be folded or not in the same\n' +
+				'window. Give the box that holds the layout `container-type: inline-size` and ask\n' +
+				'`@container (max-width: ...)`.\n' +
+				offences.map((one) => `  ${one.file}:${one.line}  ${one.text}`).join('\n')
+		).toEqual([]);
+	});
+
+	it.each([
+		['@media (max-width: 900px) {', 1],
+		['@media (width < 640px) {', 1],
+		['@media (max-width: 767px), (pointer: coarse) and (max-width: 1023px) {', 0],
+		['@media (pointer: coarse) and (max-height: 500px) {', 0],
+		['@container (max-width: 800px) {', 0]
+	])('%s', (query, found) => {
+		expect(ofTheWindow(`\t${query}\n\t\t.a {\n\t\t\tgap: 0;\n\t\t}\n\t}`)).toHaveLength(found);
 	});
 });
 

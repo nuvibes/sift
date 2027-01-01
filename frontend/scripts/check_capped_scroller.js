@@ -17,8 +17,8 @@ function hasACeiling(body) {
 	return false;
 }
 
-const ANCHORED_AT_THE_ROOT =
-	/\.[\w-]+[^{}]*:global\(\s*\.scroll-root\s*\)[^{}]*\{[^{}]*(?:max-block-size|max-height)\s*:/;
+const HAS_ITS_OWN_WAY =
+	/(?:^|[\s>(])(?:video|img|canvas|iframe|picture)(?![\w-])[^\s>]*$|\.(?:scroll-root|sheet|ui-menu)(?![\w-])[^\s>]*$/;
 
 function styleOf(source) {
 	const block = source.match(/<style[^>]*>([\s\S]*?)<\/style>/);
@@ -39,23 +39,22 @@ for (const path of await everySvelteFile(SOURCE)) {
 	const where = fromSource(path);
 	if (where === THE_SCROLLER) continue;
 	const source = await readFile(path, 'utf8');
-	if (!/<Scroller\b/.test(source)) continue;
 
 	const style = styleOf(source);
 	if (!style) continue;
-	if (ANCHORED_AT_THE_ROOT.test(style)) continue;
 
 	for (const [selector, body] of rules(style)) {
 		if (!hasACeiling(body)) continue;
 		if (/overflow(?:-block|-inline|-x|-y)?\s*:/.test(body)) continue;
 		if (/grid-template-rows\s*:/.test(body)) continue;
-		if (/^(?:video|img|canvas|iframe)\b/.test(selector)) continue;
+		if (/(?:^|[;\s])(?:object-fit|aspect-ratio|resize)\s*:/.test(body)) continue;
+		if (HAS_ITS_OWN_WAY.test(selector)) continue;
 		offenders.push(`${where}  ${selector.replace(/\s+/g, ' ')}`);
 	}
 }
 
 const complaint = await ratchet('capped-scroller', 'cappedWithoutAHeight', offenders.length, {
-	what: 'capped boxes around a Scroller with no height',
+	what: 'capped boxes that say nothing of their overflow',
 	instead:
 		'A `max-block-size` with no `overflow` beside it does not scroll, it SPILLS, and a ' +
 		'Scroller inside one lays out at its full content height and paints out of the box.\n' +

@@ -4,6 +4,7 @@ import AssetGrid from './AssetGrid.svelte';
 import { LOOP_SOURCE } from '$lib/grid/grid.svelte';
 import { handedFiles, handedLoops } from '$lib/theater/plays';
 import { showing } from '$lib/theater/wall.svelte';
+import { words } from '$lib/design/testing.svelte';
 
 const at = vi.hoisted(() => ({ url: new URL('http://localhost/loops') }));
 const who = vi.hoisted(() => ({ isAdmin: false, canSave: false }));
@@ -118,10 +119,6 @@ async function grid(extra: Record<string, unknown> = {}) {
 		props: { query: {}, title: 'Loops', empty: 'None', ...extra }
 	});
 	await settle();
-}
-
-function words(node: Element): string {
-	return (node.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim();
 }
 
 function pick(...places: number[]): void {

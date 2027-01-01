@@ -5,6 +5,7 @@ import { goto } from '$app/navigation';
 import FolderExplorer from './FolderExplorer.svelte';
 import { session, type Viewer } from '$lib/shell/session.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
+import { words } from '$lib/design/testing.svelte';
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn(), replaceState: vi.fn(), pushState: vi.fn() }));
 
@@ -66,7 +67,6 @@ async function settle(times = 6) {
 }
 
 const shown = () => [...host.querySelectorAll('.what')].map((one) => one.textContent?.trim());
-const words = (row: Element) => (row.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim();
 const menuRows = () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
 
 async function pressInMenuOf(name: string, row: string) {

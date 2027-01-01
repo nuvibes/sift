@@ -594,7 +594,7 @@ describe('on a phone', () => {
 		const acts = await bar();
 		const css = readFileSync('src/lib/components/AssetView.svelte', 'utf8');
 		const [, selector, body] =
-			/@media \(max-width: 350px\) \{\s*(\.acts\.fills [^{]+) \{([^}]+)\}/.exec(css) ?? [];
+			/@container \(max-width: 350px\) \{\s*(\.acts\.fills [^{]+) \{([^}]+)\}/.exec(css) ?? [];
 		const picked = selector.replace(/^\.acts\.fills :global\((.*)\)$/, '$1');
 
 		expect([...acts.querySelectorAll(picked)].map((one) => one.textContent?.trim())).toEqual([

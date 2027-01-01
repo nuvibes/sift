@@ -11,7 +11,7 @@ vi.mock('$lib/api/client', async (importOriginal) => ({
 	api: { get: mocks.get, post: mocks.post, del: mocks.del }
 }));
 
-import { reactiveProps, words as wordsOn } from '$lib/design/testing.svelte';
+import { reactiveProps, words as wordsOn, words as said } from '$lib/design/testing.svelte';
 import { imports } from '$lib/library/imports.svelte';
 import CookiesSheet from './CookiesSheet.svelte';
 import codepoints from '$lib/generated/icon-codepoints.json';
@@ -402,12 +402,7 @@ describe('the two asks', () => {
 
 		await press('More for Sunhollow');
 		const rows = [...document.querySelectorAll('[role="menuitem"]')];
-		const forget = rows.find((row) =>
-			(row.textContent ?? '')
-				.replace(/[\uE000-\uF8FF]/g, '')
-				.trim()
-				.startsWith('Delete')
-		);
+		const forget = rows.find((row) => said(row).startsWith('Delete'));
 		expect(forget, 'no Delete row in the menu').toBeTruthy();
 		(forget as HTMLElement).click();
 		await vi.advanceTimersByTimeAsync(0);

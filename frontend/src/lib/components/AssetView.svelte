@@ -794,7 +794,7 @@
 		inset-inline: 0;
 	}
 
-	@media (max-width: 350px) {
+	@container (max-width: 350px) {
 		.acts.fills :global(:is(.words, .btn:not(.mark-press) > .label)) {
 			position: absolute;
 			clip-path: inset(50%);

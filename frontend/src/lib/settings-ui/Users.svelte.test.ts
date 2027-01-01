@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick } from 'svelte';
 import Users from './Users.svelte';
 import { ONE_GUEST_EACH } from '$lib/library/sharing-marks';
+import { words as said } from '$lib/design/testing.svelte';
 
 const mocks = vi.hoisted(() => ({
 	get: vi.fn(),
@@ -64,7 +65,7 @@ async function openMenu(): Promise<void> {
 
 function action(words: string): HTMLElement | undefined {
 	return [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
-		(item) => item.textContent?.replace(/[\uE000-\uF8FF]/g, '').trim() === words
+		(item) => said(item) === words
 	);
 }
 

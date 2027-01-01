@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { COPY } from './Privacy.search';
 import Privacy from './Privacy.svelte';
+import { words } from '$lib/design/testing.svelte';
 
 const mocks = vi.hoisted(() => ({
 	session: { isAdmin: true },
@@ -89,8 +90,6 @@ async function show() {
 	drawn = mount(Privacy, { target: host });
 	await settle();
 }
-
-const words = (one: Element) => (one.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim();
 const said = () => mocks.show.mock.calls.map(([message]) => message);
 
 function buttonNamed(name: string): HTMLButtonElement | undefined {

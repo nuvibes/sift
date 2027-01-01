@@ -6,6 +6,7 @@ import { movable } from '$lib/library/movable.svelte';
 import { session, type Viewer } from '$lib/shell/session.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
 import { SvelteURL } from 'svelte/reactivity';
+import { words } from '$lib/design/testing.svelte';
 
 const LIBRARY = 312_027;
 
@@ -148,12 +149,6 @@ afterEach(() => {
 	toasts.clear();
 	vi.restoreAllMocks();
 });
-
-const words = (node: Element | null) =>
-	(node?.textContent ?? '')
-		.replace(/[\uE000-\uF8FF]/g, '')
-		.replace(/\s+/g, ' ')
-		.trim();
 const bar = () => words(host.querySelector('.bar'));
 const tiles = () => [...host.querySelectorAll<HTMLElement>('.placed')];
 const ringed = () => tiles().filter((tile) => tile.querySelector('.ring')).length;

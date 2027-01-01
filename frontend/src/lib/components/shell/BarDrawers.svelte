@@ -185,6 +185,7 @@
 		z-index: var(--z-bar-panel);
 		display: grid;
 		grid-template-rows: 0fr;
+		max-block-size: var(--panel-room, none);
 		transition: grid-template-rows var(--dur-base) var(--ease);
 	}
 

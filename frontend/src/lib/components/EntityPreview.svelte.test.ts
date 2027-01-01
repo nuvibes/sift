@@ -1,5 +1,6 @@
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { words } from '$lib/design/testing.svelte';
 
 const asked = vi.fn();
 vi.mock('$lib/api/client', () => ({
@@ -68,7 +69,7 @@ function counts(): Record<string, string> {
 	const out: Record<string, string> = {};
 	for (const one of document.querySelectorAll('.counts .count')) {
 		const tab = one.closest<HTMLElement>('[data-cell]')?.dataset.cell ?? '';
-		out[tab] = (one.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim();
+		out[tab] = words(one);
 	}
 	return out;
 }

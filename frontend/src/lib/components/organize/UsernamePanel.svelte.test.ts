@@ -60,6 +60,7 @@ import type { PagerProps } from '$lib/components/common/Pager.svelte';
 import UsernamePanel from './UsernamePanel.svelte';
 import { libraryChanges } from '$lib/library/changes.svelte';
 import { noServerAt } from '../../../test-setup';
+import { words as said } from '$lib/design/testing.svelte';
 
 noServerAt('/api/creator-art', '/api/settings/interface');
 
@@ -154,7 +155,7 @@ it('says the ID on the card when it is known', async () => {
 describe('who is this, answered in the people picker', () => {
 	function saying(row: Element): string {
 		const name = row.querySelector('.name');
-		return ((name ?? row).textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim();
+		return said(name ?? row);
 	}
 
 	function rows(): string[] {

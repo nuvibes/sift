@@ -774,7 +774,6 @@
 
 	.bar-row > :global(.drawer:not([data-side])) {
 		inset-block-start: calc(100% + var(--panel-clear));
-		max-block-size: var(--panel-room, none);
 	}
 
 	.bar.quiet {

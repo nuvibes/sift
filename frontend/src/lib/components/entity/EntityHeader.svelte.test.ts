@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { words as wordsOn } from '$lib/design/testing.svelte';
+import { words as wordsOn, words as said } from '$lib/design/testing.svelte';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import { reveal } from '$lib/shell/motion.svelte';
@@ -84,9 +84,7 @@ it('opens the rest of the record under More, inside the fold that moves', () => 
 		facts: createRawSnippet(() => ({ render: () => '<p class="probe-facts">Facts</p>' })),
 		record: createRawSnippet(() => ({ render: () => '<p class="probe-record">Record</p>' }))
 	});
-	const more = [...host.querySelectorAll('button')].find(
-		(one) => (one.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim() === 'Show more'
-	);
+	const more = [...host.querySelectorAll('button')].find((one) => said(one) === 'Show more');
 	vi.mocked(reveal).mockClear();
 	more?.click();
 	flushSync();

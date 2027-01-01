@@ -3,6 +3,7 @@ import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import RowMenu from './RowMenu.svelte';
 import type { Verb } from './verbs';
+import { words } from '$lib/design/testing.svelte';
 
 let host: HTMLElement;
 let instance: ReturnType<typeof mount> | null = null;
@@ -54,9 +55,7 @@ describe('the three-dot button', () => {
 		render({ verbs: VERBS, ids: ['r1'], label: 'More' });
 		host.querySelector('button')?.click();
 		await vi.waitFor(() => {
-			const rows = [...document.querySelectorAll('[role="menuitem"]')].map((row) =>
-				(row.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim()
-			);
+			const rows = [...document.querySelectorAll('[role="menuitem"]')].map((row) => words(row));
 			expect(rows).toEqual(['Scan now', 'Remove']);
 		});
 	});

@@ -69,6 +69,27 @@ if (typeof Element !== 'undefined' && typeof Element.prototype.getAnimations !==
 	};
 }
 
+if (typeof HTMLElement !== 'undefined' && !('inert' in HTMLElement.prototype)) {
+	Object.defineProperty(HTMLElement.prototype, 'inert', {
+		configurable: true,
+		enumerable: true,
+		get(this: HTMLElement): boolean {
+			return this.hasAttribute('inert');
+		},
+		set(this: HTMLElement, value: unknown) {
+			this.toggleAttribute('inert', Boolean(value));
+		}
+	});
+}
+
+if (typeof Document !== 'undefined' && !('fullscreenElement' in Document.prototype)) {
+	Object.defineProperty(Document.prototype, 'fullscreenElement', {
+		configurable: true,
+		enumerable: true,
+		get: () => null
+	});
+}
+
 if (typeof globalThis.ResizeObserver === 'undefined') {
 	globalThis.ResizeObserver = class {
 		observe(): void {}
@@ -131,11 +152,6 @@ export function refuseStrays(): void {
 
 globalThis.fetch = refuseTheNetwork as typeof fetch;
 
-afterEach(() => {
-	clearThePage();
-	refuseStrays();
-});
-
 const started = new Set<ReturnType<typeof setTimeout>>();
 
 function kept<Start extends typeof setTimeout | typeof setInterval>(start: Start): Start {
@@ -152,17 +168,37 @@ const stopTimer = globalThis.clearTimeout;
 globalThis.setTimeout = kept(globalThis.setTimeout);
 globalThis.setInterval = kept(globalThis.setInterval);
 
+// quirk: jsdom draws every frame from one interval of its own, and stops for good if only that is stopped
+const frames = new Set<number>();
+if (typeof globalThis.requestAnimationFrame === 'function') {
+	globalThis.requestAnimationFrame = new Proxy(globalThis.requestAnimationFrame, {
+		apply(target, self, given) {
+			const frame = Reflect.apply(target, self, given) as number;
+			frames.add(frame);
+			return frame;
+		}
+	});
+}
+
 export function stopTimers(): void {
+	for (const frame of frames) globalThis.cancelAnimationFrame(frame);
+	frames.clear();
 	for (const timer of started) stopTimer(timer);
 	started.clear();
 }
 
-const SCROLL_LOCK_CLEANUP_MS = 40;
-
-afterAll(async () => {
-	await new Promise((done) => setTimeout(done, SCROLL_LOCK_CLEANUP_MS));
+function leaveNothingRunning(): void {
+	clearThePage();
 	stopTimers();
+	// quirk: bits-ui gives the page its scrolling back from a timer, which has just been stopped
+	if (typeof document !== 'undefined') document.body?.removeAttribute('style');
 	refuseStrays();
+}
+
+afterEach(leaveNothingRunning);
+
+afterAll(() => {
+	leaveNothingRunning();
 	absent.clear();
 });
 

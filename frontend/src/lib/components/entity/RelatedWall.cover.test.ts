@@ -49,7 +49,7 @@ import { loadRelated, type RelatedRow } from '$lib/entity/related.svelte';
 import { forgetMeasurements } from '$lib/grid/cards.svelte';
 import { libraryChanges } from '$lib/library/changes.svelte';
 import { screenBar } from '$lib/components/shell/screen-bar.svelte';
-import { reactiveProps } from '$lib/design/testing.svelte';
+import { reactiveProps, words } from '$lib/design/testing.svelte';
 import { session, type Viewer } from '$lib/shell/session.svelte';
 
 vi.setConfig({ testTimeout: 20_000 });
@@ -109,12 +109,6 @@ function draw(showing: Props['showing'], extra: Partial<Props> = {}) {
 	flushSync();
 	return props;
 }
-
-const words = (node: Element | null | undefined) =>
-	(node?.textContent ?? '')
-		.replace(/[\uE000-\uF8FF]/g, '')
-		.replace(/\s+/g, ' ')
-		.trim();
 const cards = () => [...host.querySelectorAll('.card')];
 const card = (name: string) => cards().find((one) => words(one).includes(name))!;
 const labelled = (label: string) =>

@@ -1,4 +1,5 @@
 import { held, range, record } from '$lib/jobs/testing-records';
+import { words } from '$lib/design/testing.svelte';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
 import labelledRowSource from '$lib/components/common/LabelledRow.svelte?raw';
@@ -100,8 +101,8 @@ function item(named: string): HTMLElement {
 		...document.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemcheckbox"]')
 	].find(
 		(one) =>
-			(one.textContent ?? '')
-				.replace(/[\uE000-\uF8FF]|check_box\w*|schedule|play_arrow|checklist/g, '')
+			words(one)
+				.replace(/check_box\w*|schedule|play_arrow|checklist/g, '')
 				.trim() === named
 	);
 	if (!found) throw new Error(`no menu row "${named}"`);

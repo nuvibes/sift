@@ -3,6 +3,7 @@ import { flushSync, mount, unmount } from 'svelte';
 
 import FolderExplorer from './FolderExplorer.svelte';
 import { session, type Viewer } from '$lib/shell/session.svelte';
+import { words } from '$lib/design/testing.svelte';
 
 let host: HTMLElement;
 let mounted: Record<string, unknown> | null = null;
@@ -59,10 +60,6 @@ for (const name of ['setPointerCapture', 'releasePointerCapture', 'hasPointerCap
 	if (!(name in Element.prototype)) {
 		Object.defineProperty(Element.prototype, name, { value: () => false, writable: true });
 	}
-}
-
-function words(row: Element): string {
-	return (row.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim();
 }
 
 function menuRows(): string[] {

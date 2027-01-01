@@ -1456,11 +1456,7 @@ describe('a search that holds all the filters it can', () => {
 	});
 
 	it('stands its sentence at the foot where no line is kept for it', () => {
-		const narrow = SOURCE.slice(
-			SOURCE.indexOf(
-				'@media (max-width: 900px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px)'
-			)
-		);
+		const narrow = SOURCE.slice(SOURCE.indexOf('@container filters (max-width: 800px)'));
 		expect(narrow).toMatch(/\.says\.kept \{\s*order: 1;\s*inset-block: auto 0;/);
 		expect(SOURCE).toMatch(/\.says\.below \{\s*order: 1;\s*inset-block: auto 0;/);
 	});

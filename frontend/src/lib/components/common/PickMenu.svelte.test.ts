@@ -9,6 +9,7 @@ import Probe from './PickMenuInlineProbe.test.svelte';
 import menuRow from './ContextMenuItem.svelte?raw';
 import type { OnAlready, PickChoice, PickLanded, PickPage, Verb } from './verbs';
 import { forgetUse, noteUse, remembered } from '$lib/search/frequent.svelte';
+import { words as said } from '$lib/design/testing.svelte';
 
 const naming = vi.hoisted(() => ({ names: {} as Record<string, string> }));
 
@@ -161,9 +162,7 @@ const ANY_ROW = '.pick [role="menuitem"]:not([data-finish]), .pick [role="menuit
 const DONE = '.pick [data-finish]';
 
 function rows(): string[] {
-	return [...document.querySelectorAll(ANY_ROW)].map((row) =>
-		(row.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim()
-	);
+	return [...document.querySelectorAll(ANY_ROW)].map((row) => said(row));
 }
 
 function marks(): (string | null)[] {
@@ -175,9 +174,7 @@ function restLine(): string | null {
 }
 
 function rowSaying(words: string): HTMLElement {
-	const row = [...document.querySelectorAll(ANY_ROW)].find(
-		(one) => (one.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim() === words
-	);
+	const row = [...document.querySelectorAll(ANY_ROW)].find((one) => said(one) === words);
 	if (!(row instanceof HTMLElement)) throw new Error(`there is no row saying ${words}`);
 	return row;
 }
@@ -1055,7 +1052,7 @@ describe('the box at the bottom', () => {
 
 		const tail = [...document.querySelectorAll(`${ANY_ROW}, .pick .rest`)]
 			.slice(-2)
-			.map((one) => (one.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim());
+			.map((one) => said(one));
 		expect(tail[0]).toBe('51 more. Type to filter');
 		expect(tail[1]).toBe('Create person');
 	});

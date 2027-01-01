@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import AssetGrid from './AssetGrid.svelte';
 import { LOOP_SOURCE, MOST_SELECTED } from '$lib/grid/grid.svelte';
+import { words as said } from '$lib/design/testing.svelte';
 
 const LIBRARY = 1200;
 
@@ -139,10 +140,7 @@ function pickOne(): string[] {
 
 function barButton(words: string): HTMLButtonElement {
 	const found = [...host.querySelectorAll('.bar button')].find((one) =>
-		(one.textContent ?? '')
-			.replace(/[\uE000-\uF8FF]/g, '')
-			.trim()
-			.startsWith(words)
+		said(one).startsWith(words)
 	);
 	if (!(found instanceof HTMLButtonElement)) {
 		throw new Error(`no bar button saying ${words}, the bar says ${barWords()}`);
@@ -151,9 +149,7 @@ function barButton(words: string): HTMLButtonElement {
 }
 
 function barWords(): string {
-	return (host.querySelector('.bar')?.textContent ?? '(no bar)')
-		.replace(/[\uE000-\uF8FF]/g, '')
-		.trim();
+	return said(host.querySelector('.bar'));
 }
 
 async function favorite(): Promise<void> {
@@ -162,7 +158,7 @@ async function favorite(): Promise<void> {
 	const heart = await vi.waitFor(
 		() => {
 			const found = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
-				(one) => (one.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim() === 'Favorites'
+				(one) => said(one) === 'Favorites'
 			);
 			if (!found) throw new Error('no Favorites row in Add to');
 			return found;

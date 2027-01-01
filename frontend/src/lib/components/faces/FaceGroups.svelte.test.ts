@@ -8,6 +8,7 @@ import entityCard from '$lib/components/entity/EntityCard.svelte?raw';
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
 import type { PileStatus } from '$lib/people/faces.svelte';
 import { noServerAt } from '../../../test-setup';
+import { words as said } from '$lib/design/testing.svelte';
 
 noServerAt('/api/creator-art', '/api/settings/interface');
 
@@ -139,7 +140,7 @@ async function behindTheDoor(root: HTMLElement, words: string): Promise<HTMLElem
 	flushSync();
 	for (let turn = 0; turn < 4; turn += 1) await tick();
 	return [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((row) =>
-		(row.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').includes(words)
+		said(row).includes(words)
 	);
 }
 
@@ -169,7 +170,7 @@ describe('naming a pile', () => {
 
 	function saying(row: Element): string {
 		const name = row.querySelector('.name');
-		return ((name ?? row).textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim();
+		return said(name ?? row);
 	}
 
 	function rows(): string[] {

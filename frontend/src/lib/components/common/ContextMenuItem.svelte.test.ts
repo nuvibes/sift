@@ -4,6 +4,7 @@ import { applyStyles, removeStyles } from '$lib/design/testing-styles';
 import Probe from './ContextMenuItemProbe.test.svelte';
 import DressingProbe from './ContextMenuDressingProbe.test.svelte';
 import source from './ContextMenuItem.svelte?raw';
+import { words } from '$lib/design/testing.svelte';
 
 let host: HTMLElement;
 let instance: ReturnType<typeof mount> | null = null;
@@ -29,10 +30,6 @@ function render() {
 }
 
 afterEach(takeDown);
-
-function words(row: Element): string {
-	return (row.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim();
-}
 
 function rowsNamed(): string[] {
 	return [...document.querySelectorAll('[role="menuitem"]')].map(words);

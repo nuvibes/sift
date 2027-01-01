@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { everySvelteFile, fromSource, ratchet, SOURCE, withoutComments } from './lib/tree.js';
+import { everyFile, fromSource, ratchet, SOURCE, withoutComments } from './lib/tree.js';
 
 const PRIMITIVES = 'lib/components/common/';
 const DRAWN_ON_PURPOSE = 'routes/design/';
@@ -11,7 +11,54 @@ const EXCUSES = /WHY NOT SHARED:\s*([a-z-]+):/g;
 
 const TITLES = ['lib/components/shell/PageHeader.svelte', 'lib/settings-ui/SettingsTitle.svelte'];
 
+const RATINGS = [
+	'lib/components/common/RatingChip.svelte',
+	'lib/components/common/RatingChoices.svelte'
+];
+
+function textOf(source) {
+	const markup = source.replace(/<(script|style)\b[\s\S]*?<\/\1>/g, '');
+	let text = '';
+	let inTag = false;
+	let depth = 0;
+	for (let at = 0; at < markup.length; at += 1) {
+		const one = markup[at];
+		if (!inTag && one === '<' && /[a-zA-Z/]/.test(markup[at + 1] ?? '')) {
+			inTag = true;
+			depth = 0;
+		}
+		if (!inTag) text += one;
+		else if (one === '{') depth += 1;
+		else if (one === '}') depth -= 1;
+		else if (one === '>' && depth === 0) inTag = false;
+	}
+	return text;
+}
+
+function printedRatings(source) {
+	return [...textOf(source).matchAll(/\{\s*(?![#:/@])([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}/g)]
+		.map((match) => match[1].replace(/\w+\([^()]*\)/g, ''))
+		.filter((said) => /\brating\b(?!\s*(?:\?[^?.]|[=!<>]))/.test(said)).length;
+}
+
 const RULES = [
+	{
+		id: 'icon-letters',
+		what: 'a hand-written strip of the icon letters',
+		instead:
+			"import { words } from '$lib/design/testing.svelte': words(node) is what a person reads",
+		drawnBy: ['lib/design/testing.svelte.ts'],
+		inTests: true,
+		find: (source) => source.match(/\\u\{?E000\}?-/gi)?.length ?? 0
+	},
+	{
+		id: 'rating',
+		what: 'a rating printed as a number, which is stored out of ten',
+		instead:
+			"import RatingChip from '$lib/components/common/RatingChip.svelte': it draws the rating on the account's own scale",
+		drawnBy: RATINGS,
+		find: printedRatings
+	},
 	{
 		id: 'button',
 		what: 'a hand-rolled <button>',
@@ -89,13 +136,17 @@ const offenders = Object.fromEntries(RULES.map((rule) => [rule.id, []]));
 const excused = [];
 const malformed = [];
 
-for (const path of await everySvelteFile(SOURCE)) {
+for (const path of await everyFile(SOURCE, ['.svelte', '.ts'])) {
 	const where = fromSource(path);
-	if (where.startsWith(PRIMITIVES) || where.startsWith(DRAWN_ON_PURPOSE)) continue;
+	const aScreen =
+		where.endsWith('.svelte') &&
+		!where.startsWith(PRIMITIVES) &&
+		!where.startsWith(DRAWN_ON_PURPOSE);
+	const ofThisFile = RULES.filter((rule) => aScreen || rule.inTests);
 
 	const source = await readFile(path, 'utf8');
 	const excusedRules = new Set();
-	if (source.includes(SITE_IS_THE_ANSWER)) {
+	if (aScreen && source.includes(SITE_IS_THE_ANSWER)) {
 		const named = [...source.matchAll(EXCUSES)].map((one) => one[1]);
 		const markers = source.split(SITE_IS_THE_ANSWER).length - 1;
 		if (named.length !== markers || named.some((id) => !RULES.some((rule) => rule.id === id))) {
@@ -107,7 +158,7 @@ for (const path of await everySvelteFile(SOURCE)) {
 		}
 	}
 	const code = withoutComments(source);
-	for (const rule of RULES) {
+	for (const rule of ofThisFile) {
 		if (excusedRules.has(rule.id) || rule.drawnBy?.includes(where)) continue;
 		const found = rule.find(code);
 		if (found === 0) continue;

@@ -50,7 +50,7 @@ import PlayerHarness from './PlayerHarness.svelte';
 import TileControls from '$lib/components/TileControls.svelte';
 import type { SpriteSheet } from '$lib/player/trickplay';
 import type { FileFacts } from '$lib/player/facts';
-import { fileFacts } from '$lib/design/testing.svelte';
+import { fileFacts, words } from '$lib/design/testing.svelte';
 
 function layout(overrides: Partial<SpriteSheet> = {}): SpriteSheet {
 	return { columns: 6, rows: 3, tile_width: 160, frames: 15, ...overrides };
@@ -906,7 +906,6 @@ describe('the sizes it can be watched at', () => {
 		const choices = [
 			...(panel()?.querySelectorAll('[role="menuitemradio"]') ?? [])
 		] as HTMLElement[];
-		const words = (one: HTMLElement) => one.textContent?.replace(/[\uE000-\uF8FF]/g, '').trim();
 		expect(choices.map(words)).toEqual(['Original (2.1 GB)', '720p', '480p']);
 		expect(choices[0].getAttribute('aria-checked')).toBe('true');
 		expect(choices[1].getAttribute('aria-checked')).toBe('false');

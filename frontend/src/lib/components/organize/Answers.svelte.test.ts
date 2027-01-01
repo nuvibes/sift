@@ -4,6 +4,7 @@ import { applyStyles, removeStyles } from '$lib/design/testing-styles';
 import Answers, { type Answer } from './Answers.svelte';
 import groupSource from '../common/ContextMenuGroup.svelte?raw';
 import answersSource from './Answers.svelte?raw';
+import { words } from '$lib/design/testing.svelte';
 
 for (const name of ['setPointerCapture', 'releasePointerCapture', 'hasPointerCapture'] as const) {
 	if (!(name in Element.prototype)) {
@@ -21,8 +22,6 @@ afterEach(() => {
 });
 
 const run = () => {};
-
-const words = (row: Element) => (row.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim();
 
 async function open(rest: Answer[]) {
 	const host = document.createElement('div');

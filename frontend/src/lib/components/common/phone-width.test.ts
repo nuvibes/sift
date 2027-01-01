@@ -110,8 +110,7 @@ describe('the stylesheets ask it in the same words', () => {
 			);
 
 		expect(asked.length).toBeGreaterThan(80);
-		const columns = PHONE_WIDTH.replace('767px', '900px');
-		const known = [PHONE_WIDTH, DESK_WIDTH, SIDEWAYS_PHONE, columns];
+		const known = [PHONE_WIDTH, DESK_WIDTH, SIDEWAYS_PHONE];
 		expect(asked.filter(({ query }) => !known.includes(query))).toEqual([]);
 	});
 });

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import AssetGrid from './AssetGrid.svelte';
 import { MOST_SELECTED } from '$lib/grid/grid.svelte';
+import { words as said } from '$lib/design/testing.svelte';
 
 const LIBRARY = 1200;
 
@@ -125,17 +126,12 @@ async function grid() {
 }
 
 function barWords(): string {
-	return (host.querySelector('.bar')?.textContent ?? '(no bar)')
-		.replace(/[\uE000-\uF8FF]/g, '')
-		.trim();
+	return said(host.querySelector('.bar'));
 }
 
 function barButton(words: string): HTMLButtonElement {
 	const found = [...host.querySelectorAll('.bar button')].find((one) =>
-		(one.textContent ?? '')
-			.replace(/[\uE000-\uF8FF]/g, '')
-			.trim()
-			.startsWith(words)
+		said(one).startsWith(words)
 	);
 	if (!(found instanceof HTMLButtonElement)) throw new Error(`no ${words}: ${barWords()}`);
 	return found;

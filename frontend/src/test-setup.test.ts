@@ -110,6 +110,45 @@ describe('the timers a file leaves running', () => {
 	});
 });
 
+describe('a poll a test leaves running', () => {
+	const asked = vi.fn();
+
+	it('asks in its own test', async () => {
+		setInterval(asked, 1);
+		document.body.style.overflow = 'hidden';
+		await vi.waitFor(() => expect(asked).toHaveBeenCalled());
+	});
+
+	it('leaves a frame it asked for undrawn', () => {
+		requestAnimationFrame(asked);
+	});
+
+	it('does not ask in the next, and the page scrolls and draws again', async () => {
+		asked.mockClear();
+		await new Promise((done) => setTimeout(done, 30));
+		expect(asked).not.toHaveBeenCalled();
+		expect(document.body.style.overflow).toBe('');
+		const drew = vi.fn();
+		requestAnimationFrame(drew);
+		await vi.waitFor(() => expect(drew).toHaveBeenCalled());
+	});
+});
+
+describe('what jsdom leaves out and a browser answers', () => {
+	it('says a part is not inert, and writes the attribute when it is', () => {
+		const part = document.createElement('div');
+		expect(part.inert).toBe(false);
+		part.inert = true;
+		expect(part.hasAttribute('inert')).toBe(true);
+		part.removeAttribute('inert');
+		expect(part.inert).toBe(false);
+	});
+
+	it('says nothing fills the screen', () => {
+		expect(document.fullscreenElement).toBeNull();
+	});
+});
+
 describe('a component a test left on the page', () => {
 	const heard = vi.fn();
 

@@ -527,88 +527,94 @@
 	</FacetRows>
 	{#if says}<div class="limit under">{@render limits()}</div>{/if}
 {:else}
-	<BarPanel label="Filter by" row>
-		{#if head}
-			<div class="head">{@render head()}</div>
-		{/if}
-		{#if subject === 'asset' || says}
-			<div class="says" class:kept={says} class:below={subject !== 'asset'}>
-				{#if says}
-					<div class="limit">
-						{@render limits()}
-					</div>
-				{/if}
-			</div>
-		{/if}
-		<Hint heading="Earlier filters" sentence={from === 0 ? GREYED.firstFilters : ''}>
-			<Button
-				tone="ghost"
-				icon="chevron_left"
-				aria-label="Show previous filters"
-				disabled={from === 0}
-				onclick={() => pageBy(-COLUMNS)}
-			/>
-		</Hint>
+	<div class="room">
+		<BarPanel label="Filter by" row>
+			{#if head}
+				<div class="head">{@render head()}</div>
+			{/if}
+			{#if subject === 'asset' || says}
+				<div class="says" class:kept={says} class:below={subject !== 'asset'}>
+					{#if says}
+						<div class="limit">
+							{@render limits()}
+						</div>
+					{/if}
+				</div>
+			{/if}
+			<Hint heading="Earlier filters" sentence={from === 0 ? GREYED.firstFilters : ''}>
+				<Button
+					tone="ghost"
+					icon="chevron_left"
+					aria-label="Show previous filters"
+					disabled={from === 0}
+					onclick={() => pageBy(-COLUMNS)}
+				/>
+			</Hint>
 
-		<div {...pointing} class="columns">
-			{#each showing as facet, at (at)}
-				<section class="column">
-					<div class="asks">
-						<p class="picked">
-							{pickedCount(facet) > 0 ? `${pickedCount(facet)} chosen` : ''}
-						</p>
-						<Select
-							value={facet}
-							{options}
-							label="What this column shows"
-							{pins}
-							portalTo={stage.whatFillsTheWindow}
-							onValueChange={(next) => swap(at, next)}
-						>
-							{#snippet preview(option)}
-								{@const mark = markOf(option.value)}
-								{#if mark}
-									<Icon name={mark} size={16} />
-								{/if}
-							{/snippet}
-						</Select>
+			<div {...pointing} class="columns">
+				{#each showing as facet, at (at)}
+					<section class="column">
+						<div class="asks">
+							<p class="picked">
+								{pickedCount(facet) > 0 ? `${pickedCount(facet)} chosen` : ''}
+							</p>
+							<Select
+								value={facet}
+								{options}
+								label="What this column shows"
+								{pins}
+								portalTo={stage.whatFillsTheWindow}
+								onValueChange={(next) => swap(at, next)}
+							>
+								{#snippet preview(option)}
+									{@const mark = markOf(option.value)}
+									{#if mark}
+										<Icon name={mark} size={16} />
+									{/if}
+								{/snippet}
+							</Select>
 
-						{@render asked(facet)}
-					</div>
-
-					<div class="listed">
-						<div class="column-box">
-							<Scroller>
-								{@render rowsOf(facet)}
-							</Scroller>
+							{@render asked(facet)}
 						</div>
 
-						<ShowMore of={stepsOf(facet)} count={false} />
-					</div>
-				</section>
-			{/each}
-		</div>
+						<div class="listed">
+							<div class="column-box">
+								<Scroller>
+									{@render rowsOf(facet)}
+								</Scroller>
+							</div>
 
-		<Hint
-			heading="Further filters"
-			sentence={from >= ORDER.length - COLUMNS ? GREYED.lastFilters : ''}
-		>
-			<Button
-				tone="ghost"
-				icon="chevron_right"
-				aria-label="Show more filters"
-				disabled={from >= ORDER.length - COLUMNS}
-				onclick={() => pageBy(COLUMNS)}
-			/>
-		</Hint>
+							<ShowMore of={stepsOf(facet)} count={false} />
+						</div>
+					</section>
+				{/each}
+			</div>
 
-		{#if foot}
-			<div class="foot">{@render foot()}</div>
-		{/if}
-	</BarPanel>
+			<Hint
+				heading="Further filters"
+				sentence={from >= ORDER.length - COLUMNS ? GREYED.lastFilters : ''}
+			>
+				<Button
+					tone="ghost"
+					icon="chevron_right"
+					aria-label="Show more filters"
+					disabled={from >= ORDER.length - COLUMNS}
+					onclick={() => pageBy(COLUMNS)}
+				/>
+			</Hint>
+
+			{#if foot}
+				<div class="foot">{@render foot()}</div>
+			{/if}
+		</BarPanel>
+	</div>
 {/if}
 
 <style>
+	.room {
+		container: filters / inline-size;
+	}
+
 	.head {
 		flex-basis: 100%;
 		min-inline-size: 0;
@@ -656,7 +662,7 @@
 		padding-inline: calc(var(--space-8) + var(--space-2));
 	}
 
-	@media (max-width: 900px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
+	@container filters (max-width: 800px) {
 		.says,
 		.foot {
 			padding-inline: 0;
@@ -680,7 +686,7 @@
 		min-width: 0;
 	}
 
-	@media (max-width: 900px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
+	@container filters (max-width: 800px) {
 		.columns {
 			grid-template-columns: 1fr;
 		}

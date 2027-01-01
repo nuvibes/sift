@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import Users from './Users.svelte';
 import { ApiError } from '$lib/api/client';
+import { words } from '$lib/design/testing.svelte';
 
 const mocks = vi.hoisted(() => ({
 	get: vi.fn(),
@@ -39,8 +40,6 @@ const HERON = { ...WREN, id: 'u3', username: 'heron' };
 let held: Record<string, { name: string; members: string[] }>;
 let host: HTMLElement;
 let drawn: Record<string, unknown> | null = null;
-
-const words = (one: Element) => (one.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim();
 const sheet = () => document.querySelector<HTMLElement>('.pick-sheet');
 const rows = () => [...document.querySelectorAll<HTMLElement>('.pick-sheet .rows button')];
 const finish = () => document.querySelector<HTMLButtonElement>('.pick-sheet .confirm')!;

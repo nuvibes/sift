@@ -10,6 +10,7 @@ import { toasts } from '$lib/shell/toasts.svelte';
 import { swapAsk } from '$lib/swap/ask.svelte';
 import { REQUEST_WORDS } from '$lib/swap/requests';
 import { swapMode } from '$lib/swap/mode.svelte';
+import { words } from '$lib/design/testing.svelte';
 
 interface Sent {
 	method: string;
@@ -86,12 +87,6 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
 });
-
-const words = (at: Element | null | undefined) =>
-	(at?.textContent ?? '')
-		.replace(/[\uE000-\uF8FF]/g, '')
-		.replace(/\s+/g, ' ')
-		.trim();
 const said = () => vi.mocked(toasts.show).mock.calls.map(([one]) => wordsOf(one));
 const asked = (method: string, path: string) =>
 	sent.filter((one) => one.method === method && one.path === path);

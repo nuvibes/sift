@@ -4,6 +4,7 @@ import { applyStyles, removeStyles } from '$lib/design/testing-styles';
 import Probe from './ContextMenuGroupProbe.test.svelte';
 import source from './ContextMenuGroup.svelte?raw';
 import type { Verb } from './verbs';
+import { words } from '$lib/design/testing.svelte';
 
 for (const name of ['setPointerCapture', 'releasePointerCapture', 'hasPointerCapture'] as const) {
 	if (!(name in Element.prototype)) {
@@ -30,8 +31,6 @@ const VERBS: Verb[] = [
 	{ id: 'add', label: 'Add to', icon: 'add', group: 'file', run },
 	{ id: 'save', label: 'Save to device', icon: 'download', group: 'keep', run }
 ];
-
-const words = (row: Element) => (row.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim();
 
 async function open(props: { verbs: Verb[]; extra?: 'rows' | 'none' }) {
 	const host = document.createElement('div');

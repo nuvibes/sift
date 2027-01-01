@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import source from './FilterBar.svelte?raw';
+import drawers from './BarDrawers.svelte?raw';
 import { panelPlace } from './kept-clear.svelte';
 
 const held = vi.hoisted(() => ({ gone: [] as string[], url: null as URL | null }));
@@ -133,7 +134,7 @@ it('gives the panel the height from the bar to the foot of the screen, and scrol
 	title.getBoundingClientRect = () => ({ bottom: 162 }) as DOMRect;
 	expect(panelPlace(bar, null)).toEqual({ clear: 0, room: 338 });
 	expect(panelPlace(bar, title)).toEqual({ clear: 40, room: 298 });
-	expect(source).toMatch(/max-block-size: var\(--panel-room, none\);/);
+	expect(drawers).toMatch(/max-block-size: var\(--panel-room, none\);/);
 });
 
 it('keeps many chips to a third of the window, so the wall keeps its room', () => {

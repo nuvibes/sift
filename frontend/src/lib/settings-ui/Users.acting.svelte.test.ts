@@ -4,6 +4,7 @@ import Users from './Users.svelte';
 import { ApiError } from '$lib/api/client';
 import { toasts } from '$lib/shell/toasts.svelte';
 import { copyText } from '$lib/shell/clipboard';
+import { words } from '$lib/design/testing.svelte';
 
 const mocks = vi.hoisted(() => ({
 	get: vi.fn(),
@@ -56,8 +57,6 @@ async function show(users: unknown[] = [ADMIN, GUEST]) {
 	drawn = mount(Users, { target: host });
 	await settle();
 }
-
-const words = (one: Element) => (one.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim();
 const said = () => vi.mocked(toasts.show).mock.calls.map(([message]) => message);
 
 function field(label: string, within: ParentNode = document): HTMLInputElement {

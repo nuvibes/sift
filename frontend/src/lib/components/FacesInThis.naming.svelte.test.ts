@@ -66,6 +66,7 @@ import { api } from '$lib/api/client';
 import { facesOf, nameFaces, rejectFace } from '$lib/people/faces.svelte';
 import { pileHref } from '$lib/organize/addresses';
 import { rereadInterfaceState } from '$lib/shell/interface-state.svelte';
+import { words } from '$lib/design/testing.svelte';
 
 function face(over: Record<string, unknown> = {}) {
 	return {
@@ -124,8 +125,6 @@ async function strip(more: Record<string, unknown> = {}) {
 	mounted = mount(FacesInThis, { target: host, props: { id: 'asset-1', ...more } });
 	await settle();
 }
-
-const words = (one: Element) => (one.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim();
 
 function verb(label: string): HTMLButtonElement {
 	const found = host.querySelector(`.doings [aria-label="${label}"]`)?.closest('button');
