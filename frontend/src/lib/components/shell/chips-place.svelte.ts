@@ -9,7 +9,7 @@ interface Now {
 	besides: boolean;
 }
 
-export type ChipsPlace = 'nowhere' | 'bar' | 'panel';
+type ChipsPlace = 'nowhere' | 'bar' | 'panel';
 
 export function chipsPlace(now: () => Now) {
 	const pin = rememberedFlag('sift.filters.bar.pinned', false);

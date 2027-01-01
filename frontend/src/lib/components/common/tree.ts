@@ -12,7 +12,7 @@ export interface TreeNode {
 	children?: TreeNode[];
 }
 
-export interface FlatNode {
+interface FlatNode {
 	node: TreeNode;
 	level: number;
 	expanded: boolean;

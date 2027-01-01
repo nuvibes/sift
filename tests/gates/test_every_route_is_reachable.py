@@ -65,7 +65,7 @@ _BINDING = re.compile(
 _PARAM = re.compile(r"\$\{.*?\}")
 
 _CALL = re.compile(
-    r"\bapi\s*\.\s*(?P<verb>get|post|put|patch|del|postForFile)\b\s*(?:<.*?>\s*)?\(", re.S
+    r"\bapi\s*\.\s*(?P<verb>get|file|post|put|patch|del|postForFile)\b\s*(?:<.*?>\s*)?\(", re.S
 )
 
 _VERB_FIRST_CALL = re.compile(
@@ -76,6 +76,7 @@ _FETCH_METHOD = re.compile(r"""\bmethod\s*:\s*['"](?P<method>[A-Za-z]+)['"]""")
 
 _METHOD_OF_CALL = {
     "get": "GET",
+    "file": "GET",
     "post": "POST",
     "put": "PUT",
     "patch": "PATCH",
@@ -249,6 +250,14 @@ def test_a_call_is_read_to_its_own_closing_bracket() -> None:
     start, end, method = spans[0]
     assert method == "POST"
     assert "'/somewhere'" in "api.post(build(a), '/somewhere')"[start:end]
+
+
+def test_a_file_asked_for_is_a_read() -> None:
+    source = "api.file(`/diagnosis/${id}/export`)"
+
+    [(start, end, method)] = _call_spans(source)
+
+    assert (method, source[start:end]) == ("GET", "`/diagnosis/${id}/export`)")
 
 
 def test_the_generated_declarations_are_not_read() -> None:

@@ -2,7 +2,7 @@ import { dragBeganInside } from './drag-origin.svelte';
 
 export const ASSIGN_TYPE = 'application/x-sift-assign';
 
-export interface AssignPayload {
+interface AssignPayload {
 	kind: string;
 	ids: string[];
 }

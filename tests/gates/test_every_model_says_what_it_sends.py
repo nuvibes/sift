@@ -19,6 +19,20 @@ THE_SETTING = "json_schema_serialization_defaults_required"
 
 NOT_OURS = frozenset({"HTTPValidationError", "ValidationError"})
 
+SAYS_ONLY_WHAT_IT_HAS = {
+    "SettingEntry": {
+        "disclosure",
+        "choices",
+        "choice_labels",
+        "choice_notes",
+        "minimum",
+        "maximum",
+        "unit",
+        "automatic_label",
+        "automatic",
+    }
+}
+
 
 def _repository_root() -> Path:
     return Path(__file__).resolve().parents[2]
@@ -88,6 +102,7 @@ def test_every_reply_describes_all_of_its_fields_as_sent(document: dict[str, Any
             continue
         schema = schemas[name]
         required = set(schema.get("required") or [])
+        required |= SAYS_ONLY_WHAT_IT_HAS.get(name, set())
         absent = [field for field in (schema.get("properties") or {}) if field not in required]
         if absent:
             loose[name] = absent

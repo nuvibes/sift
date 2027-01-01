@@ -64,7 +64,9 @@ describe('the guests on Users', () => {
 							{ id: 'u1', username: 'kate', role: 'admin', disabled: false, created_at: 0 },
 							{ id: 'u2', username: 'sam', role: 'guest', disabled: false, created_at: 1 }
 						]
-					: []
+					: path === '/settings'
+						? { sections: [], retired: {} }
+						: []
 			)
 		);
 		drawn = mount(Users, { target: document.body });

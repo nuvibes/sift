@@ -46,6 +46,8 @@ _COMMENT = re.compile(r"/\*.*?\*/|<!--.*?-->|(?<![:'\"`/])//[^\n]*", re.S)
 _FUNCTION = re.compile(r"(?:=>|\)(?:\s*:\s*[^;{}]+)?)\s*$")
 _BLOCK = re.compile(r"\b(?:if|for|while|switch|catch)\s*(?:await\s*)?\([^{}]*\)\s*$")
 
+_HANDED_TO = re.compile(r"\b(?P<asker>\w+)\(\s*\(\)\s*=>\s*$")
+
 _READS = {_shape(path): case.policy for (verb, path), case in MATRIX.items() if verb == "GET"}
 
 
@@ -54,6 +56,19 @@ def _policy_of(path: str) -> Policy | None:
         return _READS[path]
     could = {who for shape, who in _READS.items() if _reached_by("GET", shape, {("GET", path)})}
     return could.pop() if len(could) == 1 else None
+
+
+def _handed_to_one_that_asks(source: str, at: int) -> bool:
+    handed = _HANDED_TO.search(source, max(0, at - 200), at)
+    if handed is None:
+        return False
+    asker = re.search(
+        rf"\bfunction {handed.group('asker')}\b(?:<[^(]*>)?\(\s*(?P<read>\w+)\s*:", source
+    )
+    if asker is None:
+        return False
+    runs = re.compile(rf"\b{asker.group('read')}\(\)").search(source, asker.end())
+    return runs is not None and _ASKS.search(source, asker.end(), runs.start()) is not None
 
 
 def _asks_first(source: str, at: int) -> bool:
@@ -85,7 +100,10 @@ def _unasked(source: str) -> list[str]:
         if written is None:
             continue
         path = "/api" + _PARAM.sub("*", written.group("path")).split("?")[0].rstrip("/")
-        if _policy_of(path) is Policy.ADMIN and not _asks_first(code, start):
+        if _policy_of(path) is not Policy.ADMIN:
+            continue
+        verb = code.rindex("api", 0, start)
+        if not (_asks_first(code, start) or _handed_to_one_that_asks(code, verb)):
             found.append(path)
     return found
 
@@ -126,6 +144,26 @@ def test_the_check_reads_the_function_the_call_is_in(asks: str, found: list[str]
         f"async function tally(id: string): Promise<void> {{ {asks}"
         "try { await api.get<Said>(`/library/folders/${encodeURIComponent(id)}/properties`); }"
         " catch { } }"
+    )
+    assert _unasked(source) == found
+
+
+@pytest.mark.parametrize(
+    ("body", "found"),
+    [
+        ("if (!session.isAdmin) return null; return await read();", []),
+        ("const got = await read(); return session.isAdmin ? got : null;", ["/api/desktop"]),
+        ("return await read();", ["/api/desktop"]),
+    ],
+    ids=["asks first", "asks after", "never asks"],
+)
+def test_a_read_handed_to_a_function_is_held_to_what_that_function_asks(
+    body: str, found: list[str]
+) -> None:
+    source = (
+        "const shown = session.isAdmin;\n"
+        f"async function held<T>(read: () => Promise<T>): Promise<T | null> {{ {body} }}\n"
+        "export function desk() { return held(() => api.get('/desktop')); }"
     )
     assert _unasked(source) == found
 

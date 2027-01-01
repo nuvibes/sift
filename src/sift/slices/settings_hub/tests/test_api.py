@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Any
+from typing import Any, NotRequired, get_origin, get_type_hints
 
 import pytest
 from fastapi import FastAPI
@@ -16,6 +16,7 @@ from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.kernel.settings_registry import SECTIONS, registered_settings
 from sift.kernel.where import HIDE_ACCOUNT_NAME_KEY
 from sift.main import create_app
+from sift.slices.settings_hub.answer import SettingEntry
 from sift.testing.auth import establish_session
 
 pytestmark = [pytest.mark.integration]
@@ -264,6 +265,19 @@ def test_only_an_admin_is_sent_the_setting_that_hides_the_profile_folder(
     assert HIDE_ACCOUNT_NAME_KEY not in _keys(client.get("/api/settings").json())
     refused = client.put("/api/settings", json={"values": {HIDE_ACCOUNT_NAME_KEY: True}})
     assert refused.status_code == 403
+
+
+def test_every_field_a_setting_may_leave_out_is_left_out_by_one(client: TestClient) -> None:
+    _sign_in(client, "admin")
+    sections = client.get("/api/settings").json()["sections"]
+    answered = [one for section in sections for one in section["settings"]]
+
+    said = get_type_hints(SettingEntry, include_extras=True)
+    may_be_absent = {name for name, kind in said.items() if get_origin(kind) is NotRequired}
+    absent = {name for name in said if any(name not in one for one in answered)}
+
+    assert may_be_absent
+    assert absent == may_be_absent
 
 
 def test_every_word_a_setting_says_of_itself_reaches_the_screen(client: TestClient) -> None:

@@ -8,7 +8,7 @@ export type HistoryEvent = Omit<components['schemas']['CoveredEvent'], 'detail'>
 	detail: HistoryDetail[];
 };
 
-export type HistoryUndo = components['schemas']['UndoPoint'];
+type HistoryUndo = components['schemas']['UndoPoint'];
 
 export type HistoryLink = components['schemas']['HistoryLink'] &
 	Partial<Omit<components['schemas']['LedgerLink'], keyof components['schemas']['HistoryLink']>>;

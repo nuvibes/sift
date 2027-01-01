@@ -123,9 +123,9 @@ describe('the film', () => {
 		postForFile.mockResolvedValue(new Blob(['mp4'], { type: 'video/mp4' }));
 		const answer = await encodeFilm('r/1', new Blob(['frames']));
 		expect(answer.type).toBe('video/mp4');
-		const [path, form] = postForFile.mock.calls[0];
+		const [path, sent] = postForFile.mock.calls[0];
 		expect(path).toBe('/insights/recaps/r%2F1/video');
-		expect((form as FormData).get('frames')).toBeInstanceOf(Blob);
+		expect((sent.body as FormData).get('frames')).toBeInstanceOf(Blob);
 	});
 });
 

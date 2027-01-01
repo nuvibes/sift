@@ -165,7 +165,7 @@ export interface WallHandle {
 	row: (id: string) => GridItem | undefined;
 }
 
-export type WallPath = '/assets' | '/loops' | `/collections/${string}/items`;
+type WallPath = '/assets' | '/loops' | `/collections/${string}/items`;
 
 export interface RowSource {
 	path: WallPath;
