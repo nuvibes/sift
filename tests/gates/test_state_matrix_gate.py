@@ -2,9 +2,8 @@
 """The state-matrix gate, watched refusing the two faults it exists to catch.
 
 A primitive whose stylesheet draws a state the gallery's matrix does not draw, and a gallery cell
-for a state the primitive does not have. Each is planted into the real tree (a primitive under the
-primitives folder and a row beside the gallery) and removed again, under the lock every plant
-takes, because the gate reads the project's own layout.
+for a state the primitive does not have. Each is planted into a copy of the client, a primitive under the
+primitives folder and a row beside the gallery.
 
 The design gallery is optional and not part of this tree; without it there is nothing to plant a
 row beside, so these are skipped.
@@ -12,23 +11,20 @@ row beside, so these are skipped.
 
 from __future__ import annotations
 
+import contextlib
 import subprocess
-from collections.abc import Iterator
-from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
 
-from tests.gates import PLANTED_PREFIX, the_client_tree
+from tests.gates.client_copy import FRONTEND, ClientCopy
 
 pytestmark = [pytest.mark.gate, pytest.mark.unit]
 
-REPO = Path(__file__).resolve().parents[2]
-FRONTEND = REPO / "frontend"
-SOURCE = FRONTEND / "src"
+SOURCE = Path("src")
 GALLERY = SOURCE / "routes" / "design"
 
-NAME = f"{PLANTED_PREFIX}States"
+NAME = "GateFixtureStates"
 PRIMITIVE = SOURCE / "lib" / "components" / "common" / f"{NAME}.svelte"
 ROW = GALLERY / f"{NAME}Row.svelte"
 
@@ -51,51 +47,38 @@ def _row(states: str) -> str:
     )
 
 
-@contextmanager
-def _planted(row_states: str | None, marker: str = "") -> Iterator[None]:
-    """The fixture primitive, with its row when `row_states` is given, and `marker` above it."""
-    with the_client_tree():
-        PRIMITIVE.write_text(marker + PRIMITIVE_BODY, encoding="utf-8")
+def _asked(
+    client: ClientCopy, row_states: str | None, marker: str = ""
+) -> subprocess.CompletedProcess[str]:
+    """The gate's answer with the fixture primitive in the client, with its row when `row_states` is
+    given, and `marker` above it."""
+    with contextlib.ExitStack() as planted:
+        planted.enter_context(client.planted(PRIMITIVE, marker + PRIMITIVE_BODY))
         if row_states is not None:
-            ROW.write_text(_row(row_states), encoding="utf-8")
-        try:
-            yield
-        finally:
-            PRIMITIVE.unlink(missing_ok=True)
-            ROW.unlink(missing_ok=True)
-
-
-def _run() -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        ["node", str(FRONTEND / "scripts" / "check_state_matrix.js")],
-        cwd=FRONTEND,
-        capture_output=True,
-        text=True,
-        timeout=120,
-        check=False,
-    )
+            planted.enter_context(client.planted(ROW, _row(row_states)))
+        return client.run("check_state_matrix.js")
 
 
 needs_the_gallery = pytest.mark.skipif(
-    not GALLERY.is_dir(), reason="the optional design gallery is not here"
+    not (FRONTEND / GALLERY).is_dir(), reason="the optional design gallery is not here"
 )
 
 
 @needs_the_gallery
-def test_a_state_the_stylesheet_draws_and_the_gallery_does_not_is_caught() -> None:
+def test_a_state_the_stylesheet_draws_and_the_gallery_does_not_is_caught(
+    client: ClientCopy,
+) -> None:
     """The fixture draws a press; its row has no pressed cell."""
-    with _planted("'rest', 'hover'"):
-        answer = _run()
+    answer = _asked(client, "'rest', 'hover'")
 
     assert answer.returncode == 1, "the gate passed a primitive whose press the gallery never draws"
     assert f"{NAME}.svelte: its stylesheet draws pressed" in answer.stderr
 
 
 @needs_the_gallery
-def test_a_cell_for_a_state_the_primitive_lacks_is_caught() -> None:
+def test_a_cell_for_a_state_the_primitive_lacks_is_caught(client: ClientCopy) -> None:
     """The fixture has no busy state; its row draws one anyway."""
-    with _planted("'rest', 'hover', 'pressed', 'busy'"):
-        answer = _run()
+    answer = _asked(client, "'rest', 'hover', 'pressed', 'busy'")
 
     assert answer.returncode == 1, "the gate passed a cell for a state the primitive does not have"
     assert f"{NAME}'s row draws busy" in answer.stderr
@@ -103,20 +86,18 @@ def test_a_cell_for_a_state_the_primitive_lacks_is_caught() -> None:
 
 
 @needs_the_gallery
-def test_a_primitive_that_draws_a_state_and_has_no_row_is_caught() -> None:
+def test_a_primitive_that_draws_a_state_and_has_no_row_is_caught(client: ClientCopy) -> None:
     """Every primitive is in the matrix: one with a state and no row at all is refused."""
-    with _planted(None):
-        answer = _run()
+    answer = _asked(client, None)
 
     assert answer.returncode == 1, "the gate passed a primitive the matrix does not draw"
     assert f"{NAME}.svelte  (hover, pressed)" in answer.stderr
 
 
 @needs_the_gallery
-def test_a_primitive_the_gallery_cannot_hold_is_not_asked_for_a_row() -> None:
+def test_a_primitive_the_gallery_cannot_hold_is_not_asked_for_a_row(client: ClientCopy) -> None:
     """The one toaster the layout draws says so, and is not counted as missing."""
     marker = "<!-- NOT ON THE GALLERY: a fixture standing in for a singleton. -->\n"
-    with _planted(None, marker):
-        answer = _run()
+    answer = _asked(client, None, marker)
 
     assert answer.returncode == 0, answer.stderr

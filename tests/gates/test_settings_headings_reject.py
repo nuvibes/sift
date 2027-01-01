@@ -2,69 +2,34 @@
 """The settings-headings gate, watched rejecting the thing it exists to catch.
 
 `frontend/scripts/check_settings_headings.js` refuses a heading written by hand on a settings
-screen: a section's title is the frame's, drawn from the section's declaration, and a group's
-heading is `SectionHeading`. A ratchet standing at zero reports zero whether it can see or not, so
-this plants each shape it counts (a heading element, a heading style rule) into the real
-`settings-ui/` folder, where the gate looks, and asks it.
-
-Same discipline as `test_web_gates_reject.py`: the plant carries the `GateFixture` prefix, it is
-written under the lock that keeps every other tree-reading gate out while it exists, and the
-assertions name the fixture rather than trusting the exit code alone.
+screen. A ratchet standing at zero reports zero whether it can see or not, so each shape it counts
+is planted into the `settings-ui/` folder of a copy of the client.
 """
 
 from __future__ import annotations
 
-import subprocess
-from collections.abc import Iterator
-from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
 
-from tests.gates import PLANTED_PREFIX, the_client_tree
+from tests.gates.client_copy import ClientCopy
 
 pytestmark = [pytest.mark.gate]
 
-REPO = Path(__file__).resolve().parents[2]
-FRONTEND = REPO / "frontend"
-PANES = FRONTEND / "src" / "lib" / "settings-ui"
-GATE = FRONTEND / "scripts" / "check_settings_headings.js"
+PANES = Path("src/lib/settings-ui")
+GATE = "check_settings_headings.js"
 
 
-def _run() -> subprocess.CompletedProcess[str]:
-    assert GATE.is_file(), "the settings-headings gate is not where this test expects it"
-    return subprocess.run(
-        ["node", str(GATE)],
-        cwd=FRONTEND,
-        capture_output=True,
-        text=True,
-        timeout=300,
-        check=False,
-    )
-
-
-@contextmanager
-def _planted(name: str, body: str) -> Iterator[None]:
-    assert name.startswith(PLANTED_PREFIX), "a plant must carry the prefix every gate skips"
-    where = PANES / name
-    with the_client_tree():
-        where.write_text(body, encoding="utf-8")
-        try:
-            yield
-        finally:
-            where.unlink(missing_ok=True)
-
-
-def test_a_heading_written_by_hand_on_a_pane_is_caught() -> None:
+def test_a_heading_written_by_hand_on_a_pane_is_caught(client: ClientCopy) -> None:
     """The element: a pane writing its own `<h2>` instead of passing its words to the component."""
-    with _planted("GateFixtureHandHeading.svelte", "<h2>Things</h2>\n<p>Rows.</p>\n"):
-        answer = _run()
+    with client.planted(PANES / "GateFixtureHandHeading.svelte", "<h2>Things</h2>\n<p>Rows.</p>\n"):
+        answer = client.run(GATE)
 
     assert answer.returncode == 1, "the settings-headings gate passed a hand-written heading"
     assert "GateFixtureHandHeading" in answer.stderr
 
 
-def test_a_heading_style_written_by_hand_on_a_pane_is_caught() -> None:
+def test_a_heading_style_written_by_hand_on_a_pane_is_caught(client: ClientCopy) -> None:
     """The LOOK: a pane deciding for itself what a heading looks like, with no heading in sight:
     a rule reaching into a child component's `h3` is how one screen grows a heading size of its
     own."""
@@ -76,14 +41,14 @@ def test_a_heading_style_written_by_hand_on_a_pane_is_caught() -> None:
         "\t}\n"
         "</style>\n"
     )
-    with _planted("GateFixtureHandHeadingRule.svelte", body):
-        answer = _run()
+    with client.planted(PANES / "GateFixtureHandHeadingRule.svelte", body):
+        answer = client.run(GATE)
 
     assert answer.returncode == 1, "the settings-headings gate passed a hand-written heading rule"
     assert "GateFixtureHandHeadingRule" in answer.stderr
 
 
-def test_the_component_is_not_counted() -> None:
+def test_the_component_is_not_counted(client: ClientCopy) -> None:
     """The way it is meant to be done costs the number nothing, or the ratchet punishes the fix."""
     body = (
         "<script lang='ts'>\n"
@@ -91,8 +56,8 @@ def test_the_component_is_not_counted() -> None:
         "</script>\n\n"
         "<SectionHeading>Things</SectionHeading>\n"
     )
-    with _planted("GateFixtureComponentHeading.svelte", body):
-        answer = _run()
+    with client.planted(PANES / "GateFixtureComponentHeading.svelte", body):
+        answer = client.run(GATE)
 
     assert "GateFixtureComponentHeading" not in answer.stderr, (
         "a heading drawn by SectionHeading was counted as hand-written"

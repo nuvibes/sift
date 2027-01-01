@@ -20,7 +20,6 @@ import { BASELINES, everyFile, FRONTEND, RATCHET_FELL, recording, SOURCE } from 
 
 const REPO = join(FRONTEND, '..');
 const GATE = 'code-shape';
-const PLANTED = 'GateFixture';
 const A_TEST = /\.(test|spec)\.(ts|svelte|js|mjs|cjs)$/;
 /** Far below the real count: it catches a walk that has stopped finding files. */
 const AT_LEAST = 1000;
@@ -49,7 +48,6 @@ for (const { dir, extensions, tests } of trees) {
 		const where = relative(REPO, path).replaceAll('\\', '/');
 		const name = where.split('/').pop() ?? '';
 		if (where.startsWith('frontend/src/routes/design/') || name.endsWith('.d.ts')) continue;
-		if (name.startsWith(PLANTED)) continue;
 		const text = await readFile(path, 'utf8');
 		addFile(shape, where, text, tests || A_TEST.test(name));
 		if (where.startsWith(COMPONENTS))
@@ -59,9 +57,7 @@ for (const { dir, extensions, tests } of trees) {
 	}
 }
 
-const libTopLevel = atTop.filter(
-	(entry) => entry.isFile() && !entry.name.startsWith(PLANTED)
-).length;
+const libTopLevel = atTop.filter((entry) => entry.isFile()).length;
 
 if (read < AT_LEAST) {
 	console.error(`code-shape: only ${read} files read; the walk has stopped finding them.`);

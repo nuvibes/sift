@@ -8,22 +8,18 @@ This runs before anything is drawn, where page checks see only the screens someb
 
 from __future__ import annotations
 
-import subprocess
 from pathlib import Path
 
 import pytest
 
-from tests.gates import the_client_tree
+from tests.gates.client_copy import FRONTEND, ClientCopy, copied
 
 pytestmark = [pytest.mark.gate]
 
-REPO = Path(__file__).resolve().parents[2]
-FRONTEND = REPO / "frontend"
-GATE = FRONTEND / "scripts" / "check_no_dead_css.js"
+GATE = "check_no_dead_css.js"
 
-#: A component with one rule that reaches nothing. Written into the real source tree, because the
-#: checker reads the project's own configuration and a copy of it would be a different project.
-PLANTED = FRONTEND / "src" / "lib" / "components" / "GateFixtureDeadCss.svelte"
+#: A component with one rule that reaches nothing.
+PLANTED = Path("src/lib/components/GateFixtureDeadCss.svelte")
 _PLANT = """<div class="alive">nothing</div>
 
 <style>
@@ -38,35 +34,17 @@ _PLANT = """<div class="alive">nothing</div>
 """
 
 
-def _run() -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        ["node", str(GATE)],
-        cwd=FRONTEND,
-        capture_output=True,
-        text=True,
-        timeout=600,
-        check=False,
-    )
-
-
 def test_the_tree_has_no_rule_that_matches_nothing() -> None:
-    assert GATE.is_file(), "the gate script is not where this test expects it"
-    # Sole use of the tree, or this reads a fixture another gate's test planted a moment ago and
-    # reports a dead rule in a file that is already gone.
-    with the_client_tree():
-        answer = _run()
+    answer = ClientCopy(FRONTEND).run(GATE)
 
     assert answer.returncode == 0, f"{answer.stdout}\n{answer.stderr}"
 
 
-def test_a_planted_dead_rule_is_caught() -> None:
-    """A gate nobody has watched fail is a gate nobody knows the shape of."""
-    with the_client_tree():
-        PLANTED.write_text(_PLANT, encoding="utf-8")
-        try:
-            answer = _run()
-        finally:
-            PLANTED.unlink(missing_ok=True)
+def test_a_planted_dead_rule_is_caught(tmp_path: Path) -> None:
+    """A gate nobody has watched fail is a gate nobody knows the shape of. The checker reads every
+    file it is given, so it is given the client's settings and this one component."""
+    with copied(tmp_path, sources=False) as client, client.planted(PLANTED, _PLANT):
+        answer = client.run(GATE)
 
     assert answer.returncode == 1, "the gate passed a rule that reaches no element"
     assert "nothing-wears-this" in answer.stderr

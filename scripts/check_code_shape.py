@@ -63,7 +63,6 @@ TREES = ("src/sift", "scripts", "tests")
 GROWS_BY_ENTRY: dict[str, str] = {
     "src/sift/slices/download/sources/sites/catalog.py": "one block per supported Site",
 }
-PLANTED_PREFIX = "GateFixture"
 
 COUNTS = ("module_code_lines", "function_lines", "function_branches", "test_file_lines")
 #: The maps keyed by function, where a move between modules is not a new entry.
@@ -87,7 +86,7 @@ def python_files(root: Path = ROOT) -> list[str]:
         path.relative_to(root).as_posix()
         for tree in TREES
         for path in (root / tree).rglob("*.py")
-        if "__pycache__" not in path.parts and not path.name.startswith(PLANTED_PREFIX)
+        if "__pycache__" not in path.parts
     ]
     if (root / "conftest.py").is_file():
         found.append("conftest.py")

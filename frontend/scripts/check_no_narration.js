@@ -22,9 +22,6 @@ const READ = /\.(ts|js|mjs|cjs|mts|svelte|css|cc|h)$/;
 /** Generated from the server's docstrings, which the Python half reads at the source. */
 const GENERATED = ['frontend/src/lib/api/schema.d.ts', '/generated/'];
 
-/** What a gate test plants into the tree for a moment; see `tests/gates/__init__.py`. */
-const PLANTED = 'GateFixture';
-
 const entries = narrationEntries();
 
 /* The known positives, every run: each entry against its example and its near miss, and the
@@ -65,8 +62,7 @@ if (listed.status !== 0 || listed.error) {
 const files = listed.stdout
 	.split('\0')
 	.filter((path) => READ.test(path))
-	.filter((path) => !GENERATED.some((part) => path.includes(part)))
-	.filter((path) => !path.split('/').pop()?.startsWith(PLANTED));
+	.filter((path) => !GENERATED.some((part) => path.includes(part)));
 
 if (files.length < 500) {
 	console.error(`narration: only ${files.length} files listed under frontend/ and desktop/.`);

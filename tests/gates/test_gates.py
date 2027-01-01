@@ -22,7 +22,7 @@ from types import ModuleType
 
 import pytest
 
-from tests.gates import posix_bash, the_client_tree
+from tests.gates import posix_bash
 
 pytestmark = pytest.mark.gate
 
@@ -530,19 +530,15 @@ def test_gitleaks_skips_the_same_folders_whichever_separator_a_path_has() -> Non
 
 
 def test_hygiene_passes_on_the_tree() -> None:
-    """Run with the client's source tree held, because the rule against a file written and never
-    added reads that tree too: a fixture another gate test has planted there for a moment is a
-    written, unadded file, and would be reported as one."""
-    with the_client_tree():
-        result = subprocess.run(
-            [posix_bash(), "scripts/check_repo_hygiene.sh"],
-            cwd=REPO,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            check=False,
-        )
+    result = subprocess.run(
+        [posix_bash(), "scripts/check_repo_hygiene.sh"],
+        cwd=REPO,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
     assert result.returncode == 0, f"repo hygiene is failing:\n{result.stdout}"
 
 

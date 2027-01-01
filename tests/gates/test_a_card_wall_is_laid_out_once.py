@@ -8,12 +8,11 @@ from pathlib import Path
 
 import pytest
 
-from tests.gates import the_client_tree
+from tests.gates.client_copy import ClientCopy
 
 pytestmark = [pytest.mark.gate]
 
-FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
-PLANT = FRONTEND / "src" / "routes" / "GateFixtureCardWall.svelte"
+PLANT = Path("src/routes/GateFixtureCardWall.svelte")
 
 OWN_COLUMNS = (
     "<style>\n"
@@ -25,32 +24,20 @@ OWN_COLUMNS = (
 )
 
 
-def _counted(markup: str) -> subprocess.CompletedProcess[str]:
-    with the_client_tree():
-        PLANT.write_text(markup + OWN_COLUMNS, encoding="utf-8")
-        try:
-            return subprocess.run(
-                ["node", str(FRONTEND / "scripts" / "check_handrolled.js")],
-                cwd=FRONTEND,
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                timeout=600,
-                check=False,
-            )
-        finally:
-            PLANT.unlink(missing_ok=True)
+def _counted(client: ClientCopy, markup: str) -> subprocess.CompletedProcess[str]:
+    with client.planted(PLANT, markup + OWN_COLUMNS):
+        return client.run("check_handrolled.js")
 
 
-def test_a_card_wall_with_columns_of_its_own_is_counted() -> None:
-    answer = _counted('<div class="cards"><DecisionCard name="Wren Halloway" /></div>\n')
+def test_a_card_wall_with_columns_of_its_own_is_counted(client: ClientCopy) -> None:
+    answer = _counted(client, '<div class="cards"><DecisionCard name="Wren Halloway" /></div>\n')
 
     assert answer.returncode == 1, "the hand-rolled gate passed a card wall with its own grid"
     assert "handrolled.card-wall" in answer.stderr
     assert PLANT.name in answer.stderr
 
 
-def test_a_grid_of_anything_else_is_not_a_card_wall() -> None:
-    answer = _counted('<div class="cards"><p>Wren Halloway</p></div>\n')
+def test_a_grid_of_anything_else_is_not_a_card_wall(client: ClientCopy) -> None:
+    answer = _counted(client, '<div class="cards"><p>Wren Halloway</p></div>\n')
 
     assert "handrolled.card-wall" not in answer.stderr, answer.stderr

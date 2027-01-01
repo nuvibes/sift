@@ -14,8 +14,6 @@ from pathlib import Path
 
 import pytest
 
-from tests.gates import PLANTED_PREFIX
-
 pytestmark = [pytest.mark.gate, pytest.mark.unit]
 
 CLIENT = Path(__file__).resolve().parents[2] / "frontend" / "src"
@@ -38,8 +36,6 @@ def titles(root: Path) -> list[tuple[str, str]]:
     """Every tab title a screen under `root` writes, with the file it is in."""
     found: list[tuple[str, str]] = []
     for path in sorted(root.rglob("*.svelte")):
-        if path.name.startswith(PLANTED_PREFIX):
-            continue
         rel = path.relative_to(root).as_posix()
         found.extend((rel, said.strip()) for said in _TITLE.findall(path.read_text("utf-8")))
     return found

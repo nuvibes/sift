@@ -11,8 +11,6 @@ from pathlib import Path
 
 import pytest
 
-from tests.gates import the_client_tree
-
 pytestmark = [pytest.mark.gate]
 
 REPO = Path(__file__).resolve().parents[2]
@@ -214,14 +212,5 @@ def test_the_gate_passes_on_the_real_tree() -> None:
     if shutil.which("node") is None:  # pragma: no cover - node is installed in CI
         pytest.skip("node is not installed")
 
-    # Same reason as the dead-CSS gate's own whole-tree check: another test's fixture is a real
-    # file in this tree while it is live, and reading one here reports it against nothing.
-    with the_client_tree():
-        result = subprocess.run(
-            ["node", "scripts/check_no_native_chrome.js"],
-            cwd=REPO / "frontend",
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+    result = run_gate(REPO / "frontend")
     assert result.returncode == 0, f"the interface is showing native chrome:\n{result.stderr}"
