@@ -19,6 +19,7 @@ from sift.kernel.library_write import (
     check_may_change,
     create_directory,
     deletes_anyway,
+    forget_folder,
     move_directory,
     those_kept,
 )
@@ -111,3 +112,14 @@ async def test_a_path_too_long_is_said_so_before_the_folder_is_made_and_after_a_
     with pytest.raises(LibraryWriteRefused, match=FOLDER_TOO_LONG):
         await create_directory(base, "Trips")
     assert not (base / "Trips").exists()
+
+
+class _HoldsNoFolder:
+    async def get_folder(self, folder_id: str) -> None:
+        return None
+
+
+async def test_a_folder_that_is_gone_already_has_nothing_to_forget() -> None:
+    library: Any = _HoldsNoFolder()
+    untouched: Any = None
+    assert await forget_folder(library, untouched, "gone") is False

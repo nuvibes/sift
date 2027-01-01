@@ -69,7 +69,6 @@
 36	coverage: ledger door gate
 680	coverage: library slice gate
 148	coverage: library store gate
-1380	coverage: library write shapes gate
 12	coverage: listener gate
 70	coverage: live slice gate
 10	coverage: location door gate

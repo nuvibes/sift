@@ -485,8 +485,9 @@ _cov_sizes() { _cov src/sift/kernel/tests/test_sizes.py --cov=sift.kernel.sizes;
 _cov_attribution() { _cov src/sift/kernel/tests/test_attribution.py --cov=sift.kernel.attribution --cov=sift.kernel.filed_showing_others; }
 _cov_media() { _cov src/sift/kernel/tests/test_media.py src/sift/kernel/tests/test_denied_formats.py src/sift/kernel/tests/test_media_refusals.py src/sift/kernel/tests/test_moments.py src/sift/kernel/tests/test_moving_stream.py src/sift/kernel/tests/test_media_colour.py src/sift/kernel/tests/test_media_seek.py src/sift/kernel/tests/test_spool.py src/sift/kernel/tests/test_media_stills.py src/sift/kernel/tests/test_media_buffers.py src/sift/kernel/tests/test_media_shape.py --cov=sift.kernel.media --cov=sift.kernel.media_buffers --cov=sift.kernel.media_shape --cov=sift.kernel.media_stills --cov=sift.kernel.media_seek --cov=sift.kernel.media_share --cov=sift.kernel.media_card --cov=sift.kernel.media_refusals --cov=sift.kernel.media_frames --cov=sift.kernel.media_sources; }
 _cov_library_write() {
-  _cov src/sift/kernel/tests/test_library_write_unanswered.py src/sift/slices/media_edit/tests src/sift/slices/delete/tests \
-    src/sift/slices/library_roots/tests --cov=sift.kernel.library_write
+  _cov src/sift/kernel/tests/test_library_write_unanswered.py \
+    src/sift/slices/delete/tests/test_a_folder_that_takes_nothing_new.py \
+    src/sift/slices/library_roots/tests/test_arranging.py --cov=sift.kernel.library_write
 }
 _cov_client() {
   _cov tests/integration/test_client.py tests/integration/test_security_headers.py \
