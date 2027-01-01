@@ -34,7 +34,7 @@ class SqliteCapabilities:
     @property
     def wal_reset_fixed(self) -> bool:
         """Whether this version carries the write-ahead log reset fix (`db_engine`)."""
-        parts = [int(part) for part in self.version.split(".")[:3] if part.isdigit()]
+        parts = [int(part) for part in self.version.split(".")[:3] if part.isdecimal()]
         if len(parts) != 3:
             return False
         return carries_the_fix((parts[0], parts[1], parts[2]))

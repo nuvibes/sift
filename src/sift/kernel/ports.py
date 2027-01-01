@@ -50,7 +50,7 @@ def parse_windows(text: str) -> PortHolder | None:
     """The holder out of what the PowerShell program printed, or None for nothing listening."""
     for line in text.splitlines():
         parts = line.rstrip("\r\n").split("\t", 2)
-        if len(parts) < 2 or not parts[0].strip().isdigit():
+        if len(parts) < 2 or not parts[0].strip().isdecimal():
             continue
         return PortHolder(
             pid=int(parts[0].strip()),

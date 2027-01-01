@@ -62,6 +62,7 @@ _ALLOWED_KEYS = frozenset(
         "file_size",
         "file_type",
         "session_count",
+        "username_id",
         # A route template, not a place on disk.
         "route",
     }
@@ -390,6 +391,10 @@ def _key_is_pathlike(key: str) -> bool:
     return any(part in lowered for part in _PATHLIKE_KEY_PARTS)
 
 
+def _says_nobody(value: object) -> bool:
+    return value is None or isinstance(value, bool | int | float)
+
+
 def _redact_text(value: str, personal: bool) -> str:
     """Free text: the secret rules where a hint of one is present, then names and addresses."""
     result = value
@@ -411,7 +416,7 @@ def redact(value: Any, _key: str = "", *, personal: bool) -> Any:
     if _key and _key_is_secret(_key):
         return REDACTED
 
-    if _key and personal and _key_is_personal(_key):
+    if _key and personal and _key_is_personal(_key) and not _says_nobody(value):
         # A Path object is reduced like a str: the same value.
         if _key_is_pathlike(_key) and isinstance(value, str | os.PathLike):
             return hide_identity_in_path(plain_text(str(value)))

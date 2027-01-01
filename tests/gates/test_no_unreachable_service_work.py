@@ -116,13 +116,30 @@ def seams_declaring(name: str) -> frozenset[str]:
     return frozenset(found)
 
 
+@functools.cache
+def interfaces_of(source: str) -> frozenset[str]:
+    """Every method a `Protocol` of this module's own asks for: a part handed in at boot by what it can do."""
+    return frozenset(
+        item.name
+        for node in ast.walk(ast.parse(source))
+        if isinstance(node, ast.ClassDef)
+        and any(isinstance(base, ast.Name) and base.id == "Protocol" for base in node.bases)
+        for item in node.body
+        if isinstance(item, ast.AsyncFunctionDef | ast.FunctionDef)
+    )
+
+
 def could_hold(service: str, source: str, *, method: str | None = None) -> bool:
     """Whether this module could hold that service: it names the class, uses its conventional
-    binding (`request.app.state.library_service`), or names a seam declaring the method. A module
-    that never heard of the service in any form does not count."""
+    binding (`request.app.state.library_service`), names a seam declaring the method, or declares
+    an interface with it. A module that never heard of the service in any form does not count."""
     if _names(service, source) or _names(held_as(service), source):
         return True
-    return any(_names(seam, source) for seam in (seams_declaring(method) if method else ()))
+    if method is None:
+        return False
+    return any(_names(seam, source) for seam in seams_declaring(method)) or (
+        "Protocol" in source and method in interfaces_of(source)
+    )
 
 
 @functools.cache
@@ -304,6 +321,13 @@ def test_the_defining_line_is_never_counted_as_a_mention() -> None:
     assert _mentioned(
         "import_folder", service="AService", defined_in=module, on_line=2, files=with_a_caller
     )
+
+
+def test_a_module_with_an_interface_of_its_own_could_hold_it() -> None:
+    asks = "class Teacher(Protocol):\n    async def teach(self) -> int: ...\n"
+    assert could_hold("FaceService", asks, method="teach")
+    assert not could_hold("FaceService", asks, method="forget")
+    assert not could_hold("FaceService", asks.replace("(Protocol)", ""), method="teach")
 
 
 def test_a_longer_name_starting_with_this_one_is_not_a_mention() -> None:

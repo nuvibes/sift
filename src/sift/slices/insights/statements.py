@@ -263,7 +263,7 @@ def _parts_of(total_ms: int, parts: Sequence[int]) -> list[str]:
         for h, ms in zip(hours, parts, strict=True):
             if h >= 2 or (h == 1 and duration(ms) == "1 hour"):
                 # After "25 minutes of GIFs", a bare "3 in Theater" would read as minutes.
-                bare = not said_as or said_as[-1][-1].isdigit()
+                bare = not said_as or said_as[-1][-1].isdecimal()
                 said_as.append(count(h) if bare else _hours(h))
             else:
                 said_as.append(duration(ms))

@@ -41,7 +41,7 @@ def posted_from_link(url: str) -> datetime | None:
     if not host_matches(source_host(url), _DISCORD_HOSTS):
         return None
     segments = [segment for segment in urlsplit(url).path.split("/") if segment]
-    if len(segments) < 3 or segments[0] != "attachments" or not segments[2].isdigit():
+    if len(segments) < 3 or segments[0] != "attachments" or not segments[2].isdecimal():
         return None
     # The arithmetic is inside the guard as well as the conversion: an ID of a few hundred digits
     # is a moment too large for a float, and one of thousands is refused by `int` itself.

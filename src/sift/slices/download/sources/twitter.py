@@ -70,7 +70,7 @@ def extract_post_id(url: str) -> str | None:
     """The post's number from a status link (`/<user>/status/<number>`, `/i/status/<number>`), or
     None. The anonymised form names no username, but it does name the post. Pure: no network."""
     segments = [segment for segment in urlsplit(url).path.split("/") if segment]
-    if len(segments) >= 3 and segments[1].lower() == "status" and segments[2].isdigit():
+    if len(segments) >= 3 and segments[1].lower() == "status" and segments[2].isdecimal():
         return segments[2]
     return None
 
@@ -84,7 +84,7 @@ _FIRST_SNOWFLAKE = 29700859247
 
 def posted_from_post_id(post_id: str | None) -> datetime | None:
     """When the post was made, read from its number, or None where the number says nothing."""
-    if post_id is None or not post_id.isdigit():
+    if post_id is None or not post_id.isdecimal():
         return None
     try:
         number = int(post_id)

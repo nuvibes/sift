@@ -301,7 +301,7 @@ def username_in(address: str) -> str:
     if not pieces or any("." in piece for piece in pieces[:-1]):
         return ""
     name = _name_piece((parts.hostname or "").lower(), pieces)
-    if not name or name.isdigit() or "." in name or _RECORD_ID.match(name):
+    if not name or name.isdecimal() or "." in name or _RECORD_ID.match(name):
         return ""
     numbered = _NUMBERED_SLUG.match(name)
     return numbered.group("name") if numbered else name

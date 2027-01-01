@@ -24,7 +24,7 @@ from sift.main import create_app
 from sift.slices.dedup import DedupService, ExtraCopies
 from sift.slices.delete import Deleter
 from sift.slices.organize import Organizer
-from tests.gates.test_authz_matrix import _leaf_routes
+from sift.testing.routes import leaf_routes
 
 pytestmark = pytest.mark.unit
 
@@ -81,7 +81,7 @@ def _fetched(endpoint: Callable[..., object]) -> Iterator[object]:
 
 def _removing_writes(app: FastAPI) -> set[tuple[str, str]]:
     found: set[tuple[str, str]] = set()
-    for path, route in _leaf_routes(app.routes):
+    for path, route in leaf_routes(app.routes):
         if not isinstance(route, APIRoute):
             continue
         handed = {*_handed(route.dependant), *_fetched(route.endpoint)}

@@ -496,3 +496,20 @@ rules:
               - pattern: $BASE.joinpath(...)
               - pattern: os.path.join(...)
           - pattern-not-inside: confine(...)
+
+  - id: sift-isdecimal-not-isdigit
+    languages: [python]
+    severity: ERROR
+    message: >-
+      isdigit() is true for characters int() refuses, such as a superscript two, so the check passes and the
+      conversion raises. Ask isdecimal(), or convert with sift.kernel.numbers.as_int, which answers None.
+    metadata:
+      category: correctness
+      confidence: HIGH
+    paths:
+      include:
+        - src/
+        - semgrep/
+      exclude:
+        - "src/**/tests/*"
+    pattern: $TEXT.isdigit()

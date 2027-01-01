@@ -271,7 +271,7 @@ def _calendar(version: str | None) -> tuple[int, ...] | None:
     if not version:
         return None
     parts = version.strip().lstrip("v").split(".")
-    if len(parts) < 3 or not all(part.isdigit() for part in parts):
+    if len(parts) < 3 or not all(part.isdecimal() for part in parts):
         return None
     return tuple(int(part) for part in parts)
 

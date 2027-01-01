@@ -378,7 +378,7 @@ def is_date_like(name: str) -> bool:
         return False
     tokens = folded.split()
     # `2023 07`, `july 2023`, `14`. Every token is a number or a month, and there is at least one.
-    return all(token in _DATE_WORDS or token.isdigit() for token in tokens)
+    return all(token in _DATE_WORDS or token.isdecimal() for token in tokens)
 
 
 def never_a_person(name: str) -> bool:
@@ -422,7 +422,7 @@ def reads_like_a_name(name: str) -> bool:
     tokens = fold(stripped).split()
     if not tokens or len(tokens) > MAX_WORDS:
         return False
-    if all(token.isdigit() for token in tokens):
+    if all(token.isdecimal() for token in tokens):
         return False
     # One word left beside a shelf word is the shelf's theme, not somebody (see `_SHELF_WORDS`).
     if len(tokens) == 1 and any(

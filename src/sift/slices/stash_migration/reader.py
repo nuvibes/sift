@@ -322,7 +322,7 @@ SELECT COUNT(*) FROM (
 def _year(value: object) -> int | None:
     """The year of a Stash date (year, month and day joined by dashes), or None."""
     text = str(value or "")
-    return int(text[:4]) if len(text) >= 4 and text[:4].isdigit() else None
+    return int(text[:4]) if len(text) >= 4 and text[:4].isdecimal() else None
 
 
 def _grouped(connection: sqlite3.Connection, statement: str) -> dict[int, list[str]]:

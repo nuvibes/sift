@@ -383,3 +383,14 @@ def archive_member_confined(archive, folder, prefix):
     # ok: sift-no-archive-member-joined-without-confine
     staged = folder / "incoming"
     return target, staged
+
+
+# --- sift-isdecimal-not-isdigit ------------------------------------------------------
+
+
+def a_number_from_outside(said):
+    # ruleid: sift-isdecimal-not-isdigit
+    if said.isdigit():
+        return int(said)
+    # ok: sift-isdecimal-not-isdigit
+    return int(said) if said.isdecimal() else None

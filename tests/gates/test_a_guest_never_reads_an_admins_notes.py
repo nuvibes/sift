@@ -27,6 +27,7 @@ from sift.kernel.wire import AdminNote, ReaderRecord
 from sift.testing.auth import establish_session
 from sift.testing.authz import booted
 from sift.testing.library import share_folder, write_rows
+from sift.testing.routes import leaf_routes
 from tests.gates.authz.seeds import (
     A_FOLDER,
     A_PERSON,
@@ -36,7 +37,7 @@ from tests.gates.authz.seeds import (
     WEBSOCKET,
     Policy,
 )
-from tests.gates.test_authz_matrix import MATRIX, _leaf_routes, fill, seed_the_library
+from tests.gates.test_authz_matrix import MATRIX, fill, seed_the_library
 
 pytestmark = [pytest.mark.gate, pytest.mark.integration]
 
@@ -197,7 +198,7 @@ def test_every_answer_carrying_notes_sends_them_through_the_door(noted: TestClie
     seen: set[type[BaseModel]] = set()
     waiting = [
         model
-        for _path, route in _leaf_routes(noted.app.routes)
+        for _path, route in leaf_routes(noted.app.routes)
         if isinstance(route, APIRoute)
         for model in _models(route.response_model)
     ]

@@ -12,7 +12,7 @@ from fastapi.routing import APIRoute
 from pydantic import TypeAdapter
 
 from sift.testing.authz import booted
-from tests.gates.test_authz_matrix import _leaf_routes
+from sift.testing.routes import leaf_routes
 
 pytestmark = [pytest.mark.gate, pytest.mark.unit]
 
@@ -27,9 +27,7 @@ def _sends(route: APIRoute) -> set[str]:
 
 def test_no_route_sends_a_history_without_its_covers(tmp_path: Path) -> None:
     with booted(tmp_path) as client:
-        routes = [
-            one for _path, one in _leaf_routes(client.app.routes) if isinstance(one, APIRoute)
-        ]
+        routes = [one for _path, one in leaf_routes(client.app.routes) if isinstance(one, APIRoute)]
     bare = sorted(one.path for one in routes if "HistoryEvent" in _sends(one))
     covered = [one.path for one in routes if "CoveredEvent" in _sends(one)]
     assert bare == []

@@ -94,7 +94,7 @@ async def _statistics_kept(
     ):
         analyzed.add(table)
         counted = str(stat).split(maxsplit=1)[0]
-        if not _PLAIN_NAME.fullmatch(table) or not counted.isdigit():
+        if not _PLAIN_NAME.fullmatch(table) or not counted.isdecimal():
             continue
         partial = _PARTIAL.search(ddl) if ddl else None
         if partial is None:

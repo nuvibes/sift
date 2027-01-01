@@ -200,7 +200,7 @@ class BodyCap:
         self, connection: HTTPConnection, cap: int, scope: Scope, receive: Receive, send: Send
     ) -> None:
         declared = connection.headers.get("content-length", "")
-        if declared.isdigit() and int(declared) > cap:
+        if declared.isdecimal() and int(declared) > cap:
             await _refusal(413, TOO_LARGE)(scope, receive, send)
             return
         counted = _Counted(receive, send, cap, self._clock)

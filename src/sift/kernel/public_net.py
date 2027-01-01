@@ -386,7 +386,7 @@ def _body_length(request: _Request) -> int:
     declared = request.header("content-length")
     if declared is None:
         return 0
-    if not declared.isdigit():
+    if not declared.isdecimal():
         raise _bad("That request's length isn't a number.")
     return int(declared)
 

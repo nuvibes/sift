@@ -126,9 +126,9 @@ def time_of_day(value: object) -> str:
     ok = (
         separator == ":"
         and hours.isascii()
-        and hours.isdigit()
+        and hours.isdecimal()
         and minutes.isascii()
-        and minutes.isdigit()
+        and minutes.isdecimal()
         and len(minutes) == 2
         and len(hours) <= 2
     )

@@ -36,10 +36,10 @@ from sift.kernel.jobs.queue import Job, JobState
 from sift.kernel.log import apply_log_preferences, configure_logging, get_logger
 from sift.main import create_app
 from sift.testing.leaving_the_machine import no_model_arrives
+from sift.testing.routes import leaf_routes
 from sift.wiring import lifespan
 from tests.gates.test_authz_matrix import (
     WEBSOCKET,
-    _leaf_routes,
     _methods_of,
     fill,
     mounted_routes,
@@ -319,7 +319,7 @@ def route_targets(app: FastAPI) -> set[tuple[str, str]]:
     """(method, path) for every HTTP route, as the middleware records it: a prefixed router's short
     template, though the request goes to the full path."""
     targets: set[tuple[str, str]] = set()
-    for _full, route in _leaf_routes(app.routes):
+    for _full, route in leaf_routes(app.routes):
         path = getattr(route, "path", None)
         if not isinstance(path, str):
             continue

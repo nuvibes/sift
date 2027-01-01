@@ -146,7 +146,7 @@ def clock_from(stream: dict[str, Any] | None, start_time: object) -> FrameClock 
     if stream is None:
         return None
     numerator, _, denominator = str(stream.get("time_base") or "").partition("/")
-    if not numerator.isdigit() or not denominator.isdigit():
+    if not numerator.isdecimal() or not denominator.isdecimal():
         return None
     if int(numerator) <= 0 or int(denominator) <= 0:
         return None
@@ -191,7 +191,7 @@ def microseconds_of(text: str) -> int | None:
     """A seek's seconds as the tool reads them: whole microseconds, further digits dropped."""
     negative = text.startswith("-")
     whole, _, fraction = (text[1:] if negative else text).partition(".")
-    if not whole.isdigit() or (fraction and not fraction.isdigit()):
+    if not whole.isdecimal() or (fraction and not fraction.isdecimal()):
         return None
     value = int(whole) * 1_000_000 + int((fraction + "000000")[:6])
     return -value if negative else value

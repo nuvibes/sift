@@ -79,6 +79,7 @@ from sift.testing.library import (
     share_folder,
 )
 from sift.testing.no_internet import no_internet
+from sift.testing.routes import leaf_routes
 from sift.testing.settings import set_app_setting
 from sift.wiring.routes import API_PREFIX
 from tests.gates.authz import (
@@ -190,24 +191,6 @@ def fill(path: str, params: Mapping[str, str], query: Mapping[str, str] | None =
     return f"{filled}?{urlencode(query)}"
 
 
-def _leaf_routes(routes: object, prefix: str = "") -> Iterator[tuple[str, object]]:
-    """Every route with a path and methods, descending through mounts and included routers.
-
-    Yields the path the app really answers on: newer FastAPI keeps an included router as a wrapper
-    holding the prefix, so the prefix is carried down."""
-    for route in routes:  # type: ignore[attr-defined]
-        included = getattr(route, "original_router", None)
-        if included is not None:
-            context = getattr(route, "include_context", None)
-            yield from _leaf_routes(
-                included.routes, prefix + (getattr(context, "prefix", "") or "")
-            )
-        elif hasattr(route, "routes") and not hasattr(route, "methods"):
-            yield from _leaf_routes(route.routes, prefix + str(getattr(route, "path", "")))
-        else:
-            yield prefix + str(getattr(route, "path", "")), route
-
-
 def _methods_of(route: object) -> set[str]:
     """The ways a route can be called, as the matrix names them.
 
@@ -223,7 +206,7 @@ def _methods_of(route: object) -> set[str]:
 
 def mounted_routes(app: FastAPI) -> set[tuple[str, str]]:
     return {
-        (method, path) for path, route in _leaf_routes(app.routes) for method in _methods_of(route)
+        (method, path) for path, route in leaf_routes(app.routes) for method in _methods_of(route)
     }
 
 
@@ -442,7 +425,7 @@ def test_the_route_walk_agrees_with_the_schema(app: FastAPI) -> None:
     assert not missed, (
         f"the schema says the app serves {sorted(missed)} and the route walk did not find them. "
         "The walk has drifted from how the framework stores routes, so every path it reports is "
-        "suspect: fix `_leaf_routes` before trusting this matrix again."
+        "suspect: fix `leaf_routes` before trusting this matrix again."
     )
 
 

@@ -86,7 +86,7 @@ def _post_id(source_url: str, data: dict[str, Any]) -> str | None:
     said = data.get("id")
     if isinstance(said, int) and not isinstance(said, bool) and said > 0:
         return str(said)
-    return said if isinstance(said, str) and said.isdigit() else None
+    return said if isinstance(said, str) and said.isdecimal() else None
 
 
 def _posted(data: dict[str, Any]) -> datetime | None:

@@ -309,7 +309,7 @@ def _posted(timestamp: object, upload_date: object) -> datetime | date | None:
             return datetime.fromtimestamp(timestamp, UTC)
         except (OverflowError, OSError, ValueError):
             pass
-    if isinstance(upload_date, str) and len(upload_date) == 8 and upload_date.isdigit():
+    if isinstance(upload_date, str) and len(upload_date) == 8 and upload_date.isdecimal():
         try:
             return datetime.strptime(upload_date, "%Y%m%d").date()
         except ValueError:

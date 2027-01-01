@@ -265,9 +265,9 @@ _OLDEST = 120
 def _age_span(value: str) -> tuple[int, int]:
     """An age as the two ends the kernel compares against (`AGE_WITHIN`)."""
     text = value.strip()
-    if not text.isdigit():
+    if not text.isdecimal():
         text = _band(text)
-    if text.isdigit():
+    if text.isdecimal():
         return int(text), int(text)
     if text.endswith("+"):
         return int(text[:-1]), _OLDEST

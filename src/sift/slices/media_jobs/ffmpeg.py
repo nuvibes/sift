@@ -264,14 +264,13 @@ def _bit_depth(video: dict[str, Any]) -> int | None:
     pixels = video.get("pix_fmt")
     if not isinstance(pixels, str) or not pixels:
         return None
-    digits = "".join(ch for ch in pixels if ch.isdigit())
+    digits = "".join(ch for ch in pixels if ch.isdecimal())
     # The leading digits are the subsampling; any digits after them are the depth.
     for known in ("400", "410", "411", "420", "422", "440", "444"):
         if digits.startswith(known):
             rest = digits[len(known) :]
             if not rest:
                 return 8
-            # `isdigit()` admits digits `int()` refuses: unknown rather than a raise inside a scan.
             depth = as_int(rest)
             return depth if depth is not None and 1 <= depth <= 64 else None
     return 8 if digits == "" else None

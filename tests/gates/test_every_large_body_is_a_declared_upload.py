@@ -21,7 +21,7 @@ from sift.main import create_app
 from sift.slices.auth import require_admin
 from sift.slices.faces import folder_import
 from sift.slices.insights import video
-from tests.gates.test_authz_matrix import _leaf_routes
+from sift.testing.routes import leaf_routes
 
 pytestmark = pytest.mark.unit
 
@@ -69,7 +69,7 @@ def _reads_a_form(route: APIRoute) -> bool:
 def _form_routes(app: FastAPI) -> set[tuple[str, str]]:
     return {
         (method, path)
-        for path, route in _leaf_routes(app.routes)
+        for path, route in leaf_routes(app.routes)
         if isinstance(route, APIRoute) and _reads_a_form(route)
         for method in route.methods or ()
     }
@@ -93,7 +93,7 @@ def test_a_large_body_is_a_guests_only_where_the_route_is(app: FastAPI) -> None:
 
     open_to_guests = {
         path
-        for path, route in _leaf_routes(app.routes)
+        for path, route in leaf_routes(app.routes)
         if isinstance(route, APIRoute) and _reads_a_form(route) and not admins_only(route.dependant)
     }
     assert {one.path for one in body_cap.UPLOADS if one.guests} == open_to_guests

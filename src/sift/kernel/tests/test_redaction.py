@@ -28,6 +28,21 @@ def test_a_record_is_redacted_field_by_field_in_its_own_order() -> None:
     }
 
 
+def test_a_count_says_nobody_and_a_name_in_its_place_still_goes() -> None:
+    record = {
+        "folders": 3,
+        "in_folder": True,
+        "directories": None,
+        "username": "kate",
+        "username_id": "01J",
+    }
+
+    shared = json.loads(redacted_line(json.dumps(record)))
+
+    assert shared == record | {"username": REDACTED}
+    assert json.loads(redacted_line(json.dumps({"password": 1234}))) == {"password": REDACTED}
+
+
 @pytest.mark.parametrize(
     "line", ["Traceback: /home/hollis/a.mp4", json.dumps(["/home/hollis/a.mp4"])]
 )

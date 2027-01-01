@@ -314,7 +314,7 @@ def _fill_gaps(staging: Path, wanted: int) -> None:
     move every later tile onto the wrong moment. Nothing at all came out is left alone: the caller
     raises "no frames could be read".
     """
-    tiles = {int(one.stem): one for one in staging.glob("*.jpg") if one.stem.isdigit()}
+    tiles = {int(one.stem): one for one in staging.glob("*.jpg") if one.stem.isdecimal()}
     if not tiles:
         return
     for position in range(wanted):

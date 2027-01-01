@@ -78,7 +78,7 @@ def is_breached(password: str) -> bool:
 def _character_classes(password: str) -> tuple[bool, bool, bool, bool]:
     has_upper = any(c.isupper() for c in password)
     has_lower = any(c.islower() for c in password)
-    has_digit = any(c.isdigit() for c in password)
+    has_digit = any(c.isdecimal() for c in password)
     has_symbol = any(not c.isspace() and c not in _SYMBOLS_EXCLUDED for c in password)
     return has_upper, has_lower, has_digit, has_symbol
 
@@ -118,7 +118,7 @@ def validate_password(password: str) -> None:
 
 def validate_pin(pin: str) -> None:
     """A new PIN is exactly `PIN_DIGITS` digits; checked only where one is set."""
-    if not pin.isdigit():
+    if not pin.isdecimal():
         raise PasswordPolicyError("A PIN can only contain numbers.")
     if len(pin) != PIN_DIGITS:
         raise PasswordPolicyError(f"A PIN is {PIN_DIGITS} digits, using only numbers.")

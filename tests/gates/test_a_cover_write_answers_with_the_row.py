@@ -19,6 +19,7 @@ from fastapi.routing import APIRoute
 from sift.kernel.config import get_settings
 from sift.kernel.jobs import WorkerPool
 from sift.main import create_app
+from sift.testing.routes import leaf_routes
 
 
 @pytest.fixture
@@ -42,28 +43,9 @@ ANSWERS_WITH_NOTHING: dict[tuple[str, str], str] = {}
 _WRITES = {"PUT", "POST", "PATCH"}
 
 
-def _leaf_routes(routes: object, prefix: str = "") -> Iterator[tuple[str, object]]:
-    """Every route with a path and methods, descending through mounts and included routers.
-
-    `app.routes` holds a lazy wrapper for an included router, not its routes, so the walk descends;
-    the authz matrix walks the same way.
-    """
-    for route in routes:  # type: ignore[attr-defined]
-        included = getattr(route, "original_router", None)
-        if included is not None:
-            context = getattr(route, "include_context", None)
-            yield from _leaf_routes(
-                included.routes, prefix + (getattr(context, "prefix", "") or "")
-            )
-        elif hasattr(route, "routes") and not hasattr(route, "methods"):
-            yield from _leaf_routes(route.routes, prefix + str(getattr(route, "path", "")))
-        else:
-            yield prefix + str(getattr(route, "path", "")), route
-
-
 def _cover_writers(app: FastAPI) -> list[tuple[str, str, APIRoute]]:
     found: list[tuple[str, str, APIRoute]] = []
-    for path, route in _leaf_routes(app.routes):
+    for path, route in leaf_routes(app.routes):
         if not isinstance(route, APIRoute):
             continue
         if not (path.endswith("/cover") or path.endswith("/cover-picture")):
