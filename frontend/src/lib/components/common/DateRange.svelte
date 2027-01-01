@@ -22,6 +22,7 @@
 	import { CalendarDate, type DateValue } from '@internationalized/date';
 
 	import Icon from '$lib/components/Icon.svelte';
+	import { stage } from '$lib/components/shell/stage.svelte';
 	import PageShield from './PageShield.svelte';
 
 	interface Props {
@@ -100,7 +101,7 @@
 		{@render beside?.()}
 	</div>
 
-	<Portal>
+	<Portal to={stage.whatFillsTheWindow ?? undefined}>
 		<PageShield up={open} />
 		<DateRangePicker.Content sideOffset={6} class="date-content">
 			<DateRangePicker.Calendar>

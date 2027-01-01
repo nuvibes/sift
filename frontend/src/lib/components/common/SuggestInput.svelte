@@ -15,6 +15,7 @@
 	import { Combobox } from 'bits-ui';
 	import { closesOnBack } from '$lib/shell/close-on-back.svelte';
 	import { suggestionsFor } from '$lib/search/search.svelte';
+	import { stage } from '$lib/components/shell/stage.svelte';
 	import Scroller from './Scroller.svelte';
 
 	interface Props {
@@ -157,7 +158,7 @@
 	/>
 
 	{#if offered.length > 0}
-		<Combobox.Portal>
+		<Combobox.Portal to={stage.whatFillsTheWindow ?? undefined}>
 			<Combobox.Content class="ui-combobox-content" sideOffset={4}>
 				<Scroller>
 					<Combobox.Viewport>

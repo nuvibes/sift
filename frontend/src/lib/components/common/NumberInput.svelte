@@ -22,6 +22,7 @@
 	import ContextMenuItem from './ContextMenuItem.svelte';
 	import Scroller from './Scroller.svelte';
 	import Icon from '$lib/components/Icon.svelte';
+	import { stage } from '$lib/components/shell/stage.svelte';
 	import { CHOOSER_CHEVRON } from './Select.svelte';
 	import { fromRung, openingRung, toRung, type Rung } from '$lib/shell/units';
 	import PageShield from './PageShield.svelte';
@@ -225,7 +226,7 @@
 				<span class="unit-word" class:silent={readingIsAutomatic}>{rung.unit}</span>
 				<Icon name="expand_more" size={CHOOSER_CHEVRON} />
 			</DropdownMenu.Trigger>
-			<DropdownMenu.Portal>
+			<DropdownMenu.Portal to={stage.whatFillsTheWindow ?? undefined}>
 				<PageShield up={unitOpen} />
 				{#if phoneWidth.yes}
 					<!-- DRESSED BY: .menu-sheet (ContextMenu styles the sheet every menu is at a phone width) -->

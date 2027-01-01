@@ -820,3 +820,21 @@ def test_an_exemption_that_names_no_rule_is_refused(client: ClientCopy) -> None:
     assert answer.returncode == 1, "the gate accepted an exemption that names no rule"
     assert "GateFixtureUnnamed" in answer.stderr
     assert "names no rule" in answer.stderr
+
+
+def test_a_portal_with_no_aim_is_caught(client: ClientCopy) -> None:
+    plant = SOURCE / "routes" / "GateFixturePortal.svelte"
+    opening = "<script lang='ts'>\n\timport { Popover, Portal } from 'bits-ui';\n</script>\n"
+    aimless = opening + "<Portal>x</Portal>\n<Popover.Portal disabled>y</Popover.Portal>\n"
+    aimed = (
+        opening + "<Portal to={box}>x</Portal>\n<Popover.Portal\n\tto={box}\n>y</Popover.Portal>\n"
+    )
+
+    with client.planted(plant, aimless):
+        answer = client.run("check_bits_first.js")
+    assert answer.returncode == 1, "the gate passed a portal that leaves a filled screen"
+    assert "GateFixturePortal.svelte:4" in answer.stderr
+    assert "GateFixturePortal.svelte:5" in answer.stderr
+
+    with client.planted(plant, aimed):
+        assert "GateFixturePortal" not in client.run("check_bits_first.js").stderr

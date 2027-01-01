@@ -3,7 +3,13 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { reached } from './lib/imports.js';
-import { ratchet, SOURCE } from './lib/tree.js';
+import {
+	fromSource,
+	ratchet,
+	SOURCE,
+	everySvelteFile as svelteFiles,
+	withoutComments
+} from './lib/tree.js';
 
 const PRIMITIVES = 'lib/components/common';
 const SHARED = 'lib';
@@ -127,6 +133,24 @@ if (namingNothing.length > 0) {
 		`these screens are excused and there is nothing there to excuse:\n` +
 			namingNothing.map((one) => `      ${one}`).join('\n') +
 			`\n    A prefix that matches no file was renamed or deleted. Take it out.`
+	);
+}
+
+const aimless = [];
+for (const path of await svelteFiles(SOURCE)) {
+	const code = withoutComments(await readFile(path, 'utf8'));
+	for (const portal of code.matchAll(/<(?:[\w.]+\.)?Portal\b(?![^>]*\bto=)[^>]*>/g)) {
+		const line = code.slice(0, portal.index).split('\n').length;
+		aimless.push(`${fromSource(path)}:${line}  ${portal[0]}`);
+	}
+}
+if (aimless.length > 0) {
+	complaints.push(
+		`${aimless.length} portal(s) with no \`to\`, so what they hold is drawn at the end of the page.\n` +
+			`    Nothing there is seen while a part of the page fills the whole screen. Write\n` +
+			`      to={stage.whatFillsTheWindow ?? undefined}\n` +
+			`    with \`stage\` from '$lib/components/shell/stage.svelte', or pass on a \`portalTo\`.\n` +
+			`    Which ones:\n${aimless.map((one) => `      ${one}`).join('\n')}`
 	);
 }
 
