@@ -28,7 +28,7 @@ from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore, LibraryStore
 from sift.kernel.db import Database, probe_sqlite, registered_components, registered_point_reads
 from sift.kernel.ids import new_id
-from sift.kernel.jobs import JobQueue, queue_core, worker_pool
+from sift.kernel.jobs import JobQueue, queue_core, registry
 from sift.kernel.sorting import sort_key
 from sift.testing.library import hidden_row
 from sift.testing.logs import log_handed_back, no_logger_is_cached
@@ -216,38 +216,21 @@ def a_closed_database_is_let_go() -> Iterator[None]:
     let_closed_databases_go()
 
 
-JOB_REGISTRIES = (
-    "_HANDLERS",
-    "_NAMES",
-    "_FAMILIES",
-    "_ALONE",
-    "_EXCLUSIVE",
-    "_FOLLOWS",
-    "_URGENCY",
-    "_KEEPS_URGENCY",
-    "_NOT_GATED",
-    "_CARRIERS",
-    "_TRAILS",
-    "_COUNTS",
-    "_UNLISTED",
-    "_BY_ITSELF",
-    "_WATCHED",
-    "_KEPT_FOR",
-    "_HANDS_OUT_WALKS",
-    "_OUTLIVES_ITS_FILE",
+JOB_TABLES = tuple(
+    name for name, held in vars(registry).items() if name.isupper() and isinstance(held, dict | set)
 )
 
 
 @contextmanager
 def job_registries_kept() -> Iterator[None]:
-    held = {name: getattr(worker_pool, name).copy() for name in JOB_REGISTRIES}
+    held = {name: getattr(registry, name).copy() for name in JOB_TABLES}
     try:
         yield
     finally:
         for name, before in held.items():
-            registry = getattr(worker_pool, name)
-            registry.clear()
-            registry.update(before)
+            table = getattr(registry, name)
+            table.clear()
+            table.update(before)
 
 
 @pytest.fixture(scope="module", autouse=True)

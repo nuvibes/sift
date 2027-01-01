@@ -6,8 +6,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-from sift.kernel.jobs import worker_pool
-from sift.testing.fixtures import JOB_REGISTRIES, job_registries_kept
+from sift.kernel.jobs import registry, worker_pool
+from sift.testing.fixtures import JOB_TABLES, job_registries_kept
 
 _CLAIMS = """
 import pytest
@@ -68,14 +68,19 @@ def test_a_module_scoped_claim_is_handed_back_before_the_next_module(tmp_path: P
     assert "2 passed" in run.stdout
 
 
-def test_every_registry_the_pool_keeps_is_handed_back() -> None:
-    kept = {
-        name
-        for name, value in vars(worker_pool).items()
-        if name.startswith("_") and name.isupper() and isinstance(value, dict | set)
-    }
-    kept.discard("_HOLDS")
-    assert kept == set(JOB_REGISTRIES)
+class _Busy(Exception):
+    pass
+
+
+def test_every_table_a_registration_writes_into_is_put_back() -> None:
+    before = {name: getattr(registry, name).copy() for name in JOB_TABLES}
+    with job_registries_kept():
+        registry.hold_on(_Busy, seconds=3.0)
+        assert registry.held_for(_Busy()) == 3.0
+        for name in JOB_TABLES:
+            getattr(registry, name).clear()
+    assert registry.held_for(_Busy()) is None
+    assert {name: getattr(registry, name) for name in JOB_TABLES} == before
 
 
 def test_what_a_boot_claims_inside_the_keeping_is_gone_after_it() -> None:

@@ -14,11 +14,11 @@ from fastapi.testclient import TestClient
 from starlette.testclient import WebSocketTestSession
 
 from sift.kernel.config import get_settings
-from sift.kernel.jobs import WorkerPool, worker_pool
+from sift.kernel.jobs import WorkerPool, registry
 from sift.kernel.wiring import DATABASE, part_of_app
 from sift.main import create_app
 from sift.slices.search import jobs as search_jobs
-from sift.testing.fixtures import JOB_REGISTRIES
+from sift.testing.fixtures import JOB_TABLES, job_registries_kept
 
 Seed = Callable[[Path, Path], None]
 
@@ -30,16 +30,10 @@ _running_shared: ExitStack | None = None
 
 @contextmanager
 def _registries_emptied() -> Iterator[None]:
-    held = {name: getattr(worker_pool, name).copy() for name in JOB_REGISTRIES}
-    for name in JOB_REGISTRIES:
-        getattr(worker_pool, name).clear()
-    try:
+    with job_registries_kept():
+        for name in JOB_TABLES:
+            getattr(registry, name).clear()
         yield
-    finally:
-        for name, before in held.items():
-            registry = getattr(worker_pool, name)
-            registry.clear()
-            registry.update(before)
 
 
 async def _idle(self: WorkerPool) -> None: ...
