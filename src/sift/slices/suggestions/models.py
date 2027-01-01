@@ -121,8 +121,8 @@ class ConfirmRequest(Wire):
     folder is a Site and its people come one per file, so there is nothing useful to untick a
     file by.
 
-    Either way it leaves those out of the attribution and out of nothing else: they are not marked,
-    not remembered and not asked about again.
+    A file left out is left out of this answer only. A name left out of a Site folder stays out of
+    it: a file that lands there later with that name isn't added to that Person either.
     """
 
     skip: list[str] = Field(default_factory=list)

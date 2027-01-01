@@ -4166,7 +4166,7 @@
         "type": "string"
       },
       "ConfirmRequest": {
-        "description": "Yes, with what to leave out.\n\nFor an ordinary folder `skip` is the odd files out, unticked on the screen. For a Site\nfolder it is the NAMES read out of the filenames, because that is what the row offers: the\nfolder is a Site and its people come one per file, so there is nothing useful to untick a\nfile by.\n\nEither way it leaves those out of the attribution and out of nothing else: they are not marked,\nnot remembered and not asked about again.",
+        "description": "Yes, with what to leave out.\n\nFor an ordinary folder `skip` is the odd files out, unticked on the screen. For a Site\nfolder it is the NAMES read out of the filenames, because that is what the row offers: the\nfolder is a Site and its people come one per file, so there is nothing useful to untick a\nfile by.\n\nA file left out is left out of this answer only. A name left out of a Site folder stays out of\nit: a file that lands there later with that name isn't added to that Person either.",
         "properties": {
           "skip": {
             "items": {

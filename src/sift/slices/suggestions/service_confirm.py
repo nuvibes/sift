@@ -288,7 +288,7 @@ class ConfirmMixin(FolderRuleMixin):
         attributed: list[tuple[str, str]] = []
         named: set[str] = set()
         invented: list[str] = []
-        unticked = {fold(one) for one in skip}
+        unticked = {fold(one): one for one in skip if fold(one)}
 
         async def page_of(connection: Connection, page: list[tuple[str, str]]) -> Audience:
             await file_assets_under_site_on(
@@ -310,6 +310,7 @@ class ConfirmMixin(FolderRuleMixin):
         await self._in_paced_writes(files, page_of)
         async with self._store.write() as connection:
             await self._store.settle_on(connection, claim.id, "confirmed")
+            left_out = await self._store.leave_names_out_on(connection, claim.folder_id, unticked)
 
             applied = Applied(
                 files=len(attributed),
@@ -321,6 +322,7 @@ class ConfirmMixin(FolderRuleMixin):
                     attributed=tuple(attributed),
                     created_people=tuple(invented),
                     filed=tuple(filed),
+                    names_left_out=tuple((claim.folder_id, one) for one in left_out),
                 ),
             )
             recorded = await self._record(

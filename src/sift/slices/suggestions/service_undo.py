@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from sift.kernel.access import (
     Viewer,
@@ -78,6 +78,7 @@ class UndoMixin(FolderRuleMixin):
                 if await person_is_bare_on(connection, person_id):
                     await remove_person_on(connection, person_id)
             reopened = await self._store.reopen_on(connection, claim_id)
+            await self._store.let_names_in_on(connection, written.names_left_out)
             for namesake_id, _folder in written.namesakes:
                 await self._store.reopen_on(connection, namesake_id)
 
@@ -126,8 +127,18 @@ class UndoMixin(FolderRuleMixin):
         if withdrawn:
             announce_now(EVERY_ADMIN, About.LIBRARY)
 
-    async def take_back_silent(self, viewer: Viewer, *, folder_id: str, person_id: str) -> bool:
-        taken = await self._take_folder_back(viewer, folder_id=folder_id, person_id=person_id)
+    async def take_back_silent(
+        self,
+        viewer: Viewer,
+        *,
+        folder_id: str,
+        person_id: str,
+        names: Mapping[str, str] | None = None,
+        created: bool = False,
+    ) -> bool:
+        taken = await self._take_folder_back(
+            viewer, folder_id=folder_id, person_id=person_id, names=names, created=created
+        )
         return taken.files > 0 or taken.forgot
 
     async def take_back_folder(
@@ -138,7 +149,14 @@ class UndoMixin(FolderRuleMixin):
         )
 
     async def _take_folder_back(
-        self, viewer: Viewer, *, folder_id: str, person_id: str, record: bool = False
+        self,
+        viewer: Viewer,
+        *,
+        folder_id: str,
+        person_id: str,
+        record: bool = False,
+        names: Mapping[str, str] | None = None,
+        created: bool = False,
     ) -> FolderTakenOff:
         nothing = FolderTakenOff(files=0, forgot=False, decision_id=None)
         if await self._access.get_folder(viewer, folder_id) is None:
@@ -161,6 +179,7 @@ class UndoMixin(FolderRuleMixin):
             refused = await self._store.refuse_folder_person_on(
                 connection, folder_id=folder_id, person_id=person_id
             )
+            await self._store.leave_names_out_on(connection, folder_id, names or {})
             if record and self._recorder is not None:
                 name = await self._store.person_name_on(connection, person_id)
                 place = await self._store.folder_said_on(connection, folder_id)
@@ -190,6 +209,8 @@ class UndoMixin(FolderRuleMixin):
                     object=LedgerObject(kind="person", id=person_id, name=name or None),
                 )
             announce(await self._told(connection, people=[person_id]), About.LIBRARY)
+            if created and await person_is_bare_on(connection, person_id):
+                await remove_person_on(connection, person_id)
         if await self._faces.withdraw_proposals(folder_id, person_id):
             announce_now(EVERY_ADMIN, About.LIBRARY)
         log.info("suggestions.folder_taken_back", folder_id=folder_id, files=removed)

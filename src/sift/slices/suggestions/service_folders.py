@@ -18,6 +18,7 @@ from sift.kernel.access import (
     people_named,
     people_named_on,
     refused_for,
+    refused_people_on,
 )
 from sift.kernel.access.sentences import plural
 from sift.kernel.attribution import FolderFaces
@@ -210,6 +211,11 @@ class FolderRuleMixin(SuggestionBase):
 
         if own_id in reads.site_folders:
             files = await self._store.files_in(own_id)
+            left_out = await self._store.names_left_out(own_id)
+            kept_off = await self._taken_back_in(own_id, files, reads.refused)
+            added: dict[str, list[str]] = {}
+            named: dict[str, dict[str, str]] = {}
+            invented: set[str] = set()
             pacer = PagePacer(ATTRIBUTE_FIRST_PAGE, most=ATTRIBUTE_MOST_PAGE)
             start = 0
             while start < len(files):
@@ -217,11 +223,46 @@ class FolderRuleMixin(SuggestionBase):
                 start += len(page)
                 async with self._store.write() as connection:
                     began = time.monotonic()
-                    landed, _, _ = await self._name_by_filename(connection, page, unticked=set())
+                    landed, names, made = await self._name_by_filename(
+                        connection, page, unticked=left_out, kept_off=kept_off, source=AUTOMATIC
+                    )
                 pacer.held((time.monotonic() - began) * 1000)
                 await asyncio.sleep(pacer.pause)
                 written += len(landed)
+                invented.update(made)
+                for person_id, read_as in names.items():
+                    named.setdefault(person_id, {}).update(read_as)
+                for asset_id, person_id in landed:
+                    added.setdefault(person_id, []).append(asset_id)
+            for person_id, assets_added in added.items():
+                async with self._store.write() as connection:
+                    await self._record_silent(
+                        connection,
+                        own_id,
+                        person_id,
+                        assets_added,
+                        linked=False,
+                        names=named[person_id],
+                        created=person_id in invented,
+                    )
         return written
+
+    async def _taken_back_in(
+        self,
+        folder_id: str,
+        files: Sequence[tuple[str, str]],
+        refused: Collection[tuple[str, str]],
+    ) -> set[tuple[str, str]]:
+        here = {asset_id for asset_id, _ in files}
+        found: set[tuple[str, str]] = set()
+        for refused_folder, person_id in refused:
+            under = (
+                here
+                if refused_folder == folder_id
+                else here & set(await self._store.assets_under(refused_folder))
+            )
+            found.update((asset_id, person_id) for asset_id in under)
+        return found
 
     async def _propose_for_answered(
         self, folder_id: str, faces: FolderFaces, reads: PassReads, cards: set[str]
@@ -496,6 +537,8 @@ class FolderRuleMixin(SuggestionBase):
         written: Sequence[str],
         *,
         linked: bool,
+        names: Mapping[str, str] | None = None,
+        created: bool = False,
     ) -> None:
         if self._recorder is None:
             return
@@ -508,6 +551,8 @@ class FolderRuleMixin(SuggestionBase):
             "person_id": person_id,
             "assets": list(written),
             "linked": linked,
+            "names": dict(names or {}),
+            "created": created,
         }
         await self._recorder.record_on(
             connection,
@@ -584,23 +629,27 @@ class FolderRuleMixin(SuggestionBase):
         connection: Connection,
         files: Sequence[tuple[str, str]],
         *,
-        unticked: set[str],
-    ) -> tuple[list[tuple[str, str]], set[str], list[str]]:
+        unticked: Collection[str],
+        kept_off: Collection[tuple[str, str]] = (),
+        source: str | None = None,
+    ) -> tuple[list[tuple[str, str]], dict[str, dict[str, str]], list[str]]:
         attributed: list[tuple[str, str]] = []
-        named: set[str] = set()
+        named: dict[str, dict[str, str]] = {}
         invented: list[str] = []
+        refused = await refused_people_on(connection, [asset_id for asset_id, _ in files])
         known = fold_known(await self._store.people_names_on(connection))
         for asset_id, filename in files:
             name = person_in_filename(filename, after_prefix=True)
             recognised = "" if name else _one_known_in(filename, known)
             if recognised:
-                if fold(recognised[1]) in unticked:
+                pair = (asset_id, recognised[0])
+                if fold(recognised[1]) in unticked or pair in refused or pair in kept_off:
                     continue
                 written = await attribute_assets_recording_on(
-                    connection, asset_ids=[asset_id], person_id=recognised[0]
+                    connection, asset_ids=[asset_id], person_id=recognised[0], source=source
                 )
                 attributed.extend((one, recognised[0]) for one in written)
-                named.add(recognised[0])
+                named.setdefault(recognised[0], {})[fold(recognised[1])] = recognised[1]
                 continue
             if not name or fold(name) in unticked:
                 continue
@@ -616,11 +665,13 @@ class FolderRuleMixin(SuggestionBase):
                 continue
             if not found:
                 invented.append(person_id)
+            if (asset_id, person_id) in refused or (asset_id, person_id) in kept_off:
+                continue
             written = await attribute_assets_recording_on(
-                connection, asset_ids=[asset_id], person_id=person_id
+                connection, asset_ids=[asset_id], person_id=person_id, source=source
             )
             if not found and written:
                 await give_person_a_cover_on(connection, person_id=person_id, asset_id=written[0])
             attributed.extend((one, person_id) for one in written)
-            named.add(person_id)
+            named.setdefault(person_id, {})[fold(name)] = name
         return attributed, named, invented

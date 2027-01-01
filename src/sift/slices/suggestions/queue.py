@@ -166,7 +166,11 @@ class FiledQueue:
             return False
         if found.kind == SILENT:
             return await self._service.take_back_silent(
-                viewer, folder_id=found.folder_id, person_id=found.person_id
+                viewer,
+                folder_id=found.folder_id,
+                person_id=found.person_id,
+                names=found.names,
+                created=found.created,
             )
         return await self._service.put_folder_back(
             viewer,
@@ -312,6 +316,8 @@ class _FolderRecord:
     assets: list[str]
     linked: bool
     refused: bool
+    names: dict[str, str]
+    created: bool
 
 
 def _folder_record(payload: str) -> _FolderRecord | None:
@@ -326,6 +332,7 @@ def _folder_record(payload: str) -> _FolderRecord | None:
     if not folder_id or not person_id:
         return None
     found = recorded.get("assets")
+    names = recorded.get("names")
     return _FolderRecord(
         kind=str(recorded["kind"]),
         folder_id=folder_id,
@@ -333,6 +340,8 @@ def _folder_record(payload: str) -> _FolderRecord | None:
         assets=[str(one) for one in found] if isinstance(found, list) else [],
         linked=recorded.get("linked") is True,
         refused=recorded.get("refused") is True,
+        names={str(k): str(v) for k, v in names.items()} if isinstance(names, dict) else {},
+        created=recorded.get("created") is True,
     )
 
 
@@ -403,4 +412,5 @@ def _written(recorded: Any) -> Written:
         username_linked=_pair(recorded, "username_linked"),
         remembered=_pairs(recorded, "remembered"),
         namesakes=_pairs(recorded, "namesakes"),
+        names_left_out=_pairs(recorded, "names_left_out"),
     )

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import time
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 
@@ -89,6 +89,22 @@ _CLAIMS_FOR_FOLDER = "SELECT * FROM folder_claims WHERE folder_id = ?"
 _CLAIM_BY_ID = "SELECT * FROM folder_claims WHERE id = ?"
 _EVERY_PENDING_CLAIM = "SELECT * FROM folder_claims WHERE state = 'pending'"
 
+_LEAVE_NAME_OUT = """
+INSERT INTO folder_claims
+  (id, folder_id, kind, name_key, proposed, evidence, state, created_at, decided_at)
+VALUES (?, ?, 'person', ?, ?, 'filenames', 'rejected', ?, ?)
+ON CONFLICT(folder_id, name_key) DO UPDATE
+   SET state = 'rejected', decided_at = excluded.decided_at
+ WHERE state = 'pending' AND kind = 'person'
+"""
+_NAMES_LEFT_OUT = (
+    "SELECT name_key FROM folder_claims"
+    " WHERE folder_id = ? AND kind = 'person' AND state = 'rejected'"
+)
+_LET_NAME_IN = (
+    "DELETE FROM folder_claims"
+    " WHERE folder_id = ? AND name_key = ? AND kind = 'person' AND state = 'rejected'"
+)
 _RETIRE_CLAIMS = (
     "DELETE FROM folder_claims WHERE state = 'pending' AND id IN (SELECT value FROM json_each(?))"
 )
@@ -330,6 +346,28 @@ class Store:
     async def reopen_on(self, connection: Connection, claim_id: str) -> bool:
         cursor = await connection.execute(_REOPEN_CLAIM, (claim_id,))
         return bool(cursor.rowcount)
+
+    async def leave_names_out_on(
+        self, connection: Connection, folder_id: str, names: Mapping[str, str]
+    ) -> list[str]:
+        now = self._now()
+        left_out: list[str] = []
+        for name_key, name in names.items():
+            cursor = await connection.execute(
+                _LEAVE_NAME_OUT, (new_id(), folder_id, name_key, name, now, now)
+            )
+            if cursor.rowcount:
+                left_out.append(name_key)
+        return left_out
+
+    async def let_names_in_on(
+        self, connection: Connection, names_left_out: Sequence[tuple[str, str]]
+    ) -> None:
+        await connection.executemany(_LET_NAME_IN, names_left_out)
+
+    async def names_left_out(self, folder_id: str) -> set[str]:
+        rows = await self._db.fetch_all(_NAMES_LEFT_OUT, (folder_id,))
+        return {str(row["name_key"]) for row in rows}
 
     async def reject_name_on(self, connection: Connection, name_key: str) -> None:
         await connection.execute(_REJECT_NAME, (name_key, self._now()))

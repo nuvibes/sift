@@ -172,6 +172,7 @@ class Written:
     remembered: tuple[tuple[str, str], ...] = ()
     filed: tuple[tuple[str, str], ...] = ()
     namesakes: tuple[tuple[str, str], ...] = ()
+    names_left_out: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

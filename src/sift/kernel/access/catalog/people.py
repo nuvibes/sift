@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import time
 from collections.abc import Sequence
 
@@ -45,6 +46,10 @@ _REFUSE_PERSON = (
 _UNREFUSE_PERSON = "DELETE FROM asset_person_refusals WHERE asset_id = ? AND person_id = ?"
 
 _REFUSED_FOR_PERSON = "SELECT asset_id FROM asset_person_refusals WHERE person_id = ?"
+_REFUSED_ON_FILES = (
+    "SELECT r.asset_id, r.person_id FROM json_each(?) f"
+    " CROSS JOIN asset_person_refusals r ON r.asset_id = f.value"
+)
 
 _LINK_ASSET_PERSON = (
     "INSERT INTO asset_people (asset_id, person_id, source, decided_at, box_id)"
@@ -249,6 +254,13 @@ async def refused_for(database: Database, person_id: str, asset_ids: Sequence[st
     rows = await database.fetch_all(_REFUSED_FOR_PERSON, (person_id,))
     refused = {str(row["asset_id"]) for row in rows}
     return refused & set(asset_ids)
+
+
+async def refused_people_on(
+    connection: Connection, asset_ids: Sequence[str]
+) -> set[tuple[str, str]]:
+    rows = await connection.execute_fetchall(_REFUSED_ON_FILES, (json.dumps(list(asset_ids)),))
+    return {(str(row["asset_id"]), str(row["person_id"])) for row in rows}
 
 
 async def add_alias_on(connection: Connection, *, person_id: str, alias: str) -> bool:
