@@ -800,7 +800,7 @@ def _write_kept(kept: Path, key: str, encoders: frozenset[str], cards: Sequence[
     body = {"key": key, "encoders": sorted(encoders), "cards": [asdict(one) for one in cards]}
     try:
         kept.parent.mkdir(parents=True, exist_ok=True)
-        kept.write_text(json.dumps(body), encoding="utf-8")
+        kept.write_text(json.dumps(body), encoding="utf-8", newline="\n")
     except OSError:
         log.info("hardware.kept_unwritten", exc_info=True)
 

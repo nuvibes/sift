@@ -243,7 +243,7 @@ def scene_counts(
                 cache[f"{box.slug}:{studio_id}"] = count
                 done[0] += 1
                 if done[0] % 250 == 0:
-                    cache_path.write_text(json.dumps(cache), encoding="utf-8")
+                    cache_path.write_text(json.dumps(cache), encoding="utf-8", newline="\n")
                     print(f"    {done[0]} of {total}")
 
     threads = [threading.Thread(target=worker) for _ in range(6)]
@@ -251,7 +251,7 @@ def scene_counts(
         thread.start()
     for thread in threads:
         thread.join()
-    cache_path.write_text(json.dumps(cache), encoding="utf-8")
+    cache_path.write_text(json.dumps(cache), encoding="utf-8", newline="\n")
 
 
 def _not_counted(box: Box, studio_ids: list[str], cache: dict[str, int]) -> queue.Queue[str]:

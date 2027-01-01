@@ -22,17 +22,20 @@ def stand_in_tool(directory: Path, name: str, body: str) -> str:
     """Write a program called `name` that runs the Python `body` with the tool's arguments."""
     directory.mkdir(parents=True, exist_ok=True)
     program = directory / f"{name}-stand-in.py"
-    program.write_text(dedent(body).lstrip("\n"), encoding="utf-8")
+    program.write_text(dedent(body).lstrip("\n"), encoding="utf-8", newline="\n")
 
     if ON_WINDOWS:
         launcher = directory / f"{name}.cmd"
-        launcher.write_text(f'@echo off\r\n"{REAL_PYTHON}" "{program}" %*\r\n', encoding="utf-8")
+        launcher.write_text(
+            f'@echo off\r\n"{REAL_PYTHON}" "{program}" %*\r\n', encoding="utf-8", newline="\n"
+        )
         return str(launcher)
 
     launcher = directory / name
     launcher.write_text(
         f'#!/bin/sh\nexec {shlex.quote(REAL_PYTHON)} {shlex.quote(str(program))} "$@"\n',
         encoding="utf-8",
+        newline="\n",
     )
     launcher.chmod(0o755)
     return str(launcher)

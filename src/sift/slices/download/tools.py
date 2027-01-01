@@ -229,7 +229,7 @@ def _keep(settings: Settings, signature: _Signature, answer: DownloadTools) -> N
     with contextlib.suppress(OSError):
         target.parent.mkdir(parents=True, exist_ok=True)
         part = target.with_suffix(".part")
-        part.write_text(json.dumps(written), "utf-8")
+        part.write_text(json.dumps(written), "utf-8", newline="\n")
         # Sift's own file in its cache folder, never a file somebody put there.
         os.replace(part, target)  # nosemgrep: sift-no-file-removal-outside-delete-trash
 

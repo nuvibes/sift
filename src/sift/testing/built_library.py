@@ -85,7 +85,7 @@ def _facts_of(own: Path) -> Path:
 
 def _keep(lib: FixtureLibrary, own: Path, file: Path, facts: Path) -> None:
     """A build at its kept name. The facts first: a file there always has them beside it."""
-    _facts_of(own).write_text(_said(lib), encoding="utf-8")
+    _facts_of(own).write_text(_said(lib), encoding="utf-8", newline="\n")
     _put(_facts_of(own), facts)
     _put(own, file)
 

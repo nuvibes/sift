@@ -752,5 +752,6 @@ def seed_quarantined(data_dir: Path, name: str, *, reason: str = "not_decodable"
     target.with_name(target.name + NOTE_SUFFIX).write_text(
         json.dumps({"original_name": name, "reason": reason, "origin": "download"}),
         encoding="utf-8",
+        newline="\n",
     )
     return target

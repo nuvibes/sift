@@ -513,3 +513,23 @@ rules:
       exclude:
         - "src/**/tests/*"
     pattern: $TEXT.isdigit()
+
+  - id: sift-text-write-names-its-line-end
+    languages: [python]
+    severity: ERROR
+    message: >-
+      write_text() ends every line with CRLF on Windows unless it is told otherwise, so a file differs by the
+      machine that wrote it and git hides it. Name the line end, newline="\n".
+    metadata:
+      category: correctness
+      confidence: HIGH
+    paths:
+      include:
+        - src/
+        - scripts/
+        - semgrep/
+      exclude:
+        - "src/**/tests/*"
+    patterns:
+      - pattern: $PATH.write_text(...)
+      - pattern-not: $PATH.write_text(..., newline=$END, ...)

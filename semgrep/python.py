@@ -394,3 +394,13 @@ def a_number_from_outside(said):
         return int(said)
     # ok: sift-isdecimal-not-isdigit
     return int(said) if said.isdecimal() else None
+
+
+# --- sift-text-write-names-its-line-end ----------------------------------------------
+
+
+def a_text_written(path, said):
+    # ruleid: sift-text-write-names-its-line-end
+    path.write_text(said, encoding="utf-8")
+    # ok: sift-text-write-names-its-line-end
+    path.write_text(said, encoding="utf-8", newline="\n")

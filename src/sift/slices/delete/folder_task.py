@@ -168,7 +168,7 @@ class _Count:
 
 def _write_whole(at: Path, body: str) -> None:
     beside = at.with_suffix(".new")
-    beside.write_text(body, encoding="utf-8")
+    beside.write_text(body, encoding="utf-8", newline="\n")
     beside.replace(at)
 
 

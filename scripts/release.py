@@ -503,9 +503,9 @@ def refused_by(interpreter: Path, folder: Path) -> list[str]:
     held = {one.name: recorded_versions(one) for one in fixtures_in(folder)}
     with tempfile.TemporaryDirectory() as scratch:
         asker = Path(scratch) / "refused.py"
-        asker.write_text(_REFUSED, encoding="utf-8")
+        asker.write_text(_REFUSED, encoding="utf-8", newline="\n")
         asked, answered = Path(scratch) / "held.json", Path(scratch) / "refused.json"
-        asked.write_text(json.dumps(held), encoding="utf-8")
+        asked.write_text(json.dumps(held), encoding="utf-8", newline="\n")
         run([str(interpreter), str(asker), str(asked), str(answered)], where=ROOT, quiet=True)
         refused: list[str] = json.loads(answered.read_text(encoding="utf-8"))
     return refused
@@ -520,7 +520,7 @@ def write_upgrade_fixture(
     with tempfile.TemporaryDirectory() as scratch:
         # A file, not `-c`: a line break inside one argument does not survive a launcher.
         maker = Path(scratch) / "make_a_library.py"
-        maker.write_text(_MAKE_A_LIBRARY, encoding="utf-8")
+        maker.write_text(_MAKE_A_LIBRARY, encoding="utf-8", newline="\n")
         dumped = Path(scratch) / "library.sql"
         run([str(interpreter), str(maker), str(dumped)], where=ROOT, quiet=True)
         sql = without_sql_comments(dumped.read_text(encoding="utf-8"))

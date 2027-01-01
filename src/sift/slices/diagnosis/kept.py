@@ -47,7 +47,9 @@ def save(data_dir: Path, document: dict[str, Any], *, now: float | None = None) 
     """Kept as one file, then the folder trimmed to its bounds."""
     where = folder_of(data_dir)
     where.mkdir(parents=True, exist_ok=True)
-    (where / f"{document['id']}.json").write_text(json.dumps(document), encoding="utf-8")
+    (where / f"{document['id']}.json").write_text(
+        json.dumps(document), encoding="utf-8", newline="\n"
+    )
     trim(where, now=time.time() if now is None else now)
 
 

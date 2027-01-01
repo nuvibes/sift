@@ -26,7 +26,7 @@ def write_record(installer: Path, *, commit: str, clean: bool) -> Path:
     """Beside the installer, never published: which commit it holds, and whether all of it was."""
     record = record_of(installer)
     said = {"sha256": _digest(installer), "commit": commit, "clean": clean}
-    record.write_text(json.dumps(said, indent=2) + "\n", encoding="utf-8")
+    record.write_text(json.dumps(said, indent=2) + "\n", encoding="utf-8", newline="\n")
     return record
 
 

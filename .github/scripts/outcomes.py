@@ -108,10 +108,10 @@ def browser(report: Path, folder: Path) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     for kind, status in (("failed", "unexpected"), ("flaky", "flaky")):
         lines = "".join(f"{one}\n" for one in sorted(found[status]))
-        (folder / f"browser.{kind}").write_text(lines, encoding="utf-8")
+        (folder / f"browser.{kind}").write_text(lines, encoding="utf-8", newline="\n")
     first = "".join(f"== {one}\n{text.rstrip()}\n\n" for one, text in sorted(said.items()) if text)
     if first:
-        (folder / "browser.why").write_text(first, encoding="utf-8")
+        (folder / "browser.why").write_text(first, encoding="utf-8", newline="\n")
 
 
 def listing(title: str, lines: list[str], none: str, said: dict[str, str] | None = None) -> str:
@@ -153,7 +153,9 @@ def run(root: Path) -> str:
             first.setdefault(test, text)
     named = {f"{test}  ({', '.join(sorted(jobs))})": test for test, jobs in sorted(where.items())}
     lines = list(named)
-    (root / "flaky-tests.txt").write_text("".join(f"{one}\n" for one in lines), encoding="utf-8")
+    (root / "flaky-tests.txt").write_text(
+        "".join(f"{one}\n" for one in lines), encoding="utf-8", newline="\n"
+    )
     said = {line: first[test] for line, test in named.items() if first.get(test)}
     return listing(f"Passed only when run again: {len(lines)}", lines, "None.", said)
 
@@ -167,7 +169,9 @@ def hunt(root: Path, copies: int) -> str:
             failed_in[test].add(copy)
     ranked = sorted(failed_in.items(), key=lambda item: (-len(item[1]), item[0]))
     lines = [f"{len(which)} of {copies}  {test}" for test, which in ranked]
-    (root / "failed-tests.txt").write_text("".join(f"{one}\n" for one in lines), encoding="utf-8")
+    (root / "failed-tests.txt").write_text(
+        "".join(f"{one}\n" for one in lines), encoding="utf-8", newline="\n"
+    )
     return listing(f"Failed in at least one of {copies} copies: {len(lines)}", lines, "None.")
 
 

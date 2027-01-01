@@ -87,7 +87,7 @@ def _read(body: str) -> list[Cookie]:
     """Every cookie in an exported file, the expired ones included."""
     with tempfile.TemporaryDirectory(prefix="sift-cookie-") as workspace:
         path = Path(workspace) / "cookies.txt"
-        path.write_text(body, encoding="utf-8")
+        path.write_text(body, encoding="utf-8", newline="\n")
         jar = MozillaCookieJar(str(path))
         try:
             # A bad line only warns, so emptiness is checked below instead.

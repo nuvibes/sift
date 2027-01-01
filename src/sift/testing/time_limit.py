@@ -95,14 +95,14 @@ def pytest_runtest_protocol(item: pytest.Item) -> Generator[None, object, object
         return (yield)
     armed = item.config.stash.get(_ARMED, None)
     if armed is not None:
-        armed.write_text(f"{time.time()}\t{seconds}\t{item.nodeid}", encoding="utf-8")
+        armed.write_text(f"{time.time()}\t{seconds}\t{item.nodeid}", encoding="utf-8", newline="\n")
     faulthandler.dump_traceback_later(seconds, file=item.config.stash[_STACKS], exit=True)
     try:
         return (yield)
     finally:
         faulthandler.cancel_dump_traceback_later()
         if armed is not None:
-            armed.write_text("", encoding="utf-8")
+            armed.write_text("", encoding="utf-8", newline="\n")
 
 
 # ------------------------------------------------------------------ the process that outlives it

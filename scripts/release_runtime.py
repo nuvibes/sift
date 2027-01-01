@@ -127,6 +127,7 @@ def prove_the_runtime_ignores_other_pythons() -> None:
         "# Stands in for an older copy in somebody's own profile. Deliberately empty: every real\n"
         "# version has the names Sift's dependencies ask for, and this one has none of them.\n",
         encoding="utf-8",
+        newline="\n",
     )
 
     hostile = {

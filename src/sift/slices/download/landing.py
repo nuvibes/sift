@@ -185,7 +185,9 @@ def _note_landed(staging: Path, landed: dict[str, tuple[str, bool]]) -> None:
     """Write down what is in the library, replaced whole so a stop never leaves half; blocking."""
     note = staging.parent / _LANDED
     partial = note.with_name(f".{_LANDED}.partial")
-    partial.write_text(json.dumps({name: list(one) for name, one in landed.items()}), "utf-8")
+    partial.write_text(
+        json.dumps({name: list(one) for name, one in landed.items()}), "utf-8", newline="\n"
+    )
     # The tool's own note beside its folder, written whole then named.
     partial.replace(note)  # nosemgrep: sift-no-file-removal-outside-delete-trash
 

@@ -142,7 +142,7 @@ def child(device: str, data: str | None, items: int, out: Path, adapter: int | N
             arrays[f"{weight_id}|{index}"] = np.asarray(one)
     save: Any = np.savez
     save(out, **arrays)
-    out.with_suffix(".json").write_text(json.dumps(found), encoding="utf-8")
+    out.with_suffix(".json").write_text(json.dumps(found), encoding="utf-8", newline="\n")
     return 0
 
 

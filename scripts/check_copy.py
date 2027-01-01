@@ -101,7 +101,7 @@ def written_out(folder: Path, areas: set[str]) -> tuple[list[Finding], list[str]
     """Vale over the copy written out of code and the root files; the proof's misses, if any."""
     written = copy_extract.write(folder, areas)
     config = folder / ".vale.ini"
-    config.write_text(copy_extract.vale_config(SITE / "styles"), encoding="utf-8")
+    config.write_text(copy_extract.vale_config(SITE / "styles"), encoding="utf-8", newline="\n")
     alerts = run_vale(config, ["."], folder)
     found: list[Finding] = []
     proof: list[tuple[int, str]] = []

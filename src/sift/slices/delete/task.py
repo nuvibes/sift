@@ -433,7 +433,7 @@ def _read_so_far(path: Path) -> dict[str, Any] | None:
 
 def _write_so_far(path: Path, so_far: Mapping[str, Any]) -> None:
     beside = path.with_suffix(".new")
-    beside.write_text(json.dumps(so_far), encoding="utf-8")
+    beside.write_text(json.dumps(so_far), encoding="utf-8", newline="\n")
     beside.replace(path)
 
 
