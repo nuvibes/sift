@@ -49664,7 +49664,7 @@
     },
     "/api/faces/remove": {
       "post": {
-        "description": "Take some faces away for good, and stop them coming back.\n\nFor a detection that was never a face or a worthless crop. The description and its quality\nmeasurements are kept, so the next scan drops the same thing silently. No undo, so it is an\nadmin's. No file is touched.",
+        "description": "Take some faces away for good, and stop them coming back.\n\nFor a detection that was never a face or a worthless crop. The description and its quality\nmeasurements are kept, so the next scan drops the same thing silently. No undo, so it is an\nadmin's. No files are changed.",
         "operationId": "remove_faces_api_faces_remove_post",
         "requestBody": {
           "content": {
@@ -49750,7 +49750,7 @@
     },
     "/api/faces/set-aside": {
       "post": {
-        "description": "Set some faces aside as a pile of their own under Discarded: listed, reversible, out of\nevery regrouping. Nothing is deleted and no file is touched.",
+        "description": "Set some faces aside as a pile of their own under Discarded: listed, reversible, out of\nevery regrouping. Nothing is deleted and no files are changed.",
         "operationId": "set_aside_faces_api_faces_set_aside_post",
         "requestBody": {
           "content": {
