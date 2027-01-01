@@ -4,19 +4,23 @@ is the one those steps make. A test that could tell the difference gets the step
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable
 from pathlib import Path
+from typing import cast
 
 import pytest
 
-from sift.kernel.access import visibility, visibility_settled
+from sift.kernel import media_share
+from sift.kernel.access import visibility
 from sift.kernel.db import (
     DEFAULT_READERS,
     Connection,
     Database,
     register_schema_initializer,
 )
-from sift.testing.prepared_steps import STATE
+from sift.kernel.tunnels.process import TunnelProcess
+from sift.testing.prepared_steps import STATE, pytest_runtest_setup
 
 pytestmark = pytest.mark.integration
 
@@ -54,11 +58,11 @@ async def _all(database: Database) -> dict[str, list[str]]:
 
 
 async def test_an_ordinary_database_is_given_what_the_steps_make(
-    opened: Opened, monkeypatch: pytest.MonkeyPatch
+    made: None, opened: Opened, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     before = STATE.given
     given = await _all(await opened("given.sqlite3"))
-    assert STATE.given == before + 1, "something every test has stood in for it is not in QUIET"
+    assert STATE.given == before + 1
     with monkeypatch.context() as patch:
         patch.setattr(STATE, "item", None)
         stepped = await _all(await opened("stepped.sqlite3"))
@@ -75,13 +79,44 @@ async def test_a_marked_test_runs_the_steps(opened: Opened) -> None:
     assert database._opened == DEFAULT_READERS
 
 
-async def test_a_test_that_stands_in_for_a_part_of_sift_runs_the_steps(
-    opened: Opened, monkeypatch: pytest.MonkeyPatch
+@pytest.fixture
+async def made(opened: Opened) -> None:
+    """This process's library, made by the start of a test that was without."""
+    await opened("first.sqlite3")
+    if STATE.wanted is not None:
+        await asyncio.to_thread(pytest_runtest_setup, cast(pytest.Item, STATE.item))
+
+
+@pytest.mark.parametrize(
+    ("where", "name"),
+    [
+        pytest.param(visibility, "refresh_everything", id="a name of the module that reads it"),
+        pytest.param(Database, "write", id="a name read off something else"),
+    ],
+)
+async def test_a_test_that_stands_in_for_what_a_step_reads_runs_the_steps(
+    made: None, opened: Opened, monkeypatch: pytest.MonkeyPatch, where: object, name: str
 ) -> None:
     before = STATE.given
-    monkeypatch.setattr(visibility_settled, "LEFT_FROM", 1_000)
+    monkeypatch.setattr(where, name, getattr(where, name))
     await opened("stood-in.sqlite3")
     assert STATE.given == before
+
+
+@pytest.mark.parametrize(
+    ("where", "name"),
+    [
+        pytest.param(media_share, "_share", id="a name no step reads"),
+        pytest.param(TunnelProcess, "start", id="a name a step reads off something else"),
+    ],
+)
+async def test_a_test_that_stands_in_for_what_no_step_reads_is_given_the_copy(
+    made: None, opened: Opened, monkeypatch: pytest.MonkeyPatch, where: object, name: str
+) -> None:
+    before = STATE.given
+    monkeypatch.setattr(where, name, None)
+    await opened("beside.sqlite3")
+    assert STATE.given == before + 1
 
 
 async def test_a_step_of_the_tests_own_runs_once_in_its_own_database(

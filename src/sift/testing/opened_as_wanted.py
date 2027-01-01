@@ -9,7 +9,8 @@ A test also opens the library of an application it has running, to put rows in i
 back, seven times a test and more. Opened beside itself so, a library is not checked again and gets
 no inline connection, and its connections are kept for the next time, until the application closes.
 
-A test marked `starts_empty` opens everything, as the application does.
+A test marked `starts_empty` opens everything, as the application does, and so does one that is
+counting the steps of what it opens.
 """
 
 from __future__ import annotations
@@ -26,6 +27,7 @@ import pytest
 
 from sift.kernel import db_inline_reads, db_readers
 from sift.kernel.db import Connection, Database
+from sift.kernel.db_judged import statement_budget
 from sift.testing.prepared_steps import marked
 
 
@@ -67,7 +69,7 @@ def _beside_itself(database: Database) -> bool:
 
 @functools.wraps(_connect)
 async def _opened_as_wanted(self: Database, *, still_damaged: bool = False) -> None:
-    if marked() or self._writer is not None:
+    if marked() or self._writer is not None or statement_budget().heard is not None:
         return await _connect(self, still_damaged=still_damaged)
 
     beside = _beside_itself(self)
@@ -124,7 +126,7 @@ def _let_go_whole(database: Database) -> _Kept | None:
 
 @functools.wraps(_close)
 async def _kept_or_closed(self: Database) -> None:
-    if not marked() and self._writer is not None:
+    if self in STATE.open and self._writer is not None:
         if _beside_itself(self):
             kept = None if self.path in STATE.kept else _let_go_whole(self)
             if kept is not None:

@@ -8,38 +8,26 @@ does in the application: the inline connection's schema, and the work behind a s
 an application starts on (`prepared_library`) has had them all too, and is not asked again.
 
 It is done for real where the file is not empty, where a test has registered a step of its own, and
-where the test stands something in for a part of Sift, since a step may call it. A test about the
+where the test stands something in for a name that the steps read (`names_read`). A test about the
 steps themselves is marked `starts_empty`.
 """
 
 from __future__ import annotations
 
+import asyncio
 import functools
 import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 import tempfile
 from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
-from types import ModuleType
 
 import pytest
 
 from sift.kernel import db_boot, db_schema
 from sift.kernel.db import DATABASE_FILENAME, Database
+from sift.testing.names_read import NamesRead, names_read, owner
 from sift.testing.prepared_library import STARTS_EMPTY, MadeOf, just_given, registered_now
-
-#: What every test has stood in for it (`fixtures`), and what many put away so that nothing runs
-#: beside them. No step or invariant calls any of it.
-QUIET = frozenset(
-    {
-        ("sift.kernel.attention", "ATTENTION"),
-        ("sift.kernel.media_share", "_share"),
-        ("sift.kernel.subprocess", "_background_rate"),
-        ("sift.kernel.access.visibility_refill", "RUN_PAGES"),
-        ("sift.kernel.jobs.worker_pool", "start"),
-        ("sift.slices.performance.benchmark", "__call__"),
-    }
-)
 
 _TABLES = "SELECT COUNT(*) FROM sqlite_schema"
 
@@ -49,6 +37,9 @@ class _State:
     item: pytest.Item | None = None
     made_of: MadeOf | None = None
     library: sqlite3.Connection | None = None
+    read: NamesRead | None = None
+    #: What the last database without a copy was to be made of: the next test makes it first.
+    wanted: MadeOf | None = None
     #: How many databases were given the copy, for the test of this.
     given: int = 0
 
@@ -59,17 +50,11 @@ STATE = _State()
 _GIVEN: ContextVar[bool] = ContextVar("_GIVEN", default=False)
 
 
-def _owner(target: object) -> str:
-    if isinstance(target, ModuleType):
-        return target.__name__
-    return target.__module__ if isinstance(target, type) else type(target).__module__
-
-
 def _stood_in(item: pytest.Item) -> bool:
-    """Whether the test has put something in the place of a part of Sift."""
+    """Whether the test has put something in the place of a name the steps read."""
     patch = getattr(item, "funcargs", {}).get("monkeypatch")
     return any(
-        _owner(target).startswith("sift.") and (_owner(target), name) not in QUIET
+        owner(target).startswith("sift.") and (STATE.read is None or STATE.read.read(target, name))
         for target, name, _was in getattr(patch, "_setattr", ())
     )
 
@@ -106,7 +91,7 @@ async def _make(made_of: MadeOf) -> None:
     behind = db_boot._AFTER_BOOT[:]
     db_boot._AFTER_BOOT.clear()
     try:
-        with tempfile.TemporaryDirectory(prefix="sift-prepared-") as folder:
+        with names_read() as read, tempfile.TemporaryDirectory(prefix="sift-prepared-") as folder:
             database = Database(Path(folder) / DATABASE_FILENAME, readers=1)
             await database.connect()
             try:
@@ -118,7 +103,7 @@ async def _make(made_of: MadeOf) -> None:
                 await database.close()
     finally:
         db_boot._AFTER_BOOT[:] = behind
-    STATE.made_of, STATE.library = made_of, library
+    STATE.made_of, STATE.library, STATE.read = made_of, library, read
 
 
 async def _settled_already(database: Database) -> None:
@@ -144,13 +129,18 @@ async def _give(database: Database) -> None:
 async def _given(self: Database) -> None:
     if just_given(self.path) and _ordinary():
         return await _settled_already(self)
+    if self.damage.writing_stopped:
+        return await _bring_forward(self)
     async with self.write() as connection:
         empty = not next(iter(await connection.execute_fetchall(_TABLES)))[0]
     made_of = registered_now()
-    if not (empty and _sifts_own(made_of) and _ordinary()):
+    if not (empty and _sifts_own(made_of) and not marked()):
         return await _bring_forward(self)
-    if STATE.library is None or STATE.made_of != made_of:
-        await _make(made_of)
+    if STATE.made_of != made_of:
+        STATE.wanted = made_of
+        return await _bring_forward(self)
+    if not _ordinary():
+        return await _bring_forward(self)
     await _give(self)
     await _settled_already(self)
 
@@ -167,4 +157,7 @@ _PATCH.setattr(db_boot, "invariants_in_order", _none_where_given)
 
 @pytest.hookimpl(tryfirst=True)
 def pytest_runtest_setup(item: pytest.Item) -> None:
-    STATE.item = item
+    """Make what the last test was without, before a fixture of this one stands anything in."""
+    wanted, STATE.wanted, STATE.item = STATE.wanted, None, item
+    if wanted is not None and wanted == registered_now():
+        asyncio.run(_make(wanted))
