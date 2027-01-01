@@ -41,6 +41,8 @@ async def test_two_walls_read_at_once_each_answer_their_own(
 ) -> None:
     """Each of two connections holds its own files, and neither is left holding one."""
     asks = ((actors.admin, "harbour"), (actors.guest, "plain"), (actors.guest, "harbour"))
+    async with temp_db.read(), temp_db.read():
+        pass  # Both are open from here on, and the walls read at once are shared between them.
     alone = [await _wall(access, *ask) for ask in asks]
     assert [total for total, _, _ in alone] == [30, 10, 10]
     for _ in range(5):

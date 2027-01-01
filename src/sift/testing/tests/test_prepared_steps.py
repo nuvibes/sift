@@ -29,6 +29,20 @@ pytestmark = pytest.mark.integration
 _SCHEMA = "SELECT type, name, tbl_name, sql FROM sqlite_schema ORDER BY type, name"
 _TABLES = "SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name"
 
+#: The PRAGMAs that do something, or read the whole file, when they are asked.
+_ACTS = {
+    "foreign_key_check",
+    "incremental_vacuum",
+    "integrity_check",
+    "optimize",
+    "quick_check",
+    "shrink_memory",
+    "wal_checkpoint",
+}
+#: What differs between any two files, and what only says what has been used so far.
+_OF_THE_FILE = {"data_version", "database_list", "freelist_count", "page_count", "schema_version"}
+_OF_THE_USE = {"module_list", "_opened", "_point_cookie"}
+
 Opened = Callable[[str], Awaitable[Database]]
 
 
@@ -57,6 +71,32 @@ async def _all(database: Database) -> dict[str, list[str]]:
         rows = await database.fetch_all(f'SELECT * FROM "{table}"')  # noqa: S608
         found[str(table)] = sorted(repr(tuple(row)) for row in rows)
     return found
+
+
+async def _left_on(database: Database) -> dict[str, object]:
+    """Every setting of the writer's connection, and every plain value the database object holds."""
+    found: dict[str, object] = {}
+    async with database.write() as connection:
+        for (name,) in await connection.execute_fetchall("SELECT name FROM pragma_pragma_list"):
+            if name in _ACTS or name in _OF_THE_FILE:
+                continue
+            # nosemgrep: sift-no-string-built-sql (a setting's name, read from SQLite)
+            rows = await connection.execute_fetchall(f"PRAGMA {name}")
+            found[str(name)] = [tuple(row) for row in rows]
+    plain = (bool, int, str, type(None))
+    found |= {name: held for name, held in vars(database).items() if isinstance(held, plain)}
+    return {name: held for name, held in found.items() if name not in _OF_THE_USE}
+
+
+async def test_a_given_database_is_left_as_the_steps_leave_one(
+    made: None, opened: Opened, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    given = await _left_on(await opened("given.sqlite3"))
+    with monkeypatch.context() as patch:
+        patch.setattr(STATE, "item", None)
+        stepped = await _left_on(await opened("stepped.sqlite3"))
+    assert len(given) > 30
+    assert {name for name in given if given[name] != stepped[name]} == set()
 
 
 async def test_an_ordinary_database_is_given_what_the_steps_make(

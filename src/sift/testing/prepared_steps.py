@@ -29,7 +29,7 @@ import pytest
 import structlog
 from structlog.testing import LogCapture
 
-from sift.kernel import db_boot, db_schema
+from sift.kernel import db_boot, db_schema, db_statistics
 from sift.kernel.db import DATABASE_FILENAME, Connection, Database
 from sift.kernel.db_judged import statement_budget
 from sift.testing.names_read import NamesRead, names_read, owner
@@ -149,6 +149,8 @@ async def _give(database: Database) -> None:
     assert library is not None
     async with database.write() as connection:
         await connection._execute(library.backup, connection._conn)  # type: ignore[no-untyped-call]
+        # Left on by the count of the tables that the steps made.
+        await connection.execute(db_statistics._ANALYSIS_LIMIT)
     STATE.given += 1
 
 
