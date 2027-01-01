@@ -212,78 +212,108 @@ async function copyTree(from: string, to: string, seen: (bytes: number) => void)
 	}
 }
 
-async function moveOne(
-	from: string,
-	to: string,
-	seen: (bytes: number) => void
-): Promise<'renamed' | 'copied'> {
-	await fsp.mkdir(path.dirname(to), { recursive: true });
+interface Placed {
+	from: string;
+	to: string;
+	copied: boolean;
+}
+
+async function linkIn(dir: string): Promise<string | null> {
+	for (const entry of await fsp.readdir(dir, { withFileTypes: true })) {
+		const full = path.join(dir, entry.name);
+		const found = entry.isDirectory() ? await linkIn(full) : entry.isFile() ? null : full;
+		if (found !== null) return found;
+	}
+	return null;
+}
+
+async function place(one: Placed, seen: (bytes: number) => void): Promise<void> {
+	await fsp.mkdir(path.dirname(one.to), { recursive: true });
 	try {
-		await fsp.rename(from, to);
-		return 'renamed';
+		await fsp.rename(one.from, one.to);
+		one.copied = false;
+		return;
 	} catch (error) {
 		if ((error as NodeJS.ErrnoException).code !== 'EXDEV') throw error;
 	}
-	await copyTree(from, to, seen);
-	const [copy, original] = [await sizeOf(to), await sizeOf(from)];
+	const link = await linkIn(one.from);
+	if (link !== null) {
+		throw new Error(`${link} is a link to another location, and Sift can't copy a link`);
+	}
+	await copyTree(one.from, one.to, seen);
+	const [copy, original] = [await sizeOf(one.to), await sizeOf(one.from)];
 	if (copy.unread + original.unread > 0) {
 		throw new Error("the copy couldn't be checked against the original");
 	}
 	if (copy.bytes < original.bytes) {
 		throw new Error('the copy is smaller than the original');
 	}
-	await fsp.rm(from, { recursive: true, force: true });
-	return 'copied';
+}
+
+async function putBack(placed: readonly Placed[]): Promise<Placed[]> {
+	const stuck: Placed[] = [];
+	for (const one of [...placed].reverse()) {
+		try {
+			if (one.copied) await fsp.rm(one.to, { recursive: true, force: true });
+			else await fsp.rename(one.to, one.from);
+		} catch {
+			if (!one.copied) stuck.push(one);
+		}
+	}
+	return stuck;
 }
 
 export async function move(
 	current: DataLocations,
 	target: string,
-	onProgress: (progress: MoveProgress) => void = () => {}
+	onProgress: (progress: MoveProgress) => void = () => {},
+	keep: (locations: DataLocations) => void = () => {}
 ): Promise<MoveResult> {
 	const reason = await refuse(current, target);
 	if (reason !== null) return { ok: false, reason };
 
-	const beside = SIBLINGS.filter((name) =>
-		fs.existsSync(path.join(path.dirname(current.dataDir), name))
-	);
-	const moving = [
-		current.dataDir,
-		current.cacheDir,
-		...beside.map((name) => path.join(path.dirname(current.dataDir), name))
+	const wanted: DataLocations = {
+		dataDir: path.join(target, 'data'),
+		cacheDir: path.join(target, 'cache')
+	};
+	const holder = path.dirname(current.dataDir);
+	const moving: [string, string][] = [
+		[current.cacheDir, wanted.cacheDir],
+		...SIBLINGS.filter((name) => fs.existsSync(path.join(holder, name))).map(
+			(name): [string, string] => [path.join(holder, name), path.join(target, name)]
+		),
+		[current.dataDir, wanted.dataDir]
 	];
 	let total = 0;
-	for (const one of moving) total += (await sizeOf(one)).bytes;
+	for (const [from] of moving) total += (await sizeOf(from)).bytes;
 	let copied = 0;
 	const seen = (bytes: number) => {
 		copied += bytes;
 		onProgress({ copied, total });
 	};
 
-	const wanted: DataLocations = {
-		dataDir: path.join(target, 'data'),
-		cacheDir: path.join(target, 'cache')
-	};
 	onProgress({ copied: 0, total });
+	const placed: Placed[] = [];
 	try {
-		const cache = await moveOne(current.cacheDir, wanted.cacheDir, seen);
-		let allRenamed = cache === 'renamed';
-		for (const name of beside) {
-			const how = await moveOne(
-				path.join(path.dirname(current.dataDir), name),
-				path.join(target, name),
-				seen
-			);
-			allRenamed = allRenamed && how === 'renamed';
+		for (const [from, to] of moving) {
+			const one = { from, to, copied: true };
+			placed.push(one);
+			await place(one, seen);
 		}
-		const data = await moveOne(current.dataDir, wanted.dataDir, seen);
-		return { ok: true, locations: wanted, renamed: allRenamed && data === 'renamed' };
+		keep(wanted);
 	} catch (error) {
+		const stuck = await putBack(placed);
+		const after =
+			stuck.length === 0
+				? "You didn't lose anything. Sift is still using the previous folder."
+				: `You didn't lose anything, but ${stuck.map((one) => one.to).join(' and ')} couldn't be moved back to ${holder}. Close Sift, then move ${stuck.length === 1 ? 'it' : 'them'} there yourself.`;
 		return {
 			ok: false,
-			reason:
-				`Sift couldn't move its data: ${(error as Error).message}. ` +
-				"You didn't lose anything. Sift is still using the previous folder."
+			reason: `Sift couldn't move its data: ${(error as Error).message}. ${after}`
 		};
 	}
+	for (const one of placed) {
+		if (one.copied) await fsp.rm(one.from, { recursive: true, force: true }).catch(() => undefined);
+	}
+	return { ok: true, locations: wanted, renamed: placed.every((one) => !one.copied) };
 }

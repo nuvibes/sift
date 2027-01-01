@@ -2,6 +2,7 @@ import { vi } from 'vitest';
 
 import type { LibraryCheck } from '../src/backend';
 import type { DataLocations } from '../src/paths';
+import type { MoveResult } from '../src/storage';
 import type { DesktopSettings } from '../src/settings';
 import type { ShellHooks } from '../src/verbs';
 
@@ -243,11 +244,14 @@ export const doubles = {
 		move: async (
 			_from: DataLocations,
 			target: string,
-			report: (progress: { copied: number; total: number }) => void
+			report: (progress: { copied: number; total: number }) => void,
+			keep: (locations: DataLocations) => void
 		) => {
 			scene.order.push('storage.move');
 			scene.moved.push(target);
 			report({ copied: 1, total: 1 });
+			const outcome = scene.moveOutcome as MoveResult;
+			if (outcome.ok) keep(outcome.locations);
 			return scene.moveOutcome;
 		}
 	}),

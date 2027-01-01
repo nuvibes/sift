@@ -365,18 +365,17 @@ async function moveFolders(
 		};
 	}
 	await backend.stop();
-	const outcome = await move(locations(settings), target, (progress) =>
-		report(progress.copied, progress.total)
+	const outcome = await move(
+		locations(settings),
+		target,
+		(progress) => report(progress.copied, progress.total),
+		({ dataDir, cacheDir }) => {
+			const moved = { ...settings, dataDir, cacheDir };
+			save(moved);
+			settings = moved;
+		}
 	);
-	if (outcome.ok) {
-		settings = {
-			...settings,
-			dataDir: outcome.locations.dataDir,
-			cacheDir: outcome.locations.cacheDir
-		};
-		save(settings);
-		recordForUninstaller(locations(settings));
-	}
+	if (outcome.ok) recordForUninstaller(locations(settings));
 	await startBackend();
 	return outcome;
 }

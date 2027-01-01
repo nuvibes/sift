@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { existsSync } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
 const fake = vi.hoisted(() => ({
 	renameCode: null as string | null,
+	renameRefused: null as ((from: string, to: string) => boolean) | null,
 	readdirCode: null as string | null,
 	readdirFailsOn: 'other-drive',
 	refuseWrites: false,
@@ -19,7 +21,8 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 		...actual,
 		default: actual,
 		async rename(from: string, to: string) {
-			if (fake.renameCode === null) return actual.rename(from, to);
+			const refused = fake.renameRefused?.(from, to) ?? true;
+			if (fake.renameCode === null || !refused) return actual.rename(from, to);
 			const error = new Error('rename refused') as NodeJS.ErrnoException;
 			error.code = fake.renameCode;
 			throw error;
@@ -65,6 +68,7 @@ let current: { dataDir: string; cacheDir: string };
 
 beforeEach(async () => {
 	fake.renameCode = 'EXDEV';
+	fake.renameRefused = null;
 	fake.truncateCopyOf = null;
 	fake.readdirCode = null;
 	fake.readdirFailsOn = 'other-drive';
@@ -273,5 +277,102 @@ describe('a folder that cannot be listed while measuring', () => {
 			fake.readdirCode = null;
 			await fs.rm(root, { recursive: true, force: true });
 		}
+	});
+});
+
+describe('a move that fails at its last step', () => {
+	const libraries = () => path.join(root, 'live', 'libraries');
+
+	beforeEach(async () => {
+		await fs.mkdir(libraries(), { recursive: true });
+		await fs.writeFile(path.join(libraries(), 'other.sqlite3'), 'o'.repeat(70));
+	});
+
+	async function everythingIsWhereItWas(target: string): Promise<void> {
+		expect(await there(path.join(libraries(), 'other.sqlite3'))).toBe(true);
+		expect(await there(path.join(current.cacheDir, 'thumb.jpg'))).toBe(true);
+		expect(await there(path.join(current.dataDir, 'sift.sqlite3'))).toBe(true);
+		expect(await fs.readdir(target)).toEqual([]);
+	}
+
+	it('leaves every folder where it was when it was copying', async () => {
+		const target = await emptyFolder('other-drive');
+		fake.truncateCopyOf = 'sift.sqlite3';
+
+		const outcome = await move(current, target);
+
+		expect(outcome).toMatchObject({ ok: false });
+		await everythingIsWhereItWas(target);
+	});
+
+	it('moves back what it had renamed on the same drive', async () => {
+		const target = await emptyFolder('same-drive');
+		fake.renameCode = 'EPERM';
+		fake.renameRefused = (from) => from === current.dataDir;
+
+		const outcome = await move(current, target);
+
+		expect(outcome).toMatchObject({ ok: false });
+		expect((outcome as { reason: string }).reason).toContain('still using the previous folder');
+		await everythingIsWhereItWas(target);
+	});
+
+	it('names a folder it could not move back', async () => {
+		const target = await emptyFolder('same-drive');
+		fake.renameCode = 'EPERM';
+		fake.renameRefused = (from, to) => from === current.dataDir || to === libraries();
+
+		const outcome = await move(current, target);
+
+		expect(outcome).toMatchObject({ ok: false });
+		const { reason } = outcome as { reason: string };
+		expect(reason).toContain(path.join(target, 'libraries'));
+		expect(reason).not.toContain(path.join(target, 'cache'));
+		expect(await there(path.join(current.cacheDir, 'thumb.jpg'))).toBe(true);
+	});
+});
+
+describe('the new location', () => {
+	it('is kept before anything is deleted from the old one', async () => {
+		const target = await emptyFolder('other-drive');
+		const old: boolean[] = [];
+		const keep = (kept: { dataDir: string }) => {
+			expect(kept.dataDir).toBe(path.join(target, 'data'));
+			old.push(existsSync(current.dataDir), existsSync(current.cacheDir));
+		};
+
+		expect(await move(current, target, () => {}, keep)).toMatchObject({ ok: true });
+
+		expect(old).toEqual([true, true]);
+		expect(await there(current.dataDir)).toBe(false);
+	});
+
+	it('is not used when it cannot be kept', async () => {
+		const target = await emptyFolder('other-drive');
+		const keep = () => {
+			throw new Error('the settings are read-only');
+		};
+
+		expect(await move(current, target, () => {}, keep)).toMatchObject({ ok: false });
+
+		expect(await there(path.join(current.dataDir, 'sift.sqlite3'))).toBe(true);
+		expect(await fs.readdir(target)).toEqual([]);
+	});
+});
+
+describe('a link inside a folder that is copied to another drive', () => {
+	it('is named, and nothing is copied or deleted', async () => {
+		const target = await emptyFolder('other-drive');
+		const elsewhere = await emptyFolder('elsewhere');
+		const link = path.join(current.dataDir, 'linked');
+		await fs.symlink(elsewhere, link, 'junction');
+
+		const outcome = await move(current, target);
+
+		expect(outcome).toMatchObject({ ok: false });
+		expect((outcome as { reason: string }).reason).toContain(`${link} is a link`);
+		expect(await there(link)).toBe(true);
+		expect(await there(path.join(current.cacheDir, 'thumb.jpg'))).toBe(true);
+		expect(await fs.readdir(target)).toEqual([]);
 	});
 });
