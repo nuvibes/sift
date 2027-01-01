@@ -36,7 +36,7 @@
 		let dropped = false;
 		const timer = setTimeout(() => {
 			void api
-				.post<components['schemas']['PasswordCheckResponse']>('/auth/password/check', {
+				.post('/auth/password/check', {
 					body: { password: typed }
 				})
 				.then((answer) => {

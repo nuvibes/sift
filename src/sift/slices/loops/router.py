@@ -20,6 +20,7 @@ from sift.kernel.access import (
     Viewer,
     related_filter,
 )
+from sift.kernel.access.media_filters import TAKES_MEDIA_FILTERS
 from sift.kernel.content import DerivativeKind
 from sift.kernel.front_door import Pace, pace_of, too_fast
 from sift.kernel.paging import resume_at
@@ -146,7 +147,7 @@ async def _narrowing(
     return asked if related is NO_FILTER else asked.also(related.where)
 
 
-@router.get("/loops")
+@router.get("/loops", openapi_extra=TAKES_MEDIA_FILTERS)
 async def list_loops(
     request: Request,
     access: Annotated[Repository, Depends(wiring.access)],

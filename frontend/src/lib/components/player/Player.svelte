@@ -187,7 +187,7 @@
 	async function loadReplays(clip: string) {
 		replays = null;
 		try {
-			const curve = await api.get<components['schemas']['ReplayCurve']>(`/assets/${clip}/replays`);
+			const curve = await api.get(`/assets/${clip}/replays`);
 			if (clip === watching) replays = curve.worth_drawing ? curve.heat : null;
 		} catch {}
 	}
@@ -636,7 +636,7 @@
 		if (finding) return;
 		finding = true;
 		try {
-			const other = await api.get<components['schemas']['AssetSummary']>('/assets/random', {
+			const other = await api.get('/assets/random', {
 				query: { avoiding: watching }
 			});
 			onopen?.(other.id, other.media_type === 'video' || other.media_type === 'gif');

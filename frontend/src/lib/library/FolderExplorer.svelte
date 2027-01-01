@@ -138,7 +138,7 @@
 		const ticket = ++reading;
 		talliesAsked.clear();
 		try {
-			const answer = await api.get<components['schemas']['FoldersView']>('/library/folders');
+			const answer = await api.get('/library/folders');
 			if (ticket !== reading) return;
 			if (!loaded || failed || JSON.stringify(answer.folders) !== JSON.stringify(folders))
 				folders = answer.folders;
@@ -201,7 +201,7 @@
 	async function loadFacts(parent: string | null, newest: boolean): Promise<void> {
 		if (!session.isAdmin) return;
 		try {
-			const said = await api.get<components['schemas']['FoldersFacts']>('/library/folders/facts', {
+			const said = await api.get('/library/folders/facts', {
 				query: { ...(parent === null ? {} : { parent }), ...(newest ? { newest } : {}) }
 			});
 			if (here !== parent) return;
@@ -306,7 +306,7 @@
 		copies = false
 	): Promise<components['schemas']['FolderProperties']> {
 		if (!session.isAdmin) throw new Error('admins only');
-		const said = await api.get<components['schemas']['FolderProperties']>(
+		const said = await api.get(
 			`/library/folders/${encodeURIComponent(folder.id)}/properties`,
 			copies ? { query: { copies } } : undefined
 		);
@@ -326,9 +326,7 @@
 		try {
 			if (session.isAdmin) await propertiesOf(folder);
 			else {
-				const { file_count } = await api.get<components['schemas']['FolderDetail']>(
-					`/library/folders/${encodeURIComponent(folder.id)}`
-				);
+				const { file_count } = await api.get(`/library/folders/${encodeURIComponent(folder.id)}`);
 				tallies.set(folder.id, { file_count });
 			}
 		} catch {
@@ -354,7 +352,7 @@
 		if (asked.has(folder.id)) return;
 		asked.add(folder.id);
 		try {
-			const page = await api.get<components['schemas']['AssetPageResponse']>('/assets', {
+			const page = await api.get('/assets', {
 				query: { in: nameFor(folder), limit: '1', counted: 'false' }
 			});
 			const first = page.items.find((item) => item.thumb && !item.concealed);

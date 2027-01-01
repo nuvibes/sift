@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Any
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, status
 from pydantic import ConfigDict, Field
@@ -14,7 +14,7 @@ from sift.kernel.version import app_version
 from sift.kernel.wire import Wire
 from sift.kernel.wiring import part_of
 from sift.slices.auth import csrf_protect, current_viewer, require_admin
-from sift.slices.update_notify.service import SERVICE, UpdateService
+from sift.slices.update_notify.service import SERVICE, UpdateReport, UpdateService
 
 router = APIRouter(prefix="/update", tags=["update"])
 
@@ -50,10 +50,9 @@ async def running_version_report(
 @router.get("/check", dependencies=[Depends(require_admin)])
 async def check_for_update(
     service: Annotated[UpdateService, Depends(_service)],
-) -> dict[str, Any]:
+) -> UpdateReport:
     """What is running, what has been published, and what changed; always the same shape."""
-    report = await service.report()
-    return report.as_dict()
+    return await service.report()
 
 
 @router.post(

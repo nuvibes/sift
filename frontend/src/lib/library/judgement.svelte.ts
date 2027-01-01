@@ -1,6 +1,6 @@
 import { untrack } from 'svelte';
 
-import { api, type ApiPath } from '$lib/api/client';
+import { api } from '$lib/api/client';
 import { announceRefusal } from '$lib/library/bulk';
 
 import { assetState, onAssetStateChange } from '$lib/library/changes.svelte';
@@ -44,15 +44,11 @@ export function judge(subject: () => Subject): Judged {
 		rating: (pending ?? subject()).rating ?? null
 	});
 
-	async function write(
-		address: (id: string) => ApiPath,
-		body: Record<string, unknown>,
-		optimistic: Judgement
-	) {
+	async function write(save: (id: string) => Promise<AssetOpinion>, optimistic: Judgement) {
 		const id = subject().id;
 		pending = optimistic;
 		try {
-			const state = await api.put<AssetOpinion>(address(id), { body });
+			const state = await save(id);
 			if (id === subject().id) pending = state;
 			assetState.changed(state);
 		} catch (caught) {
@@ -69,18 +65,16 @@ export function judge(subject: () => Subject): Judged {
 			return shown.rating;
 		},
 		setFavorite(next: boolean) {
-			void write(
-				(id) => `/assets/${id}/favorite`,
-				{ favorite: next },
-				{ favorite: next, rating: shown.rating }
-			);
+			void write((id) => api.put(`/assets/${id}/favorite`, { body: { favorite: next } }), {
+				favorite: next,
+				rating: shown.rating
+			});
 		},
 		setRating(next: number | null) {
-			void write(
-				(id) => `/assets/${id}/rating`,
-				{ rating: next },
-				{ favorite: shown.favorite, rating: next }
-			);
+			void write((id) => api.put(`/assets/${id}/rating`, { body: { rating: next } }), {
+				favorite: shown.favorite,
+				rating: next
+			});
 		}
 	};
 }
@@ -122,7 +116,7 @@ export function tally(subject: () => Counted): Tallied {
 		const id = subject().id;
 		pending = optimistic;
 		try {
-			const state = await api.put<AssetOpinion>(`/assets/${id}/o-count`, { body: { change } });
+			const state = await api.put(`/assets/${id}/o-count`, { body: { change } });
 			if (id === subject().id) pending = state.o_count;
 			assetState.changed(state);
 		} catch (caught) {

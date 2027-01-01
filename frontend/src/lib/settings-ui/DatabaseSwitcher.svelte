@@ -97,7 +97,7 @@
 
 	async function read() {
 		try {
-			server = await api.get<LibrariesView>('/libraries');
+			server = await api.get('/libraries');
 			if (unread !== null && problem === unread) problem = null;
 			unread = null;
 		} catch (error) {
@@ -194,7 +194,7 @@
 		upgrading = null;
 		void switchBy(one.id, one.name, async () => {
 			const device = await thisDevice();
-			return api.post<SwitchView>('/libraries/open', {
+			return api.post('/libraries/open', {
 				body: { library: one.id, upgrade },
 				...(device ? { query: { device } } : {})
 			});
@@ -208,7 +208,7 @@
 		if (name === '') return;
 		const folder = newFolder || undefined;
 		void switchBy(MAKE, name, () =>
-			api.post<SwitchView>('/libraries', { body: { name, ...(folder ? { folder } : {}) } })
+			api.post('/libraries', { body: { name, ...(folder ? { folder } : {}) } })
 		);
 	}
 
@@ -227,13 +227,13 @@
 		const form = new FormData();
 		form.append('file', file);
 		form.append('name', name);
-		void switchBy(IMPORT, name, () => api.post<SwitchView>('/libraries/import', { body: form }));
+		void switchBy(IMPORT, name, () => api.post('/libraries/import', { body: form }));
 	}
 
 	async function chooseOpening(library: string | null) {
 		problem = null;
 		try {
-			server = await api.put<LibrariesView>('/libraries/opens-at-start', { body: { library } });
+			server = await api.put('/libraries/opens-at-start', { body: { library } });
 		} catch (error) {
 			problem = sayRefusal(error, COPY.cannotChoose);
 		}
@@ -242,7 +242,7 @@
 	async function forgetServer(one: ServerLibrary) {
 		problem = null;
 		try {
-			server = await api.post<LibrariesView>('/libraries/forget', { body: { library: one.id } });
+			server = await api.post('/libraries/forget', { body: { library: one.id } });
 		} catch (error) {
 			problem = sayRefusal(error, COPY.cannotForget);
 		}
@@ -260,7 +260,7 @@
 		busy = one.id;
 		problem = null;
 		try {
-			server = await api.post<LibrariesView>('/libraries/delete', {
+			server = await api.post('/libraries/delete', {
 				body: { library: one.id, name: typedName.trim() }
 			});
 			deleting = null;
@@ -340,7 +340,7 @@
 
 	async function readLastCopy() {
 		const page = await api
-			.get<components['schemas']['JobsPage']>('/jobs', {
+			.get('/jobs', {
 				query: { type: DUPLICATE_JOB, limit: 1 }
 			})
 			.catch(() => null);

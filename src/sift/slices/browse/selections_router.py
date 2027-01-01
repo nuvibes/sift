@@ -11,6 +11,7 @@ from sift.kernel import wiring
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.access.history_feed import press_of
 from sift.kernel.access.job_lines import lines_for
+from sift.kernel.access.media_filters import TAKES_MEDIA_FILTERS
 from sift.kernel.access.sentences_pieces import text_of
 from sift.kernel.db import Database
 from sift.kernel.http import IN_WORDS
@@ -119,7 +120,10 @@ async def _view(
 
 
 @router.post(
-    "/selections", status_code=status.HTTP_201_CREATED, dependencies=[Depends(csrf_protect)]
+    "/selections",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(csrf_protect)],
+    openapi_extra=TAKES_MEDIA_FILTERS,
 )
 async def select_everything(
     request: Request,

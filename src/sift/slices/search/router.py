@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response,
 from starlette.datastructures import QueryParams
 
 from sift.kernel.access import Viewer
+from sift.kernel.access.media_filters import Field
 from sift.kernel.client import client_of
 from sift.kernel.serving import face_version
 from sift.kernel.use_history import keeps_history
@@ -18,7 +19,6 @@ from sift.slices.auth import csrf_protect, current_viewer
 from sift.slices.search.filter_parse import past_the_most
 from sift.slices.search.filters import (
     SUGGESTED_FIELDS,
-    Field,
     Term,
     clauses,
     filters_in,

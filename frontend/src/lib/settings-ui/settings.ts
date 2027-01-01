@@ -1,39 +1,16 @@
 import { ApiError, api } from '$lib/api/client';
+import type { components } from '$lib/api/schema';
 import { settingChanges } from '$lib/library/changes.svelte';
 import { session } from '$lib/shell/session.svelte';
 
-interface AutomaticNumber {
-	number: number;
-	highest?: number | null;
-	measured?: boolean;
-}
+type Described = components['schemas']['SettingEntry'];
 
-export interface SettingEntry {
-	key: string;
-	value: unknown;
-	default?: unknown;
-	label?: string;
-	help?: string;
-	disclosure?: string;
-	choices?: unknown[];
-	choice_labels?: string[];
-	choice_notes?: (string | null)[];
-	minimum?: number;
-	maximum?: number;
-	unit?: string;
-	automatic_label?: string;
-	automatic?: AutomaticNumber;
-	scope?: string;
-}
+export type SettingEntry = Pick<Described, 'key' | 'value'> &
+	Partial<Omit<Described, 'key' | 'value'>>;
 
-export interface SettingSection {
-	name: string;
+export type SettingSection = Pick<components['schemas']['SettingSection'], 'name'> & {
 	settings: SettingEntry[];
-}
-
-interface SettingsResponse {
-	sections: SettingSection[];
-}
+};
 
 export function refusalOf(error: unknown): string {
 	if (error instanceof ApiError && error.detail) return error.detail;
@@ -52,7 +29,7 @@ export async function fetchSettings(): Promise<SettingSection[]> {
 	const before = moved;
 	let asking = inFlight;
 	if (asking === null || asking.moved !== moved) {
-		const read = api.get<SettingsResponse>('/settings').then((answer) => answer.sections ?? []);
+		const read = api.get('/settings').then((answer) => answer.sections);
 		const mine = { read, moved };
 		asking = inFlight = mine;
 		const done = () => {
@@ -77,7 +54,7 @@ export async function fetchSettingValues(): Promise<Map<string, unknown>> {
 export async function saveSettings(values: Record<string, unknown>): Promise<void> {
 	written += 1;
 	moved += 1;
-	await api.put<void>('/settings', { body: { values } });
+	await api.put('/settings', { body: { values } });
 	for (const watch of watchers) watch(values);
 }
 

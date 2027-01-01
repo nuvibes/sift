@@ -17,7 +17,7 @@ export type FilesHidden = components['schemas']['VaultManyWritten'];
 type VaultSource = components['schemas']['VaultSourceResponse'];
 
 export function setFolderVault(id: string, vault: boolean): Promise<StillHidden> {
-	return api.put<StillHidden>(`/folders/${id}/vault`, { body: { vault } });
+	return api.put(`/folders/${id}/vault`, { body: { vault } });
 }
 
 type SetVault = (id: string, vault: boolean) => Promise<StillHidden | void>;

@@ -1,4 +1,4 @@
-import { api, type ApiPath } from '$lib/api/client';
+import { api } from '$lib/api/client';
 import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import { refusalIn } from '$lib/search/refusal';
 import { readStored, writeStored } from '$lib/shell/remembered.svelte';
@@ -37,7 +37,10 @@ import { FAVORITED_ORDERS } from './sort-state.svelte';
 
 /* LIVE: followed by lib/components/AssetGrid.svelte (the page on screen read again on the arrivals and library bells: catchUp) */
 
-export type GridItem = components['schemas']['AssetSummary'] &
+type OnEveryWall = keyof components['schemas']['CollectionItem'];
+
+export type GridItem = Pick<components['schemas']['AssetSummary'], OnEveryWall> &
+	Partial<Omit<components['schemas']['AssetSummary'], OnEveryWall>> &
 	Partial<
 		Pick<
 			components['schemas']['LoopSummary'],
@@ -50,9 +53,12 @@ export function stretchOf(item: GridItem): { at?: number; until?: number } {
 	return { at: item.start_ms, until: item.end_ms };
 }
 
-export type AssetPage = Omit<components['schemas']['AssetPageResponse'], 'items'> & {
-	items: GridItem[];
-};
+type OnEveryPage = Exclude<keyof components['schemas']['CollectionContents'], 'items'>;
+
+export type AssetPage = Pick<components['schemas']['AssetPageResponse'], OnEveryPage> &
+	Partial<Omit<components['schemas']['AssetPageResponse'], OnEveryPage | 'items'>> & {
+		items: GridItem[];
+	};
 
 function bytesOf(page: object): number | null {
 	const said = (page as { total_bytes?: number | null }).total_bytes;
@@ -114,7 +120,7 @@ export async function readList(
 	query: WallQuery,
 	ask: Record<string, string | number>
 ): Promise<AssetPage> {
-	const answer = await api.get<AssetPage>(source.path, { query: widened({ ...query, ...ask }) });
+	const answer = await api.get(source.path, { query: widened({ ...query, ...ask }) });
 	heardWidth(query, answer);
 	return answer;
 }
@@ -159,8 +165,10 @@ export interface WallHandle {
 	row: (id: string) => GridItem | undefined;
 }
 
+export type WallPath = '/assets' | '/loops' | `/collections/${string}/items`;
+
 export interface RowSource {
-	path: ApiPath;
+	path: WallPath;
 	anchored: boolean;
 	sorts: readonly string[] | null;
 	adds?: readonly string[];
@@ -606,7 +614,7 @@ export class Grid {
 
 				const asked = askFor(query, start, { attempt, fromEnd, size, at }, collected);
 
-				const answer = await api.get<AssetPage>(this.source.path, {
+				const answer = await api.get(this.source.path, {
 					query: widened(asked),
 					signal
 				});

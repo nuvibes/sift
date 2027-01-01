@@ -768,9 +768,7 @@ export class Cell {
 	async #readDetail(id: string): Promise<void> {
 		const era = this.#era;
 		try {
-			const detail = await api.get<
-				{ sprite?: SpriteSheet | null; playback_repair?: string | null } & FileFacts
-			>(`/assets/${id}`);
+			const detail = await api.get(`/assets/${id}`);
 			if (this.#outdated(era) || this.playing?.id !== id) return;
 			this.sheet = detail.sprite ?? null;
 			this.repair = detail.playback_repair ?? null;

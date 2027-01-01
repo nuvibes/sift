@@ -37,7 +37,7 @@
 	async function stillRunning(types: readonly string[]): Promise<boolean> {
 		try {
 			for (const type of types) {
-				const page = await api.get<JobsPage>('/jobs', { query: { type, limit: 5 } });
+				const page = await api.get('/jobs', { query: { type, limit: 5 } });
 				if (page.jobs.some((one) => !isFinished(one.state) && one.state !== 'paused')) return true;
 			}
 			return false;

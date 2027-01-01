@@ -2,7 +2,9 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, expectTypeOf } from 'vitest';
+
+import type { AddressOf, Answer, Given } from './by-address';
 
 const SOURCE = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const CLIENT = readFileSync(join(SOURCE, 'lib/api/client.ts'), 'utf8');
@@ -45,15 +47,29 @@ describe("the client's path is the generated type", () => {
 		expect(CLIENT).toMatch(/export type ApiPath = \w+<\w+<keyof paths>>/);
 	});
 
-	it('is what every verb takes', () => {
-		for (const verb of ['get', 'post', 'put', 'patch', 'del']) {
-			expect(CLIENT, `api.${verb}`).toMatch(new RegExp(`\\b${verb}: <T>\\(path: ApiPath[,)]`));
-		}
-		expect(CLIENT).toMatch(/postForFile: \(path: ApiPath[,)]/);
+	it('refuses an address the server does not answer, and a verb it does not take there', () => {
+		expectTypeOf<'/people'>().toExtend<AddressOf<'get'>>();
+		expectTypeOf<'/people/p1/cover'>().toExtend<AddressOf<'put'>>();
+		expectTypeOf<'/peoples'>().not.toExtend<AddressOf<'get'>>();
+		expectTypeOf<'/people/p1/cover'>().not.toExtend<AddressOf<'patch'>>();
 	});
 
-	it('is what the one function behind them takes', () => {
-		expect(CLIENT).toMatch(/export async function request<T>\(\s*method: string,\s*path: ApiPath,/);
+	it('refuses a field the answer does not hold, a body without what is asked, a filter of no such name', () => {
+		expectTypeOf<Answer<'get', '/people'>>().toHaveProperty('total');
+		expectTypeOf<Answer<'get', '/people'>>().not.toHaveProperty('totals');
+		expectTypeOf<{ body: { name: string } }>().toExtend<Given<'post', '/tags'>>();
+		expectTypeOf<{ body: { named: string } }>().not.toExtend<Given<'post', '/tags'>>();
+		expectTypeOf<{ query: { left_out: string } }>().toExtend<Given<'get', '/assets'>>();
+		expectTypeOf<{ query: { leftout: string } }>().not.toExtend<Given<'get', '/assets'>>();
+	});
+
+	it('tells an address from a longer one that begins the same', () => {
+		expectTypeOf<Answer<'get', `/people/${string}`>>().toHaveProperty('name');
+		expectTypeOf<Answer<'get', '/people/facets'>>().toHaveProperty('values');
+	});
+
+	it('is the only way to ask', () => {
+		expect(CLIENT).not.toMatch(/export async function request\b/);
 	});
 
 	it('leaves no address carrying its own query string', () => {

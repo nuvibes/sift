@@ -29,7 +29,7 @@
 	onMount(() => {
 		void (async () => {
 			try {
-				const me = await api.get<components['schemas']['ViewerResponse']>('/auth/me');
+				const me = await api.get('/auth/me');
 				pinOffered = me.pin_unlock_offered;
 				usingPin = pinOffered;
 			} catch {}

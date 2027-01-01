@@ -38,7 +38,6 @@ async def test_before_any_check_there_is_nothing_to_say(settings: SettingsServic
     service, _ = build(settings, Feed(Release(version=NEWER, notes=NOTES)))
 
     assert (await service.report()).last_check is None
-    assert (await service.report()).as_dict()["last_check"] is None
 
 
 async def test_a_current_release_says_up_to_date(settings: SettingsService) -> None:

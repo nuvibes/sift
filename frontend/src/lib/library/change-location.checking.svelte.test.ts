@@ -144,7 +144,7 @@ describe('the check', () => {
 describe('the change', () => {
 	it('names the check it rests on and the folders chosen', async () => {
 		const sent = vi
-			.spyOn(client, 'request')
+			.spyOn(client.api, 'post')
 			.mockResolvedValue({ notes: ['One folder changed'] } as never);
 		const store = moving('a');
 		expect(await store.change()).toBeNull();
@@ -154,12 +154,14 @@ describe('the change', () => {
 
 		expect(await store.change()).toEqual({ notes: ['One folder changed'] });
 		expect(sent.mock.calls).toEqual([
-			['POST', BASE, { body: { check_id: 'check-1', root_ids: ['a'], go_on: true } }]
+			[BASE, { body: { check_id: 'check-1', root_ids: ['a'], go_on: true } }]
 		]);
 	});
 
 	it('answers nothing when it was refused, and says why', async () => {
-		vi.spyOn(client, 'request').mockRejectedValue(new client.ApiError(409, 'no', 'Check it again'));
+		vi.spyOn(client.api, 'post').mockRejectedValue(
+			new client.ApiError(409, 'no', 'Check it again')
+		);
 		const store = moving('a');
 		store.check = check('done', ['a', 'go']);
 

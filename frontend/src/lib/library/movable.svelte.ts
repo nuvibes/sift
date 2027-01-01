@@ -40,7 +40,7 @@ class Movable {
 
 	async #ask(): Promise<void> {
 		try {
-			const { roots } = await api.get<components['schemas']['RootsView']>('/library/roots', {
+			const { roots } = await api.get('/library/roots', {
 				query: { wait: false }
 			});
 			const named = new Map(roots.map((root) => [root.id, root.name]));

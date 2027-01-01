@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /* LIVE: nothing moves it (asked again whenever the folders in a sheet change, and not kept) */
 
-import { api, type ApiPath } from '$lib/api/client';
+import { api } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
 import { inChunks } from '$lib/library/bulk';
 
@@ -17,26 +17,25 @@ export function anybody({ yours, someones, guests }: IntoSight): boolean {
 	return yours || someones || guests.length > 0;
 }
 
-function requests(question: SightQuestion): { path: ApiPath; body: object }[] {
+function requests(question: SightQuestion): (() => Promise<IntoSight>)[] {
 	if ('from' in question) {
 		const body = { folder_path: question.from, target_path: question.to };
-		return [{ path: '/organize/rules/into-sight', body }];
+		return [() => api.post('/organize/rules/into-sight', { body })];
 	}
 	const { files, folder } = question;
 	const pages: MovedFiles[] =
 		'selection' in files
 			? [files]
 			: inChunks(files.asset_ids).map((asset_ids) => ({ ...files, asset_ids }));
-	return pages.map((page) => ({
-		path: '/assets/move/into-sight',
-		body: { ...page, folder_id: folder }
-	}));
+	return pages.map(
+		(page) => () => api.post('/assets/move/into-sight', { body: { ...page, folder_id: folder } })
+	);
 }
 
 export async function intoSight(question: SightQuestion): Promise<IntoSight> {
 	const all: IntoSight = { yours: false, someones: false, guests: [] };
-	for (const { path, body } of requests(question)) {
-		const one = await api.post<IntoSight>(path, { body });
+	for (const ask of requests(question)) {
+		const one = await ask();
 		all.yours ||= one.yours;
 		all.someones ||= one.someones;
 		all.guests = [...new Set([...all.guests, ...one.guests])];

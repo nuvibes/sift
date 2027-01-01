@@ -21,12 +21,12 @@
 		try {
 			const notes = String(draft.details ?? '').trim() || null;
 			if (notes !== null) {
-				await api.put<PhotoSet>(`/photo-sets/${made.id}/notes`, { body: { notes } });
+				await api.put(`/photo-sets/${made.id}/notes`, { body: { notes } });
 			}
 			if (cover) {
 				const form = new FormData();
 				form.set('file', cover);
-				await api.post<PhotoSet>(`/photo-sets/${made.id}/cover-picture`, { body: form });
+				await api.post(`/photo-sets/${made.id}/cover-picture`, { body: form });
 			}
 			toasts.show([thing('photo_set', made.id, name), ' was added'], { tone: 'success' });
 		} catch (error) {

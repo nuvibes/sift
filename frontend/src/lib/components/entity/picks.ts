@@ -137,7 +137,7 @@ export async function narrowedFilesTotal(
 		fromAddress[one.field] =
 			held === undefined ? one.name : [...(Array.isArray(held) ? held : [held]), one.name];
 	}
-	const answer = await api.get<components['schemas']['AssetPageResponse']>('/assets', {
+	const answer = await api.get('/assets', {
 		query: { ...bothNarrowings(fromAddress, own), limit: 1 }
 	});
 	return answer.total;

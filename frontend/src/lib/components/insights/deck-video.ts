@@ -121,5 +121,5 @@ export function filmed(period: string): boolean {
 export function encodeFilm(recapId: string, film: Blob): Promise<Blob> {
 	const form = new FormData();
 	form.set('frames', film, 'frames');
-	return api.postForFile(`/insights/recaps/${encodeURIComponent(recapId)}/video`, form);
+	return api.postForFile(`/insights/recaps/${encodeURIComponent(recapId)}/video`, { body: form });
 }

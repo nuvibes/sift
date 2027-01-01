@@ -41,22 +41,22 @@ export type BuildRow = components['schemas']['BuildRow'];
 export type BuildStarted = components['schemas']['BuildStarted'];
 
 export function fetchFolderAnswers(): Promise<FolderList> {
-	return api.get<FolderList>('/importing/folders');
+	return api.get('/importing/folders');
 }
 
 export function setFolderAnswers(
 	rootId: string,
 	answers: Record<string, boolean | null>
 ): Promise<FolderAnswers> {
-	return api.put<FolderAnswers>(`/importing/folders/${rootId}`, { body: { answers } });
+	return api.put(`/importing/folders/${rootId}`, { body: { answers } });
 }
 
 export function fetchBuildSheet(): Promise<BuildSheet> {
-	return api.get<BuildSheet>('/importing/build');
+	return api.get('/importing/build');
 }
 
 export async function foldersOutOfReach(): Promise<{ id: string; name: string }[]> {
-	const listed = await api.get<components['schemas']['RootsView']>('/library/roots');
+	const listed = await api.get('/library/roots');
 	return listed.roots
 		.filter((root) => root.reachable === false)
 		.map((root) => ({ id: root.id, name: root.name }));
@@ -65,9 +65,9 @@ export async function foldersOutOfReach(): Promise<{ id: string; name: string }[
 export type RetryResult = components['schemas']['RetryResult'];
 
 export function retryBuild(products: string[]): Promise<RetryResult> {
-	return api.post<RetryResult>('/importing/build/retry', { body: { products } });
+	return api.post('/importing/build/retry', { body: { products } });
 }
 
 export function startBuild(products: string[], tonight: boolean): Promise<BuildStarted> {
-	return api.post<BuildStarted>('/importing/build', { body: { products, tonight } });
+	return api.post('/importing/build', { body: { products, tonight } });
 }

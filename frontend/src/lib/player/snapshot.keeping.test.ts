@@ -19,7 +19,10 @@ vi.mock('$lib/settings-ui/settings', () => ({
 }));
 vi.mock('$lib/shell/session.svelte', () => ({ session: { isAdmin: true } }));
 vi.mock('$lib/api/client', () => ({
-	request: mocks.request,
+	api: {
+		get: (path: string, options?: object) => mocks.request('GET', path, options),
+		post: (path: string, options?: object) => mocks.request('POST', path, options)
+	},
 	ApiError: class extends Error {
 		detail?: string;
 	}

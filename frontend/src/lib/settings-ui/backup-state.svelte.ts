@@ -1,4 +1,4 @@
-import { API_PREFIX, ApiError, api, type ApiPath } from '$lib/api/client';
+import { API_PREFIX, ApiError, api } from '$lib/api/client';
 import { UNREACHABLE } from '$lib/shell/unreachable';
 import { onRecord } from '$lib/shell/when';
 import { toasts } from '$lib/shell/toasts.svelte';
@@ -18,7 +18,7 @@ type UnmarkedBackups = components['schemas']['UnmarkedBackupsView'];
 
 const UNMARKED = '/backup/unmarked';
 const KEPT = '/backup/kept';
-const unmarkedOne = (name: string) => `/backup/unmarked/${encodeURIComponent(name)}` as ApiPath;
+const unmarkedOne = (name: string) => `/backup/unmarked/${encodeURIComponent(name)}` as const;
 
 export type KeepingView = components['schemas']['KeepingView'];
 export type KeptBackup = components['schemas']['KeptBackupView'];
@@ -97,7 +97,7 @@ export class Backup {
 		this.loading = true;
 		this.problem = null;
 		try {
-			this.apply(await api.get<ScheduleView>('/backup/schedule'));
+			this.apply(await api.get('/backup/schedule'));
 			this.loaded = true;
 			await this.loadKeeping();
 		} catch (error) {
@@ -110,7 +110,7 @@ export class Backup {
 
 	async loadContents(): Promise<void> {
 		try {
-			const view = await api.get<ContentsView>('/backup/contents');
+			const view = await api.get('/backup/contents');
 			this.parts = view.parts;
 			this.measuring = view.measuring;
 		} catch {
@@ -120,7 +120,7 @@ export class Backup {
 
 	async loadUnmarked(): Promise<void> {
 		try {
-			this.applyUnmarked(await api.get<UnmarkedBackups>(UNMARKED));
+			this.applyUnmarked(await api.get(UNMARKED));
 		} catch {}
 	}
 
@@ -130,7 +130,7 @@ export class Backup {
 		this.done = null;
 		try {
 			const binned = this.recycleBin;
-			this.applyUnmarked(await api.del<UnmarkedBackups>(unmarkedOne(name)));
+			this.applyUnmarked(await api.del(unmarkedOne(name)));
 			this.done = binned ? `${name} is in the Recycle Bin.` : `${name} is deleted.`;
 		} catch (error) {
 			this.problem = refusal(error);
@@ -161,7 +161,7 @@ export class Backup {
 		this.done = null;
 		this.saved = null;
 		try {
-			const started = await api.post<BackupStarted>('/backup/export');
+			const started = await api.post('/backup/export');
 			this.saving.follow(started.job_id);
 		} catch (error) {
 			toasts.show(refusal(error), { tone: 'error', failure: error });
@@ -172,7 +172,7 @@ export class Backup {
 
 	async #saved(): Promise<string> {
 		const page = await api
-			.get<JobsPage>('/jobs', { query: { type: BACKUP_JOB, limit: 1 } })
+			.get('/jobs', { query: { type: BACKUP_JOB, limit: 1 } })
 			.catch(() => null);
 		const job = page?.jobs?.[0];
 		await this.loadUnmarked();
@@ -208,7 +208,7 @@ export class Backup {
 	}
 
 	#ask(figures: KeptFigures): Promise<KeepingView> {
-		return api.get<KeepingView>(KEPT, { query: { ...figures } });
+		return api.get(KEPT, { query: { ...figures } });
 	}
 
 	#asked = 0;
@@ -250,7 +250,7 @@ export class Backup {
 		this.problem = null;
 		this.done = null;
 		try {
-			this.keeping = await api.post<KeepingView>(KEPT, {
+			this.keeping = await api.post(KEPT, {
 				body: { ...figures, going: listed.going.map((one) => one.name) }
 			});
 			Object.assign(this, figures);
@@ -288,14 +288,14 @@ export class Backup {
 
 	async #put(body: KeptFigures & { folder: string }): Promise<void> {
 		try {
-			const stored = await api.put<ScheduleView>('/backup/schedule', { body });
+			const stored = await api.put('/backup/schedule', { body });
 			if (this.#waiting === 1) this.apply(stored);
 			await this.loadUnmarked();
 			await this.loadKeeping();
 		} catch (error) {
 			toasts.show(refusal(error), { tone: 'error', failure: error });
 			try {
-				this.apply(await api.get<ScheduleView>('/backup/schedule'));
+				this.apply(await api.get('/backup/schedule'));
 			} catch {}
 		} finally {
 			this.#waiting -= 1;
@@ -309,7 +309,7 @@ export class Backup {
 		try {
 			const form = new FormData();
 			form.append('file', file);
-			const result = await api.post<RestoreResult>('/backup/restore', { body: form });
+			const result = await api.post('/backup/restore', { body: form });
 			this.done =
 				`Restored from a backup taken ${onRecord(result.created_at, { inline: true })}. ` +
 				'Scan your folders again to generate thumbnails and previews.';
@@ -330,9 +330,9 @@ export type DuplicateStarted = components['schemas']['DuplicateStarted'];
 export const DUPLICATE_JOB = 'library_duplicate';
 
 export function readDuplicatePlan(): Promise<DuplicatePlan> {
-	return api.get<DuplicatePlan>('/libraries/duplicate');
+	return api.get('/libraries/duplicate');
 }
 
 export function startDuplicate(name: string, pictures: boolean): Promise<DuplicateStarted> {
-	return api.post<DuplicateStarted>('/libraries/duplicate', { body: { name, pictures } });
+	return api.post('/libraries/duplicate', { body: { name, pictures } });
 }

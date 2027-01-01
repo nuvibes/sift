@@ -65,7 +65,9 @@ describe('a page topped up from a set that moved under it', () => {
 		const ids = grid.items.map((item) => item.id);
 		expect(mocked.get.mock.calls.length).toBeGreaterThan(1);
 		expect(new Set(ids).size).toBe(ids.length);
-		expect(ids.length).toBeGreaterThan(Number(mocked.get.mock.calls[0][1]?.query?.limit ?? 0));
+		expect(ids.length).toBeGreaterThan(
+			Number((mocked.get.mock.calls[0][1]?.query as { limit?: number } | undefined)?.limit ?? 0)
+		);
 	});
 
 	it('and the ordinary case is untouched: a list pages exactly as it did', async () => {

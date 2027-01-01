@@ -1,4 +1,4 @@
-import { api, type ApiPath } from '$lib/api/client';
+import { api } from '$lib/api/client';
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
@@ -16,7 +16,7 @@ export function isNameOrder(sort: string): sort is NameOrder {
 }
 
 export async function firstOfLetter(
-	path: ApiPath,
+	path: '/people' | '/tags',
 	narrowing: Record<string, string[]>,
 	sort: NameOrder,
 	letter: string
@@ -24,12 +24,12 @@ export async function firstOfLetter(
 	const ahead = sort === 'name_az' ? [...LETTERS] : [...LETTERS].reverse();
 	if (letter === '#') return sort === 'name_az' ? 0 : null;
 	for (const one of ahead.slice(ahead.indexOf(letter))) {
-		const named = await api.get<Listed>(path, {
+		const named = await api.get(path, {
 			query: { ...narrowing, prefix: one, sort, limit: PAST_PINS, offset: 0 }
 		});
 		const first = named.items.find((row) => !row.pinned);
 		if (!first) continue;
-		const placed = await api.get<Listed>(path, {
+		const placed = await api.get(path, {
 			query: { ...narrowing, sort, limit: 1, from: first.id }
 		});
 		return placed.offset;

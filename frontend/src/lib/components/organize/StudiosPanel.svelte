@@ -28,7 +28,7 @@
 	async function load(): Promise<void> {
 		failed = false;
 		try {
-			const page = await api.get<StudioQuestions>('/stash-boxes/creator-sites');
+			const page = await api.get('/stash-boxes/creator-sites');
 			items = page.items;
 			total = page.total;
 		} catch (error) {
@@ -55,7 +55,7 @@
 	async function answer(one: StudioQuestion, path: 'username' | 'site'): Promise<void> {
 		busy = one.id;
 		try {
-			const done = await api.post<StudioAnswered>(
+			const done = await api.post(
 				`/stash-boxes/creator-sites/${encodeURIComponent(one.id)}/${path}`,
 				{}
 			);

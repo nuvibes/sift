@@ -77,7 +77,7 @@ export class Collections {
 			paging,
 			JSON.stringify([sort, narrowing, prefix]),
 			(ask) =>
-				api.get<components['schemas']['CollectionList']>('/collections', {
+				api.get('/collections', {
 					query: { ...narrowing, prefix, anywhere: 'true', sort, ...asked(ask) }
 				}),
 			(answer) => ({ rows: answer.items, total: answer.total, offset: answer.offset }),
@@ -101,7 +101,7 @@ export class Collections {
 		try {
 			await reading.settle(
 				() =>
-					api.get<components['schemas']['CollectionList']>('/collections', {
+					api.get('/collections', {
 						query: { ...narrowing, limit, sort, prefix, ...(from === null ? { offset } : { from }) }
 					}),
 				(page) => {
@@ -120,7 +120,7 @@ export class Collections {
 	}
 
 	async choices(prefix = '', limit = PICK_PAGE): Promise<{ items: Collection[]; total: number }> {
-		const page = await api.get<components['schemas']['CollectionList']>('/collections', {
+		const page = await api.get('/collections', {
 			query: {
 				prefix,
 				limit,
@@ -134,7 +134,7 @@ export class Collections {
 	}
 
 	async create(name: string): Promise<Collection> {
-		const created = await api.post<Collection>('/collections', { body: { name } });
+		const created = await api.post('/collections', { body: { name } });
 		this.#reads.wrote();
 		this.items = [...this.items, created].sort(byName);
 		this.total += 1;
@@ -142,7 +142,7 @@ export class Collections {
 	}
 
 	async remove(id: string): Promise<void> {
-		await api.del<void>(`/collections/${id}`);
+		await api.del(`/collections/${id}`);
 		this.#reads.wrote();
 		const held = this.items.length;
 		this.items = this.items.filter((one) => one.id !== id);
@@ -150,18 +150,12 @@ export class Collections {
 	}
 
 	async setFavorite(id: string, favorite: boolean): Promise<void> {
-		const state = await api.put<components['schemas']['CollectionStateView']>(
-			`/collections/${id}/favorite`,
-			{ body: { favorite } }
-		);
+		const state = await api.put(`/collections/${id}/favorite`, { body: { favorite } });
 		this.#settle(id, state);
 	}
 
 	async setRating(id: string, rating: number | null): Promise<void> {
-		const state = await api.put<components['schemas']['CollectionStateView']>(
-			`/collections/${id}/rating`,
-			{ body: { rating } }
-		);
+		const state = await api.put(`/collections/${id}/rating`, { body: { rating } });
 		this.#settle(id, state);
 	}
 
@@ -171,7 +165,7 @@ export class Collections {
 	}
 
 	async setVault(id: string, vault: boolean): Promise<void> {
-		await api.put<void>(`/collections/${id}/vault`, { body: { vault } });
+		await api.put(`/collections/${id}/vault`, { body: { vault } });
 		await this.load();
 	}
 
@@ -183,8 +177,8 @@ export class Collections {
 		return await overFiles(files, (asked) => this.#edit(id, asked, 'remove'));
 	}
 
-	async #edit(id: string, asked: FilesAsked, action: string): Promise<FilesAdded> {
-		const done = await api.post<FilesAdded>(`/collections/${id}/items`, {
+	async #edit(id: string, asked: FilesAsked, action: 'add' | 'remove'): Promise<FilesAdded> {
+		const done = await api.post(`/collections/${id}/items`, {
 			body: { ...asked, action }
 		});
 		recorded.changed();
@@ -198,7 +192,7 @@ export class Collections {
 		atMs: number | null = null,
 		more?: CoverMore
 	): Promise<Collection> {
-		const updated = await api.put<Collection>(`/collections/${id}/cover`, {
+		const updated = await api.put(`/collections/${id}/cover`, {
 			body: coverBody(assetId, atMs, more)
 		});
 		this.#reads.wrote();
@@ -209,7 +203,7 @@ export class Collections {
 	async uploadCover(id: string, file: File): Promise<Collection> {
 		const form = new FormData();
 		form.set('file', file);
-		const updated = await api.post<Collection>(`/collections/${id}/cover-picture`, {
+		const updated = await api.post(`/collections/${id}/cover-picture`, {
 			body: form
 		});
 		this.#reads.wrote();
@@ -223,13 +217,13 @@ export class Collections {
 		offset = 0,
 		narrowing: Readonly<Record<string, readonly string[]>> = {}
 	): Promise<CollectionContents> {
-		return await api.get<CollectionContents>(`/collections/${id}/items`, {
+		return await api.get(`/collections/${id}/items`, {
 			query: { ...narrowing, limit, offset }
 		});
 	}
 
 	async one(id: string): Promise<Collection> {
-		return await api.get<Collection>(`/collections/${id}`);
+		return await api.get(`/collections/${id}`);
 	}
 
 	byId(id: string): Collection | undefined {

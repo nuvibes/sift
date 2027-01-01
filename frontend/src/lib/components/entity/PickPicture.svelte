@@ -100,7 +100,7 @@
 		loading = true;
 		problem = undefined;
 		try {
-			const answer = await api.get<components['schemas']['AssetPageResponse']>('/assets', {
+			const answer = await api.get('/assets', {
 				query: { ...query, limit: HOW_MANY, sort: 'newest', counted: 'false' }
 			});
 			if (mine !== readings) return;
@@ -124,9 +124,7 @@
 		saving = one.id;
 		problem = undefined;
 		try {
-			const detail = await api.get<components['schemas']['AssetDetail']>(
-				`/assets/${encodeURIComponent(one.id)}`
-			);
+			const detail = await api.get(`/assets/${encodeURIComponent(one.id)}`);
 			if (mine !== closings) return;
 			framing = {
 				id: one.id,

@@ -137,7 +137,7 @@ export class FinishedDownloads {
 }
 
 function readFinished(): Promise<DownloadsPage> {
-	return api.get<DownloadsPage>('/downloads', {
+	return api.get('/downloads', {
 		query: { show: 'done', sort: 'newest', limit: LOOK, offset: 0 }
 	});
 }

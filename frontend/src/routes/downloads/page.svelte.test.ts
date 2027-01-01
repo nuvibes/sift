@@ -68,7 +68,7 @@ describe('the list before it has answered', () => {
 		vi.spyOn(api, 'get').mockImplementation(((path: string, options?: never) =>
 			path === '/downloads'
 				? new Promise((yes) => (land = yes))
-				: real(path as never, options)) as never);
+				: real(path as '/downloads', options)) as never);
 		open();
 		expect(host!.textContent).not.toContain(NOTHING);
 		expect(waiting()).not.toBeNull();
@@ -92,7 +92,9 @@ describe('the list before it has answered', () => {
 		localStorage.setItem('sift.room.downloads.narrowing', `136,${window.innerWidth}`);
 		const real = api.get.bind(api);
 		vi.spyOn(api, 'get').mockImplementation(((path: string, options?: never) =>
-			path === '/downloads' ? new Promise(() => {}) : real(path as never, options)) as never);
+			path === '/downloads'
+				? new Promise(() => {})
+				: real(path as '/downloads', options)) as never);
 		open();
 		const strip = host!.querySelector<HTMLElement>('.narrowing');
 		expect(strip?.parentElement?.style.blockSize).toBe('136px');
@@ -104,7 +106,7 @@ describe('the list before it has answered', () => {
 		vi.spyOn(api, 'get').mockImplementation(((path: string, options?: never) =>
 			path === '/downloads'
 				? Promise.reject(new Error('gone'))
-				: real(path as never, options)) as never);
+				: real(path as '/downloads', options)) as never);
 		open();
 		await vi.waitFor(() => {
 			flushSync();

@@ -62,7 +62,7 @@ export class Inbox implements InboxLike {
 
 	async count(): Promise<void> {
 		try {
-			this.unread = (await api.get<UnreadCount>('/messages/unread')).unread;
+			this.unread = (await api.get('/messages/unread')).unread;
 		} catch {}
 	}
 
@@ -94,7 +94,7 @@ export class Inbox implements InboxLike {
 		try {
 			const page = await readTo(
 				async (offset, limit) => {
-					const answer = await api.get<MessagesPage>('/messages', { query: { offset, limit } });
+					const answer = await api.get('/messages', { query: { offset, limit } });
 					return { ...answer, items: answer.messages };
 				},
 				(one) => one.id,

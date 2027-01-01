@@ -9,7 +9,7 @@ export async function writableFolders(
 ): Promise<{ heard: Promise<void> }> {
 	const read = async (wait: boolean) => {
 		const query = wait ? { writable: true } : { writable: true, wait: false };
-		const body = await api.get<components['schemas']['FoldersView']>('/library/folders', { query });
+		const body = await api.get('/library/folders', { query });
 		return body?.folders ?? [];
 	};
 	const listed = await read(false);

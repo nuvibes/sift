@@ -17,6 +17,7 @@ from sift.kernel.access import (
     Node as Constraint,
 )
 from sift.kernel.access.constraints import same_music_where
+from sift.kernel.access.media_filters import Field
 from sift.kernel.content import VerdictProduct
 from sift.kernel.ids import is_id
 from sift.kernel.ingress import ALLOWED_MEDIA
@@ -26,7 +27,6 @@ from sift.slices.search.filter_fields import (
     MAX_NUMBER,
     MAX_TERMS,
     MAX_VALUE,
-    Field,
     Problem,
     Query,
     Term,

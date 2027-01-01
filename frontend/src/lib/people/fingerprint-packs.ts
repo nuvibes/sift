@@ -7,18 +7,18 @@ export type PackImported = components['schemas']['PackImported'];
 export async function importPack(file: File): Promise<PackImported> {
 	const form = new FormData();
 	form.append('file', file);
-	return api.post<PackImported>('/faces/packs/import', { body: form });
+	return api.post('/faces/packs/import', { body: form });
 }
 
 export type InstalledPack = components['schemas']['InstalledPackView'];
 type PackRemoved = components['schemas']['PackRemovedView'];
 
 export async function installedPacks(): Promise<InstalledPack[]> {
-	return (await api.get<components['schemas']['InstalledPacks']>('/faces/packs')).items;
+	return (await api.get('/faces/packs')).items;
 }
 
 export async function removePack(packId: string): Promise<PackRemoved> {
-	return api.del<PackRemoved>(`/faces/packs/${encodeURIComponent(packId)}`);
+	return api.del(`/faces/packs/${encodeURIComponent(packId)}`);
 }
 
 export async function exportPack(
@@ -26,9 +26,11 @@ export async function exportPack(
 	options: { personIds?: string[]; entryIds?: string[]; includePictures?: boolean } = {}
 ): Promise<Blob> {
 	return api.postForFile('/faces/packs/export', {
-		name,
-		person_ids: options.personIds ?? [],
-		entry_ids: options.entryIds ?? [],
-		include_pictures: options.includePictures ?? false
+		body: {
+			name,
+			person_ids: options.personIds ?? [],
+			entry_ids: options.entryIds ?? [],
+			include_pictures: options.includePictures ?? false
+		}
 	});
 }

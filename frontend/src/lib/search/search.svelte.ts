@@ -27,7 +27,7 @@ export type ParsedQuery = components['schemas']['ParsedQuery'];
 export async function parseQuery(query: string): Promise<ParsedQuery> {
 	if (!query.trim()) return { text: '', clauses: [], terms: {}, problems: [], filters: 0 };
 	try {
-		return await api.get<ParsedQuery>('/search/parse', { query: { q: query } });
+		return await api.get('/search/parse', { query: { q: query } });
 	} catch {
 		return { text: query, clauses: [], terms: {}, problems: [], filters: 0 };
 	}
@@ -36,7 +36,7 @@ export async function parseQuery(query: string): Promise<ParsedQuery> {
 export async function suggestionsFor(field: string, prefix: string): Promise<Suggestion[]> {
 	const wanted = prefix.trim();
 	if (!wanted) return [];
-	const answer = await api.get<Suggestions>('/search/suggest', {
+	const answer = await api.get('/search/suggest', {
 		query: { field, prefix: wanted }
 	});
 	return answer.matches;
@@ -144,7 +144,7 @@ export class SearchBox {
 		const abort = new AbortController();
 		this.#abort = abort;
 		try {
-			const answer = await api.get<Suggestions>('/search/suggest', {
+			const answer = await api.get('/search/suggest', {
 				query: { q: query },
 				signal: abort.signal
 			});

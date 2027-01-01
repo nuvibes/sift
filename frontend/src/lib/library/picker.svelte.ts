@@ -76,7 +76,7 @@ export class Picker {
 		this.#wait(true);
 		try {
 			const query = { scope: this.scope, ...(path ? { path } : {}) };
-			const listing = await api.get<Listing>('/library/browse', {
+			const listing = await api.get('/library/browse', {
 				query: this.names.length > 0 ? { ...query, files: this.names } : query
 			});
 			if (mine !== this.#opening) return;
@@ -164,7 +164,7 @@ export class Picker {
 		let writable = false;
 		let checked = true;
 		try {
-			const listing = await api.get<Listing>('/library/browse', {
+			const listing = await api.get('/library/browse', {
 				query: { path: entry.path, scope: this.scope }
 			});
 			writable = listing.writable;

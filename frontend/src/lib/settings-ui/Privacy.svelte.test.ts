@@ -121,7 +121,7 @@ describe('signing everyone out', () => {
 			'onconfirm={() => void signEveryoneOut()}'
 		);
 		const source = readFileSync('src/lib/settings-ui/Privacy.svelte', 'utf8');
-		expect(source).toContain("api.post<void>('/auth/sign-out-everyone')");
+		expect(source).toContain("api.post('/auth/sign-out-everyone')");
 	});
 
 	it('says both things it does before it does them', () => {

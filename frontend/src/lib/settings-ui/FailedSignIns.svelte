@@ -21,7 +21,7 @@
 
 	onMount(async () => {
 		try {
-			found = await api.get<FailedSignIns>('/auth/failed');
+			found = await api.get('/auth/failed');
 		} catch (error) {
 			[loadFailed, failure] = [true, error];
 		}

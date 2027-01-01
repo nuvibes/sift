@@ -23,7 +23,7 @@ export function forgottenWords({ changed, only }: Pick<Forgotten, 'changed' | 'o
 
 export async function forgetLoops(ids: string[], gone: (id: string) => void): Promise<void> {
 	try {
-		const done = await api.post<Forgotten>('/loops/forget', { body: { loop_ids: ids } });
+		const done = await api.post('/loops/forget', { body: { loop_ids: ids } });
 		for (const id of ids) gone(id);
 		if (done.changed > 0) toasts.show(forgottenWords(done), { tone: 'success' });
 		announceSkipped(done, 'Loop');

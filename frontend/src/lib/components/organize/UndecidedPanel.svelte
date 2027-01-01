@@ -44,7 +44,7 @@
 				() => items,
 				(query) => {
 					loading = true;
-					return api.get<components['schemas']['UndecidedList']>('/stash-boxes/undecided', {
+					return api.get('/stash-boxes/undecided', {
 						query: asked(query)
 					});
 				},
@@ -96,9 +96,7 @@
 		const mine = ++pressed;
 		problem = undefined;
 		try {
-			const held = await api.get<components['schemas']['RecordHeld']>(
-				`/stash-boxes/record/${one.subject}/${one.id}`
-			);
+			const held = await api.get(`/stash-boxes/record/${one.subject}/${one.id}`);
 			if (mine !== pressed) return;
 			values = held.values;
 			choosing = one;

@@ -246,7 +246,7 @@
 			const pages: MembershipsAnswer[] = [];
 			for (let start = 0; start < ids.length; start += MOST_PER_ASK) {
 				pages.push(
-					await api.post<MembershipsAnswer>('/assets/memberships', {
+					await api.post('/assets/memberships', {
 						body: { asset_ids: ids.slice(start, start + MOST_PER_ASK) }
 					})
 				);
@@ -532,7 +532,7 @@
 			editOpen = true;
 		}
 		try {
-			const fresh = await api.get<EditableAsset>(`/assets/${encodeURIComponent(id)}`);
+			const fresh = await api.get(`/assets/${encodeURIComponent(id)}`);
 			if (held && (!editOpen || editing?.id !== id)) return;
 			editing = fresh;
 			editMode = mode;

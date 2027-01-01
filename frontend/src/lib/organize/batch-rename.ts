@@ -32,7 +32,7 @@ export async function previewRename(
 	onClash: OnClash,
 	copy: string | null
 ): Promise<RenamePreview> {
-	return api.post<RenamePreview>('/organize/rename/preview', {
+	return api.post('/organize/rename/preview', {
 		body: { asset_ids: [...assetIds], template, on_clash: onClash, location_id: copy }
 	});
 }
@@ -43,7 +43,7 @@ export async function applyRename(
 	onClash: OnClash,
 	copy: string | null
 ): Promise<RenameDone> {
-	return api.post<RenameDone>('/organize/rename', {
+	return api.post('/organize/rename', {
 		body: { asset_ids: [...assetIds], template, on_clash: onClash, location_id: copy }
 	});
 }
@@ -51,7 +51,7 @@ export async function applyRename(
 export async function folderFiles(folderId: string): Promise<string[]> {
 	const ids: string[] = [];
 	for (let offset = 0; offset < MOST_FILES; offset += PAGE) {
-		const page = await api.get<components['schemas']['AssetPageResponse']>('/assets', {
+		const page = await api.get('/assets', {
 			query: { in: folderId, depth: 'direct', sort: 'name_az', limit: PAGE, offset }
 		});
 		ids.push(...page.items.map((item) => item.id));

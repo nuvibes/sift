@@ -21,7 +21,7 @@ export function loadRunNowGroups(): void {
 	if (known !== null || asking !== null) return;
 	asking = (async () => {
 		try {
-			known = (await api.get<RunNowPasses>('/importing/run-now')).groups;
+			known = (await api.get('/importing/run-now')).groups;
 		} catch {
 			known = [];
 		} finally {
@@ -36,7 +36,7 @@ export async function runNow(ids: string[], run: string): Promise<boolean> {
 		return false;
 	}
 	try {
-		const started = await api.post<RunNowStarted>('/assets/run', {
+		const started = await api.post('/assets/run', {
 			body: { run, asset_ids: ids }
 		});
 		toasts.show(started.said);

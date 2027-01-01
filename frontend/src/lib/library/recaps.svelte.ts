@@ -33,7 +33,7 @@ class RecapShelf {
 	async #read(): Promise<void> {
 		const who = session.viewer?.id ?? '';
 		try {
-			const list = await api.get<RecapList>('/insights/recaps');
+			const list = await api.get('/insights/recaps');
 			this.#held = { who, list };
 		} catch {}
 	}
@@ -45,7 +45,7 @@ class RecapShelf {
 	async dismiss(id: string): Promise<void> {
 		this.#forget(id);
 		try {
-			await api.post<void>(`/insights/recaps/${encodeURIComponent(id)}/dismiss`);
+			await api.post(`/insights/recaps/${encodeURIComponent(id)}/dismiss`);
 		} catch {
 			await this.load();
 		}
@@ -70,7 +70,7 @@ libraryChanges.subscribe(shelfPace);
 mine.subscribe(shelfPace);
 
 export async function readRecap(id: string): Promise<Recap> {
-	const recap = await api.get<Recap>(`/insights/recaps/${encodeURIComponent(id)}`);
+	const recap = await api.get(`/insights/recaps/${encodeURIComponent(id)}`);
 	recapShelf.opened(recap.id);
 	return recap;
 }

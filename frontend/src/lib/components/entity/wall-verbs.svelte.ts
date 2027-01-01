@@ -1,6 +1,6 @@
 import { counted, filesSaid, picturesSaid } from '$lib/entity/entity-counts';
 import { goto } from '$app/navigation';
-import { api, ApiError, type ApiPath } from '$lib/api/client';
+import { api, ApiError } from '$lib/api/client';
 import { thing } from '$lib/components/common/toast-pieces';
 import { lettingGoOn, type ChoicePicture, type VerbPick } from '$lib/components/common/verbs';
 import { enrichMany, type EnrichSubject } from '$lib/entity/enrich-many.svelte';
@@ -205,7 +205,7 @@ async function writeName(
 		await tagStore.rename(id, name);
 		return;
 	}
-	await api.put(`/${wall}/${id}` as ApiPath, { body: { name } });
+	await api.put(`/${wall}/${id}`, { body: { name } });
 }
 
 function heldBy(kind: EntityKind): { items: { id: string; name: string }[] } | null {
@@ -527,7 +527,7 @@ export class WallVerbs {
 		try {
 			for (const row of rows) {
 				at = row;
-				await api.del(`/${facts.wall}/${row.id}` as ApiPath);
+				await api.del(`/${facts.wall}/${row.id}`);
 			}
 			this.#around.clear();
 		} catch (error) {
@@ -556,7 +556,7 @@ export class WallVerbs {
 			plural: facts.many,
 			stays: vault.unlocked,
 			named: (id) => (name ? thing(kind, id, name) : undefined),
-			set: (id, flag) => api.put(`/${facts.wall}/${id}/vault` as ApiPath, { body: { vault: flag } })
+			set: (id, flag) => api.put(`/${facts.wall}/${id}/vault`, { body: { vault: flag } })
 		});
 		if (moved.length > 0) libraryChanges.changed();
 		this.#around.clear();
@@ -566,11 +566,15 @@ export class WallVerbs {
 	async favoriteAll(ids: string[]): Promise<void> {
 		const rows = this.#around.rows();
 		const wanted = ids.some((id) => !rows.find((row) => row.id === id)?.favorite);
-		await this.#opinion(ids, 'favorite', { favorite: wanted });
+		await this.#opinion(ids, 'favorite', (id) =>
+			api.put(`/${this.facts.wall}/${id}/favorite`, { body: { favorite: wanted } })
+		);
 	}
 
 	async rateAll(ids: string[], rating: number | null): Promise<void> {
-		await this.#opinion(ids, 'rating', { rating });
+		await this.#opinion(ids, 'rating', (id) =>
+			api.put(`/${this.facts.wall}/${id}/rating`, { body: { rating } })
+		);
 	}
 
 	async pinAll(ids: string[], wanted: boolean): Promise<void> {
@@ -581,11 +585,15 @@ export class WallVerbs {
 		this.#around.changed();
 	}
 
-	async #opinion(ids: string[], what: string, body: object): Promise<void> {
+	async #opinion(
+		ids: string[],
+		what: 'favorite' | 'rating',
+		save: (id: string) => Promise<unknown>
+	): Promise<void> {
 		const facts = this.facts;
 		for (const id of ids) {
 			try {
-				await api.put(`/${facts.wall}/${id}/${what}` as ApiPath, { body });
+				await save(id);
 			} catch (error) {
 				toasts.show(`Sift couldn't save your ${what}`, { tone: 'error', failure: error });
 				return;

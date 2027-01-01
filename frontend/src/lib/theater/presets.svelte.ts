@@ -54,7 +54,7 @@ class Presets {
 	async #read(): Promise<void> {
 		this.busy = true;
 		try {
-			const answer = await api.get<components['schemas']['Arrangements']>(ROOT);
+			const answer = await api.get(ROOT);
 			this.items = answer.items;
 			this.loaded = true;
 		} finally {
@@ -63,15 +63,13 @@ class Presets {
 	}
 
 	async save(name: string, wall: WallBody): Promise<Preset> {
-		const made = await refusing(() => api.post<Preset>(ROOT, { body: { name, ...wall } }));
+		const made = await refusing(() => api.post(ROOT, { body: { name, ...wall } }));
 		await this.reload();
 		return made;
 	}
 
 	async update(id: string, name: string, wall: WallBody): Promise<Preset> {
-		const changed = await refusing(() =>
-			api.patch<Preset>(`${ROOT}/${id}`, { body: { name, ...wall } })
-		);
+		const changed = await refusing(() => api.patch(`${ROOT}/${id}`, { body: { name, ...wall } }));
 		await this.reload();
 		return changed;
 	}

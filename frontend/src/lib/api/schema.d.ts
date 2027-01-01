@@ -12886,7 +12886,7 @@ export interface components {
              * Requests Per Minute
              * @default 240
              */
-            requests_per_minute: number;
+            requests_per_minute?: number;
             /** Route */
             route?: string | null;
         };
@@ -13059,7 +13059,7 @@ export interface components {
              * Send Again
              * @default false
              */
-            send_again: boolean;
+            send_again?: boolean;
             /** Tunnel Id */
             tunnel_id: string;
         };
@@ -13147,12 +13147,12 @@ export interface components {
              * Asset Ids
              * @default []
              */
-            asset_ids: string[];
+            asset_ids?: string[];
             /**
              * Things
              * @default []
              */
-            things: components["schemas"]["AskedThing"][];
+            things?: components["schemas"]["AskedThing"][];
         };
         /**
          * AskedBy
@@ -13522,6 +13522,15 @@ export interface components {
          * @enum {string}
          */
         Attribution: "matched" | "suggested" | "confirmed";
+        /** AutomaticNumber */
+        AutomaticNumber: {
+            /** Highest */
+            highest: number | null;
+            /** Measured */
+            measured: boolean;
+            /** Number */
+            number: number;
+        };
         /**
          * BackupCodesResponse
          * @description The only clear copy of the backup codes.
@@ -13625,7 +13634,7 @@ export interface components {
              * @default paste
              * @enum {string}
              */
-            origin: "drop" | "paste";
+            origin?: "drop" | "paste";
             /** Url */
             url?: string | null;
         };
@@ -13793,7 +13802,7 @@ export interface components {
              * Every Removed
              * @default false
              */
-            every_removed: boolean;
+            every_removed?: boolean;
             /** Files */
             files?: components["schemas"]["SkippedFile"][];
         };
@@ -13808,7 +13817,7 @@ export interface components {
              * Pictures
              * @default false
              */
-            pictures: boolean;
+            pictures?: boolean;
         };
         /**
          * BroughtBack
@@ -13859,7 +13868,7 @@ export interface components {
         /** BrowserHalf */
         BrowserHalf: {
             /** @default {} */
-            device: components["schemas"]["DeviceSaid"];
+            device?: components["schemas"]["DeviceSaid"];
             /**
              * @default {
              *       "frames": 0,
@@ -13868,28 +13877,28 @@ export interface components {
              *       "worst_ms": 0
              *     }
              */
-            frames: components["schemas"]["ScrollFrames"];
+            frames?: components["schemas"]["ScrollFrames"];
             /**
              * Long Tasks
              * @default []
              */
-            long_tasks: components["schemas"]["RecordedLongTask"][];
+            long_tasks?: components["schemas"]["RecordedLongTask"][];
             /**
              * @default {
              *       "latency_ms": []
              *     }
              */
-            probe: components["schemas"]["NetworkProbe-Input"];
+            probe?: components["schemas"]["NetworkProbe-Input"];
             /**
              * Requests
              * @default []
              */
-            requests: components["schemas"]["BrowserRequest"][];
+            requests?: components["schemas"]["BrowserRequest"][];
             /**
              * Videos
              * @default []
              */
-            videos: components["schemas"]["RecordedVideo"][];
+            videos?: components["schemas"]["RecordedVideo"][];
         };
         /**
          * BrowserRequest
@@ -13912,7 +13921,7 @@ export interface components {
              * Transfer Bytes
              * @default 0
              */
-            transfer_bytes: number;
+            transfer_bytes?: number;
             /** Waiting Ms */
             waiting_ms: number;
         };
@@ -13926,14 +13935,14 @@ export interface components {
              * @default now
              * @enum {string}
              */
-            at: "now" | "quiet";
+            at?: "now" | "quiet";
             /** Products */
             products: string[];
             /**
              * Tonight
              * @default false
              */
-            tonight: boolean;
+            tonight?: boolean;
         };
         /**
          * BuildRow
@@ -14197,7 +14206,7 @@ export interface components {
              * Aspect
              * @default dynamic
              */
-            aspect: string;
+            aspect?: string;
             /** End Behaviour */
             end_behaviour: string;
             /** Media Kind */
@@ -14210,7 +14219,7 @@ export interface components {
              * Source
              * @default
              */
-            source: string;
+            source?: string;
             /** Timer Seconds */
             timer_seconds?: number | null;
             /** Volume */
@@ -14349,14 +14358,14 @@ export interface components {
              * Chosen
              * @default []
              */
-            chosen: components["schemas"]["Chosen"][];
+            chosen?: components["schemas"]["Chosen"][];
             /** Match */
             match: boolean;
             /**
              * Share Boxes
              * @default true
              */
-            share_boxes: boolean;
+            share_boxes?: boolean;
         };
         /**
          * CodeOfferResponse
@@ -14560,7 +14569,7 @@ export interface components {
              * Add
              * @default true
              */
-            add: boolean;
+            add?: boolean;
             /** Tag Id */
             tag_id: string;
         };
@@ -14605,14 +14614,14 @@ export interface components {
              * Compatibility
              * @default false
              */
-            compatibility: boolean;
+            compatibility?: boolean;
             /** Custom Target Mb */
             custom_target_mb?: number | null;
             /**
              * Force
              * @default false
              */
-            force: boolean;
+            force?: boolean;
             /** Location Id */
             location_id?: string | null;
             preset?: components["schemas"]["Preset"] | null;
@@ -14981,7 +14990,7 @@ export interface components {
              * Asset Ids
              * @default []
              */
-            asset_ids: string[];
+            asset_ids?: string[];
             selection?: components["schemas"]["SelectionAsked"] | null;
         };
         /**
@@ -15066,13 +15075,13 @@ export interface components {
              * Asset Ids
              * @default []
              */
-            asset_ids: string[];
+            asset_ids?: string[];
             /**
              * Mode
              * @default sift
              * @enum {string}
              */
-            mode: "sift" | "disk";
+            mode?: "sift" | "disk";
             selection?: components["schemas"]["SelectionAsked"] | null;
         };
         /**
@@ -15491,7 +15500,7 @@ export interface components {
              * Pictures
              * @default true
              */
-            pictures: boolean;
+            pictures?: boolean;
         };
         /**
          * DuplicatePlan
@@ -15549,7 +15558,7 @@ export interface components {
              * As Loop
              * @default false
              */
-            as_loop: boolean;
+            as_loop?: boolean;
             /** Filename */
             filename?: string | null;
             /** Location Id */
@@ -15662,7 +15671,7 @@ export interface components {
              * Box
              * @default
              */
-            box: string;
+            box?: string;
             /** Ids */
             ids: string[];
             /** Subject */
@@ -15752,7 +15761,7 @@ export interface components {
              * Add
              * @default true
              */
-            add: boolean;
+            add?: boolean;
             /** Tag Id */
             tag_id: string;
         };
@@ -16098,7 +16107,7 @@ export interface components {
              * Asset Ids
              * @default []
              */
-            asset_ids: string[];
+            asset_ids?: string[];
             /** Favorite */
             favorite: boolean;
             selection?: components["schemas"]["SelectionAsked"] | null;
@@ -16555,7 +16564,7 @@ export interface components {
              * Asset Ids
              * @default []
              */
-            asset_ids: string[];
+            asset_ids?: string[];
             selection?: components["schemas"]["SelectionAsked"] | null;
         };
         /**
@@ -16748,7 +16757,7 @@ export interface components {
              * Another
              * @default false
              */
-            another: boolean;
+            another?: boolean;
             /** Join */
             join?: string | null;
         };
@@ -17140,12 +17149,12 @@ export interface components {
              * Folder Ids
              * @default []
              */
-            folder_ids: string[];
+            folder_ids?: string[];
             /**
              * Zips
              * @default []
              */
-            zips: components["schemas"]["ZipChosen"][];
+            zips?: components["schemas"]["ZipChosen"][];
         };
         /**
          * ForgetLibrary
@@ -19523,7 +19532,7 @@ export interface components {
              * Go On
              * @default false
              */
-            go_on: boolean;
+            go_on?: boolean;
             /** Root Ids */
             root_ids: string[];
         };
@@ -19658,7 +19667,7 @@ export interface components {
              * Again
              * @default false
              */
-            again: boolean;
+            again?: boolean;
             /** Asset Ids */
             asset_ids: string[];
         };
@@ -19912,7 +19921,7 @@ export interface components {
              * Add
              * @default true
              */
-            add: boolean;
+            add?: boolean;
             /** Tag Id */
             tag_id: string;
         };
@@ -20269,7 +20278,7 @@ export interface components {
              * Asset Ids
              * @default []
              */
-            asset_ids: string[];
+            asset_ids?: string[];
             selection?: components["schemas"]["SelectionAsked"] | null;
         };
         /**
@@ -20650,7 +20659,7 @@ export interface components {
              * Asset Ids
              * @default []
              */
-            asset_ids: string[];
+            asset_ids?: string[];
             /** Folder Id */
             folder_id: string;
             /** Location Id */
@@ -20674,7 +20683,7 @@ export interface components {
              * Checked
              * @default true
              */
-            checked: boolean;
+            checked?: boolean;
             /** Folder Path */
             folder_path: string;
             /** Target Path */
@@ -20684,7 +20693,7 @@ export interface components {
              * @default finished
              * @enum {string}
              */
-            timing: "finished" | "pressed";
+            timing?: "finished" | "pressed";
         };
         /**
          * MoveRuleView
@@ -20850,7 +20859,7 @@ export interface components {
              * @default person
              * @enum {string}
              */
-            kind: "person" | "site";
+            kind?: "person" | "site";
             /** Name */
             name: string;
         };
@@ -20869,7 +20878,7 @@ export interface components {
              * Whole Group
              * @default false
              */
-            whole_group: boolean;
+            whole_group?: boolean;
         };
         /**
          * NameOut
@@ -21075,7 +21084,7 @@ export interface components {
              * Latency Ms
              * @default []
              */
-            latency_ms: number[];
+            latency_ms?: number[];
             /** Megabytes Per Second */
             megabytes_per_second?: number | null;
         };
@@ -21132,12 +21141,12 @@ export interface components {
              * Scan
              * @default true
              */
-            scan: boolean;
+            scan?: boolean;
             /**
              * Vault
              * @default false
              */
-            vault: boolean;
+            vault?: boolean;
         };
         /**
          * NewStashLibrary
@@ -21152,7 +21161,7 @@ export interface components {
              * Pictures
              * @default false
              */
-            pictures: boolean;
+            pictures?: boolean;
         };
         /**
          * NoEnd
@@ -21272,7 +21281,7 @@ export interface components {
              * @default private
              * @enum {string}
              */
-            scope: "private" | "any";
+            scope?: "private" | "any";
         };
         /**
          * OpenLibrary
@@ -21285,7 +21294,7 @@ export interface components {
              * Upgrade
              * @default false
              */
-            upgrade: boolean;
+            upgrade?: boolean;
         };
         /**
          * OpenRemembered
@@ -21470,7 +21479,7 @@ export interface components {
              * Include Pictures
              * @default false
              */
-            include_pictures: boolean;
+            include_pictures?: boolean;
             /** Name */
             name: string;
             /** Person Ids */
@@ -21479,7 +21488,7 @@ export interface components {
              * Version
              * @default 1
              */
-            version: string;
+            version?: string;
         };
         /**
          * PackImported
@@ -21913,24 +21922,24 @@ export interface components {
              * Add
              * @default true
              */
-            add: boolean;
+            add?: boolean;
             /**
              * Asset Ids
              * @default []
              */
-            asset_ids: string[];
+            asset_ids?: string[];
             /**
              * Decision Ids
              * @default []
              */
-            decision_ids: string[];
+            decision_ids?: string[];
             /** New Name */
             new_name?: string | null;
             /**
              * Person Ids
              * @default []
              */
-            person_ids: string[];
+            person_ids?: string[];
             selection?: components["schemas"]["SelectionAsked"] | null;
         };
         /**
@@ -22143,7 +22152,7 @@ export interface components {
              * Vault
              * @default false
              */
-            vault: boolean;
+            vault?: boolean;
         };
         /**
          * PhotoSetFilling
@@ -22272,7 +22281,7 @@ export interface components {
              * Add
              * @default true
              */
-            add: boolean;
+            add?: boolean;
             /** Tag Id */
             tag_id: string;
         };
@@ -22321,7 +22330,7 @@ export interface components {
              * Asset Ids
              * @default []
              */
-            asset_ids: string[];
+            asset_ids?: string[];
             /** Pinned */
             pinned: boolean;
             selection?: components["schemas"]["SelectionAsked"] | null;
@@ -22514,7 +22523,7 @@ export interface components {
              * Seconds
              * @default 20
              */
-            seconds: number;
+            seconds?: number;
         };
         /**
          * ProbeHosted
@@ -22561,14 +22570,14 @@ export interface components {
              * Seconds
              * @default 20
              */
-            seconds: number;
+            seconds?: number;
             /** Secret */
             secret: string;
             /**
              * Streams
              * @default 1
              */
-            streams: number;
+            streams?: number;
         };
         /**
          * ProbeSent
@@ -23026,7 +23035,7 @@ export interface components {
              * Asset Ids
              * @default []
              */
-            asset_ids: string[];
+            asset_ids?: string[];
             /** Rating */
             rating?: number | null;
             selection?: components["schemas"]["SelectionAsked"] | null;
@@ -23672,22 +23681,22 @@ export interface components {
              * Dropped
              * @default 0
              */
-            dropped: number;
+            dropped?: number;
             /**
              * Stalled Ms
              * @default 0
              */
-            stalled_ms: number;
+            stalled_ms?: number;
             /**
              * Stalls
              * @default 0
              */
-            stalls: number;
+            stalls?: number;
             /**
              * Total
              * @default 0
              */
-            total: number;
+            total?: number;
         };
         /** RecorderState */
         RecorderState: {
@@ -24014,7 +24023,7 @@ export interface components {
              * Kind
              * @default query
              */
-            kind: string;
+            kind?: string;
             /** Label */
             label: string;
             /** Results */
@@ -24117,7 +24126,7 @@ export interface components {
              * @default number
              * @enum {string}
              */
-            on_clash: "number" | "skip";
+            on_clash?: "number" | "skip";
             /** Template */
             template: string;
         };
@@ -24647,13 +24656,13 @@ export interface components {
              * @default now
              * @enum {string}
              */
-            at: "now" | "quiet";
+            at?: "now" | "quiet";
             /**
              * Dry
              * @description Work out what the run would do and report it, changing nothing.
              * @default false
              */
-            dry: boolean;
+            dry?: boolean;
             /**
              * Locations
              * @description Run it only for these library folders, by id; absent runs it for all.
@@ -24671,7 +24680,7 @@ export interface components {
          */
         RunWrite: {
             /** @default all */
-            scope: components["schemas"]["RunScope"];
+            scope?: components["schemas"]["RunScope"];
             /** Track Ids */
             track_ids?: string[];
         };
@@ -24850,7 +24859,7 @@ export interface components {
              * Kind
              * @default asset
              */
-            kind: string;
+            kind?: string;
             /** Name */
             name: string;
             /** Query */
@@ -24952,19 +24961,19 @@ export interface components {
              * Again
              * @default false
              */
-            again: boolean;
+            again?: boolean;
             /** Assets */
             assets?: string[] | null;
             /**
              * Auto
              * @default false
              */
-            auto: boolean;
+            auto?: boolean;
             /**
              * Box
              * @default
              */
-            box: string;
+            box?: string;
             /** Folder */
             folder?: string | null;
         };
@@ -24984,7 +24993,7 @@ export interface components {
              * Folder
              * @default
              */
-            folder: string;
+            folder?: string;
             /** Keep */
             keep?: number | null;
             /** Monthly */
@@ -25108,14 +25117,14 @@ export interface components {
              * Cells
              * @default 0
              */
-            cells: number;
+            cells?: number;
             /** Count */
             count?: number | null;
             /**
              * Every Cell
              * @default false
              */
-            every_cell: boolean;
+            every_cell?: boolean;
             /** Favorite */
             favorite?: boolean | null;
             /** File */
@@ -25134,7 +25143,7 @@ export interface components {
              * Loop Marks
              * @default 0
              */
-            loop_marks: number;
+            loop_marks?: number;
             /** Muted */
             muted: boolean;
             /** Playing */
@@ -25172,22 +25181,22 @@ export interface components {
              * Frames
              * @default 0
              */
-            frames: number;
+            frames?: number;
             /**
              * Slow Frames
              * @default 0
              */
-            slow_frames: number;
+            slow_frames?: number;
             /**
              * Slow Frames Ms
              * @default 0
              */
-            slow_frames_ms: number;
+            slow_frames_ms?: number;
             /**
              * Worst Ms
              * @default 0
              */
-            worst_ms: number;
+            worst_ms?: number;
         };
         /**
          * SearchOpenedRequest
@@ -25218,7 +25227,7 @@ export interface components {
              * Except Ids
              * @default []
              */
-            except_ids: string[];
+            except_ids?: string[];
             /** Id */
             id: string;
         };
@@ -25244,7 +25253,7 @@ export interface components {
              * Things
              * @default []
              */
-            things: components["schemas"]["SharedThing"][];
+            things?: components["schemas"]["SharedThing"][];
         };
         /**
          * SelectionSize
@@ -25616,17 +25625,17 @@ export interface components {
              * Elapsed Ms
              * @default 0
              */
-            elapsed_ms: number;
+            elapsed_ms?: number;
             /**
              * Ended
              * @default false
              */
-            ended: boolean;
+            ended?: boolean;
             /**
              * Files
              * @default 0
              */
-            files: number;
+            files?: number;
             /** Layout */
             layout?: string | null;
             /** Sources */
@@ -25706,6 +25715,56 @@ export interface components {
             /** Receipt */
             receipt: string | null;
         };
+        /** SettingEntry */
+        SettingEntry: {
+            automatic?: components["schemas"]["AutomaticNumber"];
+            /** Automatic Label */
+            automatic_label?: string;
+            /** Choice Labels */
+            choice_labels?: string[];
+            /** Choice Notes */
+            choice_notes?: (string | null)[];
+            /** Choices */
+            choices?: unknown[];
+            /** Default */
+            default: unknown;
+            /** Disclosure */
+            disclosure?: string;
+            /** Help */
+            help: string;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Maximum */
+            maximum?: number;
+            /** Minimum */
+            minimum?: number;
+            /** Scope */
+            scope: string;
+            /** Section */
+            section: string;
+            /** Unit */
+            unit?: string;
+            /** Value */
+            value: unknown;
+        };
+        /** SettingSection */
+        SettingSection: {
+            /** Name */
+            name: string;
+            /** Settings */
+            settings: components["schemas"]["SettingEntry"][];
+        };
+        /** SettingsAnswer */
+        SettingsAnswer: {
+            /** Retired */
+            retired: {
+                [key: string]: string[];
+            };
+            /** Sections */
+            sections: components["schemas"]["SettingSection"][];
+        };
         /**
          * SettingsUpdate
          * @description A batch of changes, setting key to new value, checked against each declaration.
@@ -25733,7 +25792,7 @@ export interface components {
              * Take Theirs
              * @default false
              */
-            take_theirs: boolean;
+            take_theirs?: boolean;
         };
         /**
          * SettleField
@@ -25751,7 +25810,7 @@ export interface components {
              * @default theirs
              * @enum {string}
              */
-            take: "theirs" | "both";
+            take?: "theirs" | "both";
         };
         /**
          * Settled
@@ -26104,12 +26163,12 @@ export interface components {
              * Add
              * @default true
              */
-            add: boolean;
+            add?: boolean;
             /**
              * Asset Ids
              * @default []
              */
-            asset_ids: string[];
+            asset_ids?: string[];
             selection?: components["schemas"]["SelectionAsked"] | null;
             /** Site Ids */
             site_ids: string[];
@@ -26490,7 +26549,7 @@ export interface components {
              * Chosen
              * @default []
              */
-            chosen: components["schemas"]["Chosen"][];
+            chosen?: components["schemas"]["Chosen"][];
             /** Dest Folder Id */
             dest_folder_id?: string | null;
             /** For Device */
@@ -26499,19 +26558,19 @@ export interface components {
              * Receive
              * @default false
              */
-            receive: boolean;
+            receive?: boolean;
             /**
              * Share Boxes
              * @default true
              */
-            share_boxes: boolean;
+            share_boxes?: boolean;
             /** Tunnel Id */
             tunnel_id: string;
             /**
              * Two Way
              * @default false
              */
-            two_way: boolean;
+            two_way?: boolean;
         };
         /**
          * StartWithWindows
@@ -26779,7 +26838,7 @@ export interface components {
              * Now
              * @default false
              */
-            now: boolean;
+            now?: boolean;
         };
         /**
          * Stopped
@@ -27702,17 +27761,17 @@ export interface components {
              * Add
              * @default true
              */
-            add: boolean;
+            add?: boolean;
             /**
              * Asset Ids
              * @default []
              */
-            asset_ids: string[];
+            asset_ids?: string[];
             /**
              * Decision Ids
              * @default []
              */
-            decision_ids: string[];
+            decision_ids?: string[];
             /** New Name */
             new_name?: string | null;
             selection?: components["schemas"]["SelectionAsked"] | null;
@@ -27720,7 +27779,7 @@ export interface components {
              * Tag Ids
              * @default []
              */
-            tag_ids: string[];
+            tag_ids?: string[];
         };
         /**
          * TagList
@@ -27952,22 +28011,22 @@ export interface components {
              * Skipped
              * @default []
              */
-            skipped: number[];
+            skipped?: number[];
             /**
              * Skipped Groups
              * @default []
              */
-            skipped_groups: string[];
+            skipped_groups?: string[];
             /**
              * Ticked
              * @default []
              */
-            ticked: string[];
+            ticked?: string[];
             /**
              * Unticked
              * @default []
              */
-            unticked: string[];
+            unticked?: string[];
         };
         /** Taken */
         Taken: {
@@ -28618,6 +28677,27 @@ export interface components {
             /** Unread */
             unread: number;
         };
+        /** UpdateReport */
+        UpdateReport: {
+            /** Current Version */
+            current_version: string;
+            /** Dismissed */
+            dismissed: boolean;
+            /** Installed Notes */
+            installed_notes: string;
+            /** Last Check */
+            last_check: string | null;
+            /** Last Checked */
+            last_checked: number;
+            /** Latest Version */
+            latest_version: string | null;
+            /** Notes */
+            notes: string;
+            /** Release Page */
+            release_page: string;
+            /** Update Available */
+            update_available: boolean;
+        };
         /**
          * UpdateTaken
          * @description What the app said to an update: the version it is installing, or why it installs nothing.
@@ -28688,7 +28768,7 @@ export interface components {
              * As Alias
              * @default true
              */
-            as_alias: boolean;
+            as_alias?: boolean;
             /** New Person Name */
             new_person_name?: string | null;
             /** Person Id */
@@ -28777,7 +28857,7 @@ export interface components {
              * Replace Number
              * @default false
              */
-            replace_number: boolean;
+            replace_number?: boolean;
             /** Url */
             url?: string | null;
         };
@@ -28807,7 +28887,7 @@ export interface components {
              * Asset Ids
              * @default []
              */
-            asset_ids: string[];
+            asset_ids?: string[];
             selection?: components["schemas"]["SelectionAsked"] | null;
             /** Vault */
             vault: boolean;
@@ -28898,7 +28978,7 @@ export interface components {
              * Ended
              * @default false
              */
-            ended: boolean;
+            ended?: boolean;
             /** Fullscreen Ms */
             fullscreen_ms?: number | null;
             /** Heat */
@@ -28927,7 +29007,7 @@ export interface components {
              * Seeks
              * @default 0
              */
-            seeks: number;
+            seeks?: number;
             /** Sitting */
             sitting?: string | null;
             /** Speeds */
@@ -28944,7 +29024,7 @@ export interface components {
              * Watch Ms
              * @default 0
              */
-            watch_ms: number;
+            watch_ms?: number;
         };
         /**
          * ViewerResponse
@@ -29013,7 +29093,7 @@ export interface components {
              * Ref
              * @default
              */
-            ref: string;
+            ref?: string;
         };
         /**
          * VisitsKept
@@ -29158,7 +29238,7 @@ export interface components {
              * Chosen
              * @default []
              */
-            chosen: components["schemas"]["Chosen"][];
+            chosen?: components["schemas"]["Chosen"][];
         };
         /**
          * WhenChoice
@@ -29276,12 +29356,12 @@ export interface components {
              * @default add
              * @enum {string}
              */
-            action: "add" | "remove";
+            action?: "add" | "remove";
             /**
              * Asset Ids
              * @default []
              */
-            asset_ids: string[];
+            asset_ids?: string[];
             selection?: components["schemas"]["SelectionAsked"] | null;
         };
         /**
@@ -29386,7 +29466,7 @@ export interface components {
              * Asset Ids
              * @default []
              */
-            asset_ids: string[];
+            asset_ids?: string[];
             selection?: components["schemas"]["SelectionAsked"] | null;
         };
         /**
@@ -29575,10 +29655,6 @@ export interface operations {
                 after?: string | null;
                 hidden?: boolean;
                 photo_set?: string | null;
-                depth?: string | null;
-                filed?: string[] | null;
-                tagged?: string[] | null;
-                named?: string[] | null;
                 pinned_first?: boolean;
                 username?: string | null;
                 sort?: string | null;
@@ -29586,6 +29662,59 @@ export interface operations {
                 shuffle_width?: number | null;
                 meaning?: boolean | null;
                 counted?: boolean;
+                acodec?: string[] | null;
+                added?: string[] | null;
+                age?: string[] | null;
+                artists?: string[] | null;
+                breasts?: string[] | null;
+                career?: string[] | null;
+                collections?: string[] | null;
+                created?: string[] | null;
+                depth?: string[] | null;
+                duration?: string[] | null;
+                enriched?: string[] | null;
+                enrichment?: string[] | null;
+                ethnicity?: string[] | null;
+                eyes?: string[] | null;
+                fav?: string[] | null;
+                filed?: string[] | null;
+                filename?: string[] | null;
+                filetype?: string[] | null;
+                gender?: string[] | null;
+                hair?: string[] | null;
+                height?: string[] | null;
+                in?: string[] | null;
+                left_out?: string[] | null;
+                like?: string[] | null;
+                loops?: string[] | null;
+                media?: string[] | null;
+                music?: string[] | null;
+                named?: string[] | null;
+                nationality?: string[] | null;
+                network?: string[] | null;
+                o_count?: string[] | null;
+                orientation?: string[] | null;
+                own?: string[] | null;
+                people?: string[] | null;
+                photo_sets?: string[] | null;
+                pmv?: string[] | null;
+                q?: string[] | null;
+                rating?: string[] | null;
+                released?: string[] | null;
+                resolution?: string[] | null;
+                same_music?: string[] | null;
+                screen_media?: string[] | null;
+                sharing?: string[] | null;
+                sites?: string[] | null;
+                size?: string[] | null;
+                songs?: string[] | null;
+                tagged?: string[] | null;
+                tags?: string[] | null;
+                title?: string[] | null;
+                unnamed_face?: string[] | null;
+                usernames?: string[] | null;
+                vcodec?: string[] | null;
+                viewed?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -29721,6 +29850,59 @@ export interface operations {
                 username?: string | null;
                 match?: string | null;
                 among?: string[] | null;
+                acodec?: string[] | null;
+                added?: string[] | null;
+                age?: string[] | null;
+                artists?: string[] | null;
+                breasts?: string[] | null;
+                career?: string[] | null;
+                collections?: string[] | null;
+                created?: string[] | null;
+                depth?: string[] | null;
+                duration?: string[] | null;
+                enriched?: string[] | null;
+                enrichment?: string[] | null;
+                ethnicity?: string[] | null;
+                eyes?: string[] | null;
+                fav?: string[] | null;
+                filed?: string[] | null;
+                filename?: string[] | null;
+                filetype?: string[] | null;
+                gender?: string[] | null;
+                hair?: string[] | null;
+                height?: string[] | null;
+                in?: string[] | null;
+                left_out?: string[] | null;
+                like?: string[] | null;
+                loops?: string[] | null;
+                media?: string[] | null;
+                music?: string[] | null;
+                named?: string[] | null;
+                nationality?: string[] | null;
+                network?: string[] | null;
+                o_count?: string[] | null;
+                orientation?: string[] | null;
+                own?: string[] | null;
+                people?: string[] | null;
+                photo_sets?: string[] | null;
+                pmv?: string[] | null;
+                q?: string[] | null;
+                rating?: string[] | null;
+                released?: string[] | null;
+                resolution?: string[] | null;
+                same_music?: string[] | null;
+                screen_media?: string[] | null;
+                sharing?: string[] | null;
+                sites?: string[] | null;
+                size?: string[] | null;
+                songs?: string[] | null;
+                tagged?: string[] | null;
+                tags?: string[] | null;
+                title?: string[] | null;
+                unnamed_face?: string[] | null;
+                usernames?: string[] | null;
+                vcodec?: string[] | null;
+                viewed?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -29755,6 +29937,59 @@ export interface operations {
                 hidden?: boolean;
                 limit?: number;
                 username?: string | null;
+                acodec?: string[] | null;
+                added?: string[] | null;
+                age?: string[] | null;
+                artists?: string[] | null;
+                breasts?: string[] | null;
+                career?: string[] | null;
+                collections?: string[] | null;
+                created?: string[] | null;
+                depth?: string[] | null;
+                duration?: string[] | null;
+                enriched?: string[] | null;
+                enrichment?: string[] | null;
+                ethnicity?: string[] | null;
+                eyes?: string[] | null;
+                fav?: string[] | null;
+                filed?: string[] | null;
+                filename?: string[] | null;
+                filetype?: string[] | null;
+                gender?: string[] | null;
+                hair?: string[] | null;
+                height?: string[] | null;
+                in?: string[] | null;
+                left_out?: string[] | null;
+                like?: string[] | null;
+                loops?: string[] | null;
+                media?: string[] | null;
+                music?: string[] | null;
+                named?: string[] | null;
+                nationality?: string[] | null;
+                network?: string[] | null;
+                o_count?: string[] | null;
+                orientation?: string[] | null;
+                own?: string[] | null;
+                people?: string[] | null;
+                photo_sets?: string[] | null;
+                pmv?: string[] | null;
+                q?: string[] | null;
+                rating?: string[] | null;
+                released?: string[] | null;
+                resolution?: string[] | null;
+                same_music?: string[] | null;
+                screen_media?: string[] | null;
+                sharing?: string[] | null;
+                sites?: string[] | null;
+                size?: string[] | null;
+                songs?: string[] | null;
+                tagged?: string[] | null;
+                tags?: string[] | null;
+                title?: string[] | null;
+                unnamed_face?: string[] | null;
+                usernames?: string[] | null;
+                vcodec?: string[] | null;
+                viewed?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -29985,6 +30220,59 @@ export interface operations {
             query?: {
                 avoiding?: string | null;
                 username?: string | null;
+                acodec?: string[] | null;
+                added?: string[] | null;
+                age?: string[] | null;
+                artists?: string[] | null;
+                breasts?: string[] | null;
+                career?: string[] | null;
+                collections?: string[] | null;
+                created?: string[] | null;
+                depth?: string[] | null;
+                duration?: string[] | null;
+                enriched?: string[] | null;
+                enrichment?: string[] | null;
+                ethnicity?: string[] | null;
+                eyes?: string[] | null;
+                fav?: string[] | null;
+                filed?: string[] | null;
+                filename?: string[] | null;
+                filetype?: string[] | null;
+                gender?: string[] | null;
+                hair?: string[] | null;
+                height?: string[] | null;
+                in?: string[] | null;
+                left_out?: string[] | null;
+                like?: string[] | null;
+                loops?: string[] | null;
+                media?: string[] | null;
+                music?: string[] | null;
+                named?: string[] | null;
+                nationality?: string[] | null;
+                network?: string[] | null;
+                o_count?: string[] | null;
+                orientation?: string[] | null;
+                own?: string[] | null;
+                people?: string[] | null;
+                photo_sets?: string[] | null;
+                pmv?: string[] | null;
+                q?: string[] | null;
+                rating?: string[] | null;
+                released?: string[] | null;
+                resolution?: string[] | null;
+                same_music?: string[] | null;
+                screen_media?: string[] | null;
+                sharing?: string[] | null;
+                sites?: string[] | null;
+                size?: string[] | null;
+                songs?: string[] | null;
+                tagged?: string[] | null;
+                tags?: string[] | null;
+                title?: string[] | null;
+                unnamed_face?: string[] | null;
+                usernames?: string[] | null;
+                vcodec?: string[] | null;
+                viewed?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -33205,13 +33493,59 @@ export interface operations {
                 sort?: string | null;
                 seed?: number | null;
                 meaning?: boolean | null;
-                q?: string | null;
-                people?: string[] | null;
-                tags?: string[] | null;
-                sites?: string[] | null;
+                acodec?: string[] | null;
+                added?: string[] | null;
+                age?: string[] | null;
+                artists?: string[] | null;
+                breasts?: string[] | null;
+                career?: string[] | null;
                 collections?: string[] | null;
+                created?: string[] | null;
+                depth?: string[] | null;
+                duration?: string[] | null;
+                enriched?: string[] | null;
+                enrichment?: string[] | null;
+                ethnicity?: string[] | null;
+                eyes?: string[] | null;
+                fav?: string[] | null;
+                filed?: string[] | null;
+                filename?: string[] | null;
+                filetype?: string[] | null;
+                gender?: string[] | null;
+                hair?: string[] | null;
+                height?: string[] | null;
+                in?: string[] | null;
+                left_out?: string[] | null;
+                like?: string[] | null;
+                loops?: string[] | null;
+                media?: string[] | null;
+                music?: string[] | null;
+                named?: string[] | null;
+                nationality?: string[] | null;
+                network?: string[] | null;
+                o_count?: string[] | null;
+                orientation?: string[] | null;
+                own?: string[] | null;
+                people?: string[] | null;
                 photo_sets?: string[] | null;
+                pmv?: string[] | null;
+                q?: string[] | null;
+                rating?: string[] | null;
+                released?: string[] | null;
+                resolution?: string[] | null;
+                same_music?: string[] | null;
+                screen_media?: string[] | null;
+                sharing?: string[] | null;
+                sites?: string[] | null;
+                size?: string[] | null;
                 songs?: string[] | null;
+                tagged?: string[] | null;
+                tags?: string[] | null;
+                title?: string[] | null;
+                unnamed_face?: string[] | null;
+                usernames?: string[] | null;
+                vcodec?: string[] | null;
+                viewed?: string[] | null;
             };
             header?: never;
             path: {
@@ -38935,6 +39269,59 @@ export interface operations {
                 site?: string | null;
                 collection?: string | null;
                 called?: string | null;
+                acodec?: string[] | null;
+                added?: string[] | null;
+                age?: string[] | null;
+                artists?: string[] | null;
+                breasts?: string[] | null;
+                career?: string[] | null;
+                collections?: string[] | null;
+                created?: string[] | null;
+                depth?: string[] | null;
+                duration?: string[] | null;
+                enriched?: string[] | null;
+                enrichment?: string[] | null;
+                ethnicity?: string[] | null;
+                eyes?: string[] | null;
+                fav?: string[] | null;
+                filed?: string[] | null;
+                filename?: string[] | null;
+                filetype?: string[] | null;
+                gender?: string[] | null;
+                hair?: string[] | null;
+                height?: string[] | null;
+                in?: string[] | null;
+                left_out?: string[] | null;
+                like?: string[] | null;
+                loops?: string[] | null;
+                media?: string[] | null;
+                music?: string[] | null;
+                named?: string[] | null;
+                nationality?: string[] | null;
+                network?: string[] | null;
+                o_count?: string[] | null;
+                orientation?: string[] | null;
+                own?: string[] | null;
+                people?: string[] | null;
+                photo_sets?: string[] | null;
+                pmv?: string[] | null;
+                q?: string[] | null;
+                rating?: string[] | null;
+                released?: string[] | null;
+                resolution?: string[] | null;
+                same_music?: string[] | null;
+                screen_media?: string[] | null;
+                sharing?: string[] | null;
+                sites?: string[] | null;
+                size?: string[] | null;
+                songs?: string[] | null;
+                tagged?: string[] | null;
+                tags?: string[] | null;
+                title?: string[] | null;
+                unnamed_face?: string[] | null;
+                usernames?: string[] | null;
+                vcodec?: string[] | null;
+                viewed?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -42760,6 +43147,59 @@ export interface operations {
                 username?: string | null;
                 sort?: string | null;
                 meaning?: boolean | null;
+                acodec?: string[] | null;
+                added?: string[] | null;
+                age?: string[] | null;
+                artists?: string[] | null;
+                breasts?: string[] | null;
+                career?: string[] | null;
+                collections?: string[] | null;
+                created?: string[] | null;
+                depth?: string[] | null;
+                duration?: string[] | null;
+                enriched?: string[] | null;
+                enrichment?: string[] | null;
+                ethnicity?: string[] | null;
+                eyes?: string[] | null;
+                fav?: string[] | null;
+                filed?: string[] | null;
+                filename?: string[] | null;
+                filetype?: string[] | null;
+                gender?: string[] | null;
+                hair?: string[] | null;
+                height?: string[] | null;
+                in?: string[] | null;
+                left_out?: string[] | null;
+                like?: string[] | null;
+                loops?: string[] | null;
+                media?: string[] | null;
+                music?: string[] | null;
+                named?: string[] | null;
+                nationality?: string[] | null;
+                network?: string[] | null;
+                o_count?: string[] | null;
+                orientation?: string[] | null;
+                own?: string[] | null;
+                people?: string[] | null;
+                photo_sets?: string[] | null;
+                pmv?: string[] | null;
+                q?: string[] | null;
+                rating?: string[] | null;
+                released?: string[] | null;
+                resolution?: string[] | null;
+                same_music?: string[] | null;
+                screen_media?: string[] | null;
+                sharing?: string[] | null;
+                sites?: string[] | null;
+                size?: string[] | null;
+                songs?: string[] | null;
+                tagged?: string[] | null;
+                tags?: string[] | null;
+                title?: string[] | null;
+                unnamed_face?: string[] | null;
+                usernames?: string[] | null;
+                vcodec?: string[] | null;
+                viewed?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -43085,9 +43525,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["SettingsAnswer"];
                 };
             };
         };
@@ -49943,9 +50381,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["UpdateReport"];
                 };
             };
         };

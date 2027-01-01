@@ -182,7 +182,7 @@ export class ScreenOffer {
 	async #readControllers(): Promise<void> {
 		let answer: RemoteScreens | undefined;
 		try {
-			answer = await api.get<RemoteScreens>('/remote/screens');
+			answer = await api.get('/remote/screens');
 		} catch {
 			return;
 		}

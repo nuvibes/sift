@@ -58,7 +58,7 @@ export class RemoteList {
 	async load(): Promise<void> {
 		let answer: RemoteScreens;
 		try {
-			answer = await api.get<RemoteScreens>(SCREENS);
+			answer = await api.get(SCREENS);
 		} catch (error) {
 			this.problem = wordsFor(error);
 			throw error;
@@ -165,7 +165,7 @@ export class RemoteList {
 			if (id === null || this.#asked.has(id)) continue;
 			this.#asked.add(id);
 			void api
-				.get<AssetDetail>(`/assets/${id}`)
+				.get(`/assets/${id}`)
 				.then((file) => {
 					if (file.filename) this.names = { ...this.names, [id]: file.filename };
 				})
@@ -207,7 +207,7 @@ export class RemoteList {
 		value: number | null = null
 	): Promise<string | null> {
 		try {
-			const sent = await api.post<CommandSent>(`${SCREENS}/${screen}/commands`, {
+			const sent = await api.post(`${SCREENS}/${screen}/commands`, {
 				body: { action, value }
 			});
 			this.problem = null;

@@ -38,7 +38,7 @@ export function signingBridge(): SigningBridge | null {
 }
 
 async function libraryRoots(): Promise<components['schemas']['RootView'][]> {
-	return (await api.get<components['schemas']['RootsView']>('/library/roots')).roots;
+	return (await api.get('/library/roots')).roots;
 }
 
 export async function libraryFolders(): Promise<string[]> {

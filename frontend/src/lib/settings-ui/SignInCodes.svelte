@@ -41,7 +41,7 @@
 
 	async function load() {
 		try {
-			codes = await api.get<CodesState>('/auth/codes');
+			codes = await api.get('/auth/codes');
 			loadFailed = false;
 		} catch (error) {
 			[loadFailed, failure] = [true, error];
@@ -60,7 +60,7 @@
 		working = true;
 		passwordError = undefined;
 		try {
-			offer = await api.post<CodeOffer>('/auth/codes/offer', { body: { password } });
+			offer = await api.post('/auth/codes/offer', { body: { password } });
 		} catch (error) {
 			passwordError = refusal(error, "Sift couldn't set up sign-in codes.");
 		} finally {
@@ -74,7 +74,7 @@
 		working = true;
 		codeError = undefined;
 		try {
-			const made = await api.post<BackupCodes>('/auth/codes', {
+			const made = await api.post('/auth/codes', {
 				body: { password, code: code.trim() }
 			});
 			backup = made.codes;

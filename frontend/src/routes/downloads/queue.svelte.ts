@@ -1,5 +1,5 @@
 import { counted } from '$lib/entity/entity-counts';
-import { api, ApiError, type ApiPath } from '$lib/api/client';
+import { api, ApiError } from '$lib/api/client';
 import { UNREACHABLE } from '$lib/shell/unreachable';
 import { SITE_ORDER, SORT_OPTIONS } from '$lib/grid/sort-state.svelte';
 import type { components } from '$lib/api/schema';
@@ -136,6 +136,9 @@ function describe(error: unknown): string {
 	return "Couldn't reach Sift. Check that it's still running.";
 }
 
+type DownloadVerb =
+	`/downloads/${string}/${'cancel' | 'anyway' | 'retry' | 'first' | 'pause' | 'resume' | 'remove' | 'restore'}`;
+
 export class DownloadQueue {
 	items = $state<DownloadItem[]>([]);
 	total = $state(0);
@@ -215,7 +218,7 @@ export class DownloadQueue {
 		let before: number | null = null;
 		if (this.sort === 'newest') {
 			try {
-				const place = await api.get<components['schemas']['DownloadPlace']>('/downloads/place', {
+				const place = await api.get('/downloads/place', {
 					query: { row: pointer }
 				});
 				before = place.before ?? null;
@@ -240,7 +243,7 @@ export class DownloadQueue {
 		if (this.refused) return;
 		const asked = ++this.#asked;
 		try {
-			const page = await api.get<DownloadsPage>('/downloads', {
+			const page = await api.get('/downloads', {
 				query: {
 					limit: PAGE,
 					offset: this.offset,
@@ -296,7 +299,7 @@ export class DownloadQueue {
 		this.submitError = undefined;
 		this.repeated = [];
 		try {
-			const answer = await api.post<PastedLinks>('/downloads/links', {
+			const answer = await api.post('/downloads/links', {
 				body: { urls, ...choiceBody(choices) }
 			});
 			await this.refresh();
@@ -316,7 +319,7 @@ export class DownloadQueue {
 		this.submitError = undefined;
 		this.repeated = [];
 		try {
-			return await api.post<BulkPreview>('/downloads/bulk-preview', {
+			return await api.post('/downloads/bulk-preview', {
 				body: { url, ...choiceBody(choices) }
 			});
 		} catch (error) {
@@ -393,7 +396,7 @@ export class DownloadQueue {
 		});
 	}
 
-	async #act(path: ApiPath): Promise<void> {
+	async #act(path: DownloadVerb): Promise<void> {
 		try {
 			await api.post(path);
 			await this.refresh();

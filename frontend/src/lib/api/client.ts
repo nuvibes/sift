@@ -1,3 +1,4 @@
+import type { AddressOf, Answer, Rest } from './by-address';
 import type { paths } from './schema';
 import { CLIENT_HEADER, clientKind } from '$lib/shell/client-kind';
 import { UNREACHABLE } from '$lib/shell/unreachable';
@@ -265,11 +266,7 @@ const reading = new Map<
 
 const JOIN_MS = 250;
 
-export async function request<T>(
-	method: string,
-	path: ApiPath,
-	options: RequestOptions = {}
-): Promise<T> {
+async function request<T>(method: string, path: ApiPath, options: RequestOptions = {}): Promise<T> {
 	inFlight += 1;
 	const counted = MUTATING.has(method.toUpperCase()) && writeSent();
 	try {
@@ -441,10 +438,18 @@ function onSessionEnded(): void {
 }
 
 export const api = {
-	get: <T>(path: ApiPath, options?: RequestOptions) => request<T>('GET', path, options),
-	post: <T>(path: ApiPath, options?: RequestOptions) => request<T>('POST', path, options),
-	put: <T>(path: ApiPath, options?: RequestOptions) => request<T>('PUT', path, options),
-	patch: <T>(path: ApiPath, options?: RequestOptions) => request<T>('PATCH', path, options),
-	del: <T>(path: ApiPath, options?: RequestOptions) => request<T>('DELETE', path, options),
-	postForFile: (path: ApiPath, body: unknown) => request<Blob>('POST', path, { body, asBlob: true })
+	get: <const Path extends AddressOf<'get'>>(path: Path, ...given: Rest<'get', Path>) =>
+		request<Answer<'get', Path>>('GET', path as ApiPath, given[0] as RequestOptions),
+	post: <const Path extends AddressOf<'post'>>(path: Path, ...given: Rest<'post', Path>) =>
+		request<Answer<'post', Path>>('POST', path as ApiPath, given[0] as RequestOptions),
+	put: <const Path extends AddressOf<'put'>>(path: Path, ...given: Rest<'put', Path>) =>
+		request<Answer<'put', Path>>('PUT', path as ApiPath, given[0] as RequestOptions),
+	patch: <const Path extends AddressOf<'patch'>>(path: Path, ...given: Rest<'patch', Path>) =>
+		request<Answer<'patch', Path>>('PATCH', path as ApiPath, given[0] as RequestOptions),
+	del: <const Path extends AddressOf<'delete'>>(path: Path, ...given: Rest<'delete', Path>) =>
+		request<Answer<'delete', Path>>('DELETE', path as ApiPath, given[0] as RequestOptions),
+	file: <const Path extends AddressOf<'get'>>(path: Path, ...given: Rest<'get', Path>) =>
+		request<Blob>('GET', path as ApiPath, { ...(given[0] as RequestOptions), asBlob: true }),
+	postForFile: <const Path extends AddressOf<'post'>>(path: Path, ...given: Rest<'post', Path>) =>
+		request<Blob>('POST', path as ApiPath, { ...(given[0] as RequestOptions), asBlob: true })
 };

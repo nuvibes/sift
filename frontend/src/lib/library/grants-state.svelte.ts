@@ -26,7 +26,7 @@ export class Grants {
 	async load(): Promise<void> {
 		this.loading = true;
 		try {
-			const body = await api.get<components['schemas']['GrantsView']>('/library/grants');
+			const body = await api.get('/library/grants');
 			this.items = body.grants;
 			this.failed = null;
 		} catch (error) {

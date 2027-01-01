@@ -51,9 +51,7 @@ export class EverythingActions {
 		return this.#last(
 			whole,
 			() =>
-				overFiles(whole, (files) =>
-					api.post<FilesWritten>('/assets/favorite', { body: { ...files, favorite } })
-				),
+				overFiles(whole, (files) => api.post('/assets/favorite', { body: { ...files, favorite } })),
 			"Sift couldn't update Favorites"
 		);
 	}
@@ -61,10 +59,7 @@ export class EverythingActions {
 	rate(whole: Everything, rating: number | null): Promise<void> {
 		return this.#last(
 			whole,
-			() =>
-				overFiles(whole, (files) =>
-					api.post<FilesWritten>('/assets/rating', { body: { ...files, rating } })
-				),
+			() => overFiles(whole, (files) => api.post('/assets/rating', { body: { ...files, rating } })),
 			"Sift couldn't save the ratings",
 			{ wording: (note) => note.replace(/^Saved the ratings? of/, ratingScale.given(rating)) }
 		);
@@ -79,7 +74,7 @@ export class EverythingActions {
 			whole,
 			() =>
 				overFiles(whole, (files) =>
-					api.post<FilesWritten>('/assets/move', { body: { ...files, folder_id: folderId } })
+					api.post('/assets/move', { body: { ...files, folder_id: folderId } })
 				),
 			"Sift couldn't move the files"
 		);
@@ -88,10 +83,7 @@ export class EverythingActions {
 	remove(whole: Everything, mode: DeleteMode): Promise<void> {
 		return this.#last(
 			whole,
-			() =>
-				overFiles(whole, (files) =>
-					api.post<FilesWritten>('/assets/delete', { body: { ...files, mode } })
-				),
+			() => overFiles(whole, (files) => api.post('/assets/delete', { body: { ...files, mode } })),
 			"Sift couldn't remove what you selected"
 		);
 	}
@@ -103,7 +95,7 @@ export class EverythingActions {
 			: held === 'all' || held === 'unknown';
 		const send = (vaulted: boolean) => () =>
 			overFiles(whole, (files) =>
-				api.post<FilesWritten>('/assets/vault', { body: { ...files, vault: vaulted } })
+				api.post('/assets/vault', { body: { ...files, vault: vaulted } })
 			);
 		const wording = (hid: boolean) => (note: string) => {
 			if (note && !/^Updated Hidden for/.test(note)) return note;
@@ -136,7 +128,7 @@ export class EverythingActions {
 	#onEvery(whole: Everything): Promise<OnEvery> {
 		if (this.#onAll?.of !== whole) {
 			const body = { selection: whole.asked };
-			const answer = api.post<OnEvery>('/assets/memberships', { body });
+			const answer = api.post('/assets/memberships', { body });
 			this.#onAll = { of: whole, answer };
 			answer.catch(() => (this.#onAll = null));
 		}

@@ -150,7 +150,7 @@
 				JSON.stringify([order, narrowedBy, prefix]),
 				() => items,
 				(ask) =>
-					api.get<components['schemas']['PhotoSetList']>('/photo-sets', {
+					api.get('/photo-sets', {
 						query: { ...narrowedBy, prefix, anywhere: 'true', ...asked(ask), sort: order }
 					}),
 				(answer) => ({
@@ -241,10 +241,7 @@
 	async function heart(set: PhotoSet, wanted: boolean) {
 		put(set.id, { favorite: wanted, rating: set.rating });
 		try {
-			const held = await api.put<components['schemas']['PhotoSetStateView']>(
-				`/photo-sets/${set.id}/favorite`,
-				{ body: { favorite: wanted } }
-			);
+			const held = await api.put(`/photo-sets/${set.id}/favorite`, { body: { favorite: wanted } });
 			put(set.id, held);
 		} catch (error) {
 			put(set.id, { favorite: set.favorite, rating: set.rating });
@@ -255,10 +252,7 @@
 	async function rate(set: PhotoSet, wanted: number | null) {
 		put(set.id, { favorite: set.favorite, rating: wanted });
 		try {
-			const held = await api.put<components['schemas']['PhotoSetStateView']>(
-				`/photo-sets/${set.id}/rating`,
-				{ body: { rating: wanted } }
-			);
+			const held = await api.put(`/photo-sets/${set.id}/rating`, { body: { rating: wanted } });
 			put(set.id, held);
 		} catch (error) {
 			put(set.id, { favorite: set.favorite, rating: set.rating });

@@ -42,7 +42,7 @@
 			return;
 		}
 		try {
-			offer = await api.get<Offer>('/performance/models');
+			offer = await api.get('/performance/models');
 		} catch {
 			offer = null;
 		} finally {
@@ -67,7 +67,7 @@
 		() => checking && shown && !busy,
 		async () => {
 			const drawn = offer;
-			const read = await api.get<Offer>('/performance/models');
+			const read = await api.get('/performance/models');
 			if (offer === drawn && !busy) offer = read;
 		}
 	);
@@ -112,7 +112,7 @@
 		busy = true;
 		problem = null;
 		try {
-			offer = await api.post<Offer>('/performance/models');
+			offer = await api.post('/performance/models');
 			if (offer.job_id) modelsWatch.follow(offer.job_id);
 		} catch (error) {
 			problem =

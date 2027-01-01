@@ -1,5 +1,5 @@
 import { UNREACHABLE } from '$lib/shell/unreachable';
-import { api, ApiError, request } from '$lib/api/client';
+import { api, ApiError } from '$lib/api/client';
 import { toasts } from '$lib/shell/toasts.svelte';
 import { thing, type ToastPiece } from '$lib/components/common/toast-pieces';
 import { heldFolder } from '$lib/shell/toasts-benchmark.svelte';
@@ -33,9 +33,7 @@ export class Library {
 
 	async load(): Promise<void> {
 		try {
-			this.folders = (
-				await api.get<components['schemas']['FoldersView']>('/library/folders')
-			).folders;
+			this.folders = (await api.get('/library/folders')).folders;
 			this.failed = null;
 		} catch (error) {
 			this.failed = messageOf(error);
@@ -52,7 +50,7 @@ export class Library {
 		}
 
 		try {
-			const listed = await api.get<components['schemas']['RootsView']>('/library/roots', {
+			const listed = await api.get('/library/roots', {
 				query: { wait: false }
 			});
 			const { roots } = listed;
@@ -77,7 +75,7 @@ export class Library {
 	async #hearShares(): Promise<void> {
 		if (!session.isAdmin) return;
 		try {
-			const { roots } = await api.get<components['schemas']['RootsView']>('/library/roots');
+			const { roots } = await api.get('/library/roots');
 			const now = new Map(roots.map((root) => [root.id, root]));
 			this.roots = this.roots.map((root) => answered(root, now.get(root.id)));
 		} catch {}
@@ -94,7 +92,7 @@ export class Library {
 
 	async detail(id: string): Promise<FolderDetail | null> {
 		try {
-			return await api.get<FolderDetail>(`/library/folders/${id}`);
+			return await api.get(`/library/folders/${id}`);
 		} catch {
 			return null;
 		}
@@ -103,7 +101,7 @@ export class Library {
 	async addRoot(absPath: string): Promise<string | null> {
 		this.busy = true;
 		try {
-			const made = await api.post<Root>('/library/roots', { body: { abs_path: absPath } });
+			const made = await api.post('/library/roots', { body: { abs_path: absPath } });
 			await this.load();
 			await this.#saysReading(made.id, absPath);
 			return null;
@@ -118,7 +116,7 @@ export class Library {
 		this.busy = true;
 		try {
 			const body = { abs_path: absPath, scan: false };
-			const made = await api.post<Root>('/library/roots', { body });
+			const made = await api.post('/library/roots', { body });
 			await this.load();
 			return { id: made.id };
 		} catch (error) {
@@ -170,14 +168,12 @@ export class Library {
 	}
 
 	async renameFolder(folderId: string, name: string): Promise<string | null> {
-		return await this.write(() =>
-			request('PATCH', `/library/folders/${folderId}`, { body: { name } })
-		);
+		return await this.write(() => api.patch(`/library/folders/${folderId}`, { body: { name } }));
 	}
 
 	async moveFolder(folderId: string, parentId: string): Promise<string | null> {
 		return await this.write(() =>
-			request('PATCH', `/library/folders/${folderId}`, { body: { parent_id: parentId } })
+			api.patch(`/library/folders/${folderId}`, { body: { parent_id: parentId } })
 		);
 	}
 
@@ -186,7 +182,7 @@ export class Library {
 	): Promise<{ said: components['schemas']['FolderDeleted'] | null; refusal: string | null }> {
 		this.busy = true;
 		try {
-			const said = await api.del<components['schemas']['FolderDeleted']>(`/folders/${folderId}`);
+			const said = await api.del(`/folders/${folderId}`);
 			await this.load();
 			libraryChanges.changed();
 			return { said, refusal: null };

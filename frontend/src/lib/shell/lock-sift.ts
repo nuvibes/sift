@@ -8,7 +8,7 @@ import { vault } from '$lib/shell/vault.svelte';
 export async function lockSift(): Promise<void> {
 	let outcome = 'signed_out';
 	try {
-		outcome = (await api.post<components['schemas']['LockResponse']>('/auth/lock')).outcome;
+		outcome = (await api.post('/auth/lock')).outcome;
 	} catch {
 		try {
 			await api.post('/auth/logout');

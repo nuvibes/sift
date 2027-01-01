@@ -11,7 +11,7 @@ export function recallInterfaceState(): Promise<void> {
 	if (reading) return reading;
 	reading = (async () => {
 		try {
-			const answer = await api.get<components['schemas']['InterfaceState']>('/settings/interface');
+			const answer = await api.get('/settings/interface');
 			for (const [key, value] of Object.entries(answer.state)) held[key] = value;
 		} catch {
 			unread = true;
@@ -33,7 +33,7 @@ export function rereadInterfaceState(): void {
 async function readAgain(): Promise<void> {
 	if (reading === null || unread) return;
 	try {
-		const answer = await api.get<components['schemas']['InterfaceState']>('/settings/interface');
+		const answer = await api.get('/settings/interface');
 		for (const key of Object.keys(held)) if (!(key in answer.state)) delete held[key];
 		for (const [key, value] of Object.entries(answer.state)) held[key] = value;
 	} catch {}

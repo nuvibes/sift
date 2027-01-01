@@ -15,6 +15,7 @@ from sift.kernel.access import (
 from sift.kernel.access import (
     Node as Constraint,
 )
+from sift.kernel.access.media_filters import Field
 from sift.kernel.when import day_bounds
 from sift.slices.search.filter_fields import (
     _AGO,
@@ -26,7 +27,6 @@ from sift.slices.search.filter_fields import (
     _NUMBER,
     _TRUE,
     MAX_NUMBER,
-    Field,
     Unreadable,
 )
 from sift.slices.search.filter_parse import _presence

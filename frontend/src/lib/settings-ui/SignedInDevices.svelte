@@ -29,7 +29,7 @@
 
 	async function load() {
 		try {
-			const answer = await api.get<SignedIn[]>('/auth/sessions');
+			const answer = await api.get('/auth/sessions');
 			devices = Array.isArray(answer) ? answer : [];
 			loadFailed = false;
 		} catch (error) {

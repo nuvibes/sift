@@ -21,7 +21,7 @@ class EntityTags {
 	async load(kind: EntityKind, id: string): Promise<void> {
 		const mine = ++this.#generation;
 		try {
-			const found = await api.get<EntityTag[]>(`/${kind}/${id}/tags`);
+			const found = await api.get(`/${kind}/${id}/tags`);
 			if (mine !== this.#generation) return;
 			this.items = found;
 		} catch {
@@ -31,7 +31,7 @@ class EntityTags {
 
 	async set(kind: EntityKind, id: string, tagId: string, add: boolean): Promise<void> {
 		const mine = ++this.#generation;
-		const held = await api.post<EntityTag[]>(`/${kind}/${id}/tags`, {
+		const held = await api.post(`/${kind}/${id}/tags`, {
 			body: { tag_id: tagId, add }
 		});
 		if (mine !== this.#generation) return;

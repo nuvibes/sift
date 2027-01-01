@@ -94,7 +94,7 @@
 		here = await bridge.localHardware();
 		health = await fetchHealth();
 		try {
-			hardware = await api.get<Hardware>('/performance/hardware');
+			hardware = await api.get('/performance/hardware');
 		} catch {
 			hardware = null;
 		}

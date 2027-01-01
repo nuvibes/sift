@@ -31,6 +31,7 @@ from sift.kernel.access.history import (
 )
 from sift.kernel.access.history_line import found_in
 from sift.kernel.access.history_unshown import unshown_said
+from sift.kernel.access.media_filters import TAKES_MEDIA_FILTERS
 from sift.kernel.access.repository.asset_orders import ordering_for
 from sift.kernel.access.search_index import INDEXED_RECORD_FIELDS
 from sift.kernel.access.sentences import Piece
@@ -292,7 +293,7 @@ async def _summaries(
     return items
 
 
-@router.get("/assets")
+@router.get("/assets", openapi_extra=TAKES_MEDIA_FILTERS)
 @while_waited_for
 async def list_assets(
     request: Request,
@@ -309,10 +310,6 @@ async def list_assets(
     after: Annotated[str | None, Query()] = None,
     hidden: Annotated[bool, Query()] = False,
     photo_set: Annotated[str | None, Query()] = None,
-    depth: Annotated[str | None, Query()] = None,
-    filed: Annotated[list[str] | None, Query()] = None,
-    tagged: Annotated[list[str] | None, Query()] = None,
-    named: Annotated[list[str] | None, Query()] = None,
     pinned_first: Annotated[bool, Query()] = False,
     username: Annotated[str | None, Query()] = None,
     sort: Annotated[str | None, Query()] = None,
@@ -366,7 +363,7 @@ async def list_assets(
     return await _page_response(access, viewer, username, items, result, found, limit, offset)
 
 
-@router.get("/assets/facets")
+@router.get("/assets/facets", openapi_extra=TAKES_MEDIA_FILTERS)
 @while_waited_for
 async def asset_facets(
     request: Request,
@@ -406,7 +403,7 @@ async def asset_facets(
 MAX_FACET_COLUMNS = 16
 
 
-@router.get("/assets/facets/columns")
+@router.get("/assets/facets/columns", openapi_extra=TAKES_MEDIA_FILTERS)
 @while_waited_for
 async def asset_facet_columns(
     request: Request,
@@ -445,7 +442,7 @@ async def asset_facet_columns(
     )
 
 
-@router.get("/assets/random")
+@router.get("/assets/random", openapi_extra=TAKES_MEDIA_FILTERS)
 async def random_asset(
     request: Request,
     service: Annotated[BrowseService, Depends(_service)],

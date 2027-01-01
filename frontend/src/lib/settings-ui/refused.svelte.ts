@@ -127,8 +127,7 @@ export class Refused {
 	}
 
 	async #readRefused(): Promise<void> {
-		const quarantine =
-			await api.get<components['schemas']['QuarantineView']>('/library/quarantine');
+		const quarantine = await api.get('/library/quarantine');
 		this.moved = quarantine.moved;
 		this.leftAlone = quarantine.left_alone;
 		this.hiddenLeftOut = quarantine.hidden_left_out ?? false;
@@ -136,7 +135,7 @@ export class Refused {
 	}
 
 	async #readSaves(): Promise<void> {
-		const log = await api.get<components['schemas']['SaveLogResponse']>('/save-log', {
+		const log = await api.get('/save-log', {
 			query: { limit: 50 }
 		});
 		this.saves = log.items;

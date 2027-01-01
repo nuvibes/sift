@@ -182,7 +182,7 @@
 
 	async function save(id: string) {
 		try {
-			const file = await api.get<components['schemas']['AssetDetail']>(`/assets/${id}`);
+			const file = await api.get(`/assets/${id}`);
 			await saveToDevice(file);
 		} catch (error) {
 			toasts.show("Sift couldn't save the file. Try again.", { tone: 'error', failure: error });
@@ -222,7 +222,7 @@
 	async function recordOf(id: string) {
 		const held = takeRecord(id);
 		if (held && !held.stale) return held.record;
-		return api.get<components['schemas']['AssetDetail']>(`/assets/${id}`);
+		return api.get(`/assets/${id}`);
 	}
 
 	async function step(id: string | null, onward: Onward, byRun = false) {

@@ -12,15 +12,12 @@ function said(error: unknown): string {
 }
 
 export async function disagreements(signal?: AbortSignal): Promise<Disagreement[]> {
-	const answer = await api.get<components['schemas']['DisagreementList']>(
-		'/stash-boxes/disagreements',
-		{ signal }
-	);
+	const answer = await api.get('/stash-boxes/disagreements', { signal });
 	return answer.disagreements;
 }
 
 export async function disagreementsOf(subject: string, localId: string): Promise<Disagreement[]> {
-	const answer = await api.get<components['schemas']['DisagreementList']>(
+	const answer = await api.get(
 		`/stash-boxes/disagreements/${encodeURIComponent(subject)}/${encodeURIComponent(localId)}`
 	);
 	return answer.disagreements;
@@ -42,7 +39,7 @@ function andList(names: readonly string[]): string {
 }
 
 export async function settle(one: Disagreement, takeTheirs: boolean): Promise<Settled> {
-	return await api.post<Settled>('/stash-boxes/disagreements/settle', {
+	return await api.post('/stash-boxes/disagreements/settle', {
 		body: {
 			subject: one.subject,
 			local_id: one.local_id,

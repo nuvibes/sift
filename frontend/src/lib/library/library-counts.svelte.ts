@@ -2,7 +2,7 @@
 
 /* LIVE: followed by routes/library/+page.svelte (every count again on the library bell: reloadOnLibraryChange) */
 
-import { api, type ApiPath } from '$lib/api/client';
+import { api } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
 
 type Listed = components['schemas'][
@@ -17,7 +17,7 @@ type Listed = components['schemas'][
 
 const ONE = { limit: 1, offset: 0 };
 
-const LISTS: Readonly<Record<string, { path: ApiPath; query?: Record<string, string> }>> = {
+const LISTS = {
 	people: { path: '/people' },
 	sites: { path: '/sites' },
 	collections: { path: '/collections' },
@@ -26,7 +26,7 @@ const LISTS: Readonly<Record<string, { path: ApiPath; query?: Record<string, str
 	songs: { path: '/songs' },
 	loops: { path: '/loops' },
 	favorites: { path: '/assets', query: { fav: 'yes' } }
-};
+} as const;
 
 export class LibraryCounts {
 	of = $state<Record<string, number>>({});
@@ -35,11 +35,10 @@ export class LibraryCounts {
 	async load(): Promise<void> {
 		const round = ++this.#round;
 		await Promise.all(
-			Object.entries(LISTS).map(async ([id, { path, query }]) => {
+			Object.entries(LISTS).map(async ([id, list]) => {
 				try {
-					const { total } = await api.get<Listed>(path, {
-						query: { ...query, ...ONE }
-					});
+					const narrowed = 'query' in list ? list.query : {};
+					const { total } = await api.get(list.path, { query: { ...narrowed, ...ONE } });
 					if (round === this.#round) this.of[id] = total;
 				} catch {}
 			})

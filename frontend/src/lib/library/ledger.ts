@@ -17,7 +17,7 @@ interface LedgerAsk {
 }
 
 export async function readLedger(ask: LedgerAsk = {}): Promise<LedgerPage> {
-	return await api.get<LedgerPage>('/ledger', {
+	return await api.get('/ledger', {
 		query: {
 			limit: ask.limit ?? PAGE,
 			offset: ask.offset ?? 0,
@@ -34,7 +34,7 @@ export async function undoAll(
 	eventId: string,
 	narrowing: { kind?: string; verb?: string; decisions?: boolean } = {}
 ): Promise<UndoneAll> {
-	return await api.post<UndoneAll>(`/ledger/${encodeURIComponent(eventId)}/undo-all`, {
+	return await api.post(`/ledger/${encodeURIComponent(eventId)}/undo-all`, {
 		query: {
 			kind: narrowing.kind || undefined,
 			verb: narrowing.verb || undefined,

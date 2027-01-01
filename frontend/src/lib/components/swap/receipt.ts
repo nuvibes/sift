@@ -19,7 +19,7 @@ type ReceiptWhich = ReceiptListed['which'];
 export type ReceiptKind = ReceiptGroup['kind'];
 
 export function readReceipt(sessionId: string): Promise<SwapReceipt> {
-	return api.get<SwapReceipt>(`/swap/receipts/${encodeURIComponent(sessionId)}`);
+	return api.get(`/swap/receipts/${encodeURIComponent(sessionId)}`);
 }
 
 const LISTED_PAGE = 100;
@@ -29,10 +29,9 @@ export async function readListed(
 	which: ReceiptWhich,
 	offset: number
 ): Promise<{ files: ReceiptThing[]; listed: number; rest: string[] }> {
-	const page = await api.get<components['schemas']['ReceiptThings']>(
-		`/swap/receipts/${encodeURIComponent(sessionId)}/listed/${which}`,
-		{ query: { offset, limit: LISTED_PAGE } }
-	);
+	const page = await api.get(`/swap/receipts/${encodeURIComponent(sessionId)}/listed/${which}`, {
+		query: { offset, limit: LISTED_PAGE }
+	});
 	const rest: string[] = [];
 	if (page.withheld > 0) rest.push(`${counted(page.withheld)} more you can't be shown`);
 	if (page.unlisted > 0) rest.push(`${counted(page.unlisted)} more the receipt kept no name for`);
@@ -40,7 +39,7 @@ export async function readListed(
 }
 
 export function undoSwap(sessionId: string): Promise<SwapReceipt> {
-	return api.post<SwapReceipt>(`/swap/receipts/${encodeURIComponent(sessionId)}/undo`);
+	return api.post(`/swap/receipts/${encodeURIComponent(sessionId)}/undo`);
 }
 
 const UNNAMED: Record<ReceiptKind, string> = {

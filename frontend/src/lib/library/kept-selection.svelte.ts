@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { api, ApiError, type ApiPath } from '$lib/api/client';
+import { api, ApiError } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
 import type { FilesAsked } from '$lib/library/bulk';
 import { libraryChanges, recorded } from '$lib/library/changes.svelte';
@@ -33,8 +33,8 @@ const SERVER_ID = /^[0-9A-HJKMNP-TV-Z]{26}$/;
 
 const wait = (ms: number) => new Promise((resume) => setTimeout(resume, ms));
 
-function addressOf(id: string): ApiPath {
-	return `/selections/${encodeURIComponent(id)}`;
+function addressOf(id: string) {
+	return `/selections/${encodeURIComponent(id)}` as const;
 }
 
 const isGone = (error: unknown) => error instanceof ApiError && error.status === 404;
@@ -60,7 +60,7 @@ export class KeptSelection {
 		wall: string
 	): Promise<KeptSelection> {
 		return new KeptSelection(
-			await api.post<KeptAnswer>('/selections', {
+			await api.post('/selections', {
 				query: { ...query, wall: `${THIS_PAGE} ${wall}`.slice(0, WALL_LENGTH) }
 			})
 		);
@@ -82,7 +82,7 @@ export class KeptSelection {
 			await wait(LISTED_EVERY_MS);
 			if (this.#letGo || turn !== accountTurn()) return false;
 			try {
-				this.#take(await api.get<KeptAnswer>(addressOf(this.id)));
+				this.#take(await api.get(addressOf(this.id)));
 				missed = 0;
 			} catch (error) {
 				missed += 1;
@@ -94,7 +94,7 @@ export class KeptSelection {
 
 	async stillKept(): Promise<boolean> {
 		try {
-			await api.get<KeptAnswer>(addressOf(this.id));
+			await api.get(addressOf(this.id));
 			return true;
 		} catch (error) {
 			return !isGone(error);
@@ -172,7 +172,7 @@ export class KeptSelection {
 			await wait(FOLLOWED_EVERY_MS);
 			if (turn !== accountTurn()) return null;
 			try {
-				const { task } = await api.get<KeptAnswer>(addressOf(this.id), {
+				const { task } = await api.get(addressOf(this.id), {
 					query: { task: jobId }
 				});
 				missed = 0;

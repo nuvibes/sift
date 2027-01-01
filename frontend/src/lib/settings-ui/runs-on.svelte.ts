@@ -23,7 +23,7 @@ class RunsOn {
 	async read(): Promise<void> {
 		const mine = this.#dropped;
 		try {
-			const offer = await api.get<Offer>('/performance/models');
+			const offer = await api.get('/performance/models');
 			if (mine !== this.#dropped) return;
 			this.byFeature = Object.fromEntries(offer.pieces.map((one) => [one.key, one.runs_on]));
 		} catch {}

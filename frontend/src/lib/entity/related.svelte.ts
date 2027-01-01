@@ -1,4 +1,4 @@
-import { api, type ApiPath } from '$lib/api/client';
+import { api } from '$lib/api/client';
 import {
 	historyOfCollection,
 	historyOfPerson,
@@ -41,10 +41,13 @@ interface RowNoun {
 	many: string;
 }
 
+type EntityWall =
+	'/photo-sets' | '/loops' | '/tags' | '/people' | '/sites' | '/collections' | '/songs';
+
 interface RelatedSpec {
 	label: string;
 	icon: IconName;
-	path?: string;
+	path?: EntityWall;
 	noun: RowNoun;
 	carries: boolean;
 }
@@ -282,7 +285,7 @@ async function readCounts(
 	id: string
 ): Promise<{ numbers: Partial<Record<CountKind, number>>; boxes: string[] }> {
 	try {
-		const answer = await api.get<Record<string, unknown>>(`/related/${on}/${id}` as ApiPath);
+		const answer = await api.get(`/related/${on}/${id}`);
 		const named = answer.disagreement_boxes;
 		return {
 			numbers: Object.fromEntries(
@@ -444,8 +447,9 @@ export async function loadRelated(
 		narrowed?: string;
 	} = {}
 ): Promise<RelatedPage> {
-	const path = SPECS[showing].path as ApiPath | undefined;
-	if (!path) throw new Error(`${showing} has no wall of its own, so the media grid loads it`);
+	const path = SPECS[showing].path;
+	if (!path || path === '/loops')
+		throw new Error(`${showing} has no wall of its own, so the media grid loads it`);
 	const query: Record<string, string | number | string[]> = { limit, offset };
 	const picks = new URLSearchParams(narrowed);
 	for (const key of new Set(picks.keys())) query[key] = picks.getAll(key);
@@ -456,6 +460,6 @@ export async function loadRelated(
 	}
 	if (sort) query.sort = sort;
 	for (const [key, value] of narrowingFor(on, id, showing)) query[key] = value;
-	const answer = await api.get<RelatedPage>(path, { query });
+	const answer = await api.get(path, { query });
 	return { items: answer.items ?? [], total: answer.total ?? 0 };
 }

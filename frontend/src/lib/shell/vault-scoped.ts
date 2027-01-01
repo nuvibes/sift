@@ -19,9 +19,7 @@ export async function closeWhatTheVaultNowHides(): Promise<void> {
 	const held = mini.asset?.id;
 	if (held === undefined) return;
 	try {
-		const file = await api.get<components['schemas']['AssetDetail']>(
-			`/assets/${encodeURIComponent(held)}`
-		);
+		const file = await api.get(`/assets/${encodeURIComponent(held)}`);
 		if (file.concealed) mini.veil(held);
 		else mini.unveil(heldOf(file));
 	} catch (error) {

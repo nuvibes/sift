@@ -52,7 +52,7 @@
 
 	async function look() {
 		try {
-			username = (await api.post<InviteLook>('/auth/invite/look', { body: { token } })).username;
+			username = (await api.post('/auth/invite/look', { body: { token } })).username;
 		} catch (caught) {
 			gone =
 				caught instanceof ApiError && caught.status === 404
@@ -71,7 +71,7 @@
 		}
 		busy = true;
 		try {
-			const viewer = await api.post<Viewer>('/auth/invite', { body: { token, password } });
+			const viewer = await api.post('/auth/invite', { body: { token, password } });
 			token = '';
 			session.adopt(viewer);
 			await goto(LANDING);

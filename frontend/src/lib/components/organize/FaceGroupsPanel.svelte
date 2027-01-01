@@ -43,7 +43,7 @@
 
 	async function stillScanning(): Promise<number> {
 		try {
-			const left = await api.get<components['schemas']['WorkLeft']>('/faces/work-left');
+			const left = await api.get('/faces/work-left');
 			return left.files;
 		} catch {
 			return 0;

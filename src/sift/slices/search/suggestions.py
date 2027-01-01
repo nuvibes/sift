@@ -7,9 +7,10 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from sift.kernel.access import Folder, Repository, Viewer, title_filter
+from sift.kernel.access.media_filters import Field
 from sift.kernel.cover_frame import CoverFrame
 from sift.kernel.site_icons import icon_token
-from sift.slices.search.filters import OFFERED_VALUES, Field
+from sift.slices.search.filters import OFFERED_VALUES
 
 MAX_SUGGESTIONS = 20
 

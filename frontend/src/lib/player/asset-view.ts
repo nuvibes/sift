@@ -467,7 +467,7 @@ export function lookAhead(id: string, rule: EndRule = {}): void {
 			if (to === null || to === id || ahead !== held) return;
 			held.next = to;
 			held.bells = bellsRung();
-			const record = await api.get<AssetDetail>(`/assets/${to}`);
+			const record = await api.get(`/assets/${to}`);
 			if (ahead !== held) return;
 			held.record = record;
 			if (record.concealed) held.passOver = 'locked';

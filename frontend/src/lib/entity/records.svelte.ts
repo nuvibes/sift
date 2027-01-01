@@ -24,7 +24,7 @@ export class Fields {
 		this.#asking ??= (async () => {
 			this.#askedFor = session.viewer?.id ?? null;
 			try {
-				const answer = await api.get<components['schemas']['FieldRegistry']>('/records/fields');
+				const answer = await api.get('/records/fields');
 				this.#subjects = answer.subjects;
 			} catch {
 				this.#subjects = {};

@@ -27,7 +27,7 @@ export function planFor(
 	reported: Capabilities = capabilities(),
 	{ fallback = false }: { fallback?: boolean } = {}
 ): Promise<PlaybackPlan> {
-	return api.post<PlaybackPlan>(`/assets/${id}/playback`, {
+	return api.post(`/assets/${id}/playback`, {
 		body: reported,
 		...(fallback ? { query: { fallback: true } } : {}),
 		signal: AbortSignal.timeout(PLAN_TIMEOUT_MS)

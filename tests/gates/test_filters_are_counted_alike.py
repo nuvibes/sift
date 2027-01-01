@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from starlette.datastructures import QueryParams
 
-from sift.slices.search.filter_fields import ALIASES, Field
+from sift.kernel.access.media_filters import ALIASES, Field
 from sift.slices.search.filters import filters_in, parse
 
 SHELL = Path(__file__).parents[2] / "frontend" / "src" / "lib" / "components" / "shell"

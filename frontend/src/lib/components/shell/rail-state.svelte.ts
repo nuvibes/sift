@@ -112,7 +112,7 @@ class RailState {
 		let carryUp = false;
 
 		try {
-			const answer = await api.get<components['schemas']['InterfaceState']>('/settings/interface');
+			const answer = await api.get('/settings/interface');
 			const order = answer.state[REMOTE_ORDER] ?? null;
 			const hidden = answer.state[REMOTE_HIDDEN] ?? null;
 
@@ -162,7 +162,7 @@ class RailState {
 	async follow(): Promise<void> {
 		if (!this.#hydrated || this.#writing > 0) return;
 		try {
-			const answer = await api.get<components['schemas']['InterfaceState']>('/settings/interface');
+			const answer = await api.get('/settings/interface');
 			if (this.#writing > 0) return;
 			const order = answer.state[REMOTE_ORDER] ?? null;
 			const hidden = answer.state[REMOTE_HIDDEN] ?? null;

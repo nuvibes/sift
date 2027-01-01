@@ -91,7 +91,7 @@
 
 	async function save(id: string) {
 		try {
-			const file = await api.get<Blob>(`/diagnosis/${id}/export`, { asBlob: true });
+			const file = await api.file(`/diagnosis/${id}/export`);
 			const url = URL.createObjectURL(file);
 			triggerDownload(url, COPY.fileName);
 			setTimeout(() => URL.revokeObjectURL(url), 0);

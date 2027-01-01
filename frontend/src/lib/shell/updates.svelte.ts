@@ -1,4 +1,5 @@
 import { api } from '$lib/api/client';
+import type { components } from '$lib/api/schema';
 import { bridge } from '$lib/bridge';
 import { isNewer } from '$lib/shell/version-order';
 import { settingChanges } from '$lib/library/changes.svelte';
@@ -6,17 +7,7 @@ import { sayAgo } from '$lib/shell/when';
 
 export const WHATS_NEW_PAGE = 'https://nuvibes.github.io/sift/whats-new/';
 
-export interface UpdateState {
-	current_version: string;
-	latest_version: string | null;
-	update_available: boolean;
-	notes: string;
-	installed_notes: string;
-	release_page: string;
-	last_checked: number;
-	dismissed: boolean;
-	last_check: string | null;
-}
+export type UpdateState = components['schemas']['UpdateReport'];
 
 export class Updates {
 	state = $state<UpdateState | null>(null);
@@ -28,7 +19,7 @@ export class Updates {
 	async load(): Promise<void> {
 		void this.readHere();
 		try {
-			this.state = await api.get<UpdateState>('/update/check');
+			this.state = await api.get('/update/check');
 			this.unavailable = false;
 		} catch (error) {
 			[this.unavailable, this.failure] = [true, error];

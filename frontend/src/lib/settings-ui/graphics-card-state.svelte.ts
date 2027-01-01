@@ -22,7 +22,7 @@ export class GraphicsCardState {
 
 	async read(): Promise<void> {
 		try {
-			this.accel = await api.get<Accelerator>('/performance/accelerator');
+			this.accel = await api.get('/performance/accelerator');
 		} catch {
 			this.accel = null;
 		}
@@ -30,14 +30,14 @@ export class GraphicsCardState {
 
 	async reread(): Promise<void> {
 		const drawn = this.accel;
-		const read = await api.get<Accelerator>('/performance/accelerator');
+		const read = await api.get('/performance/accelerator');
 		if (this.accel === drawn) this.accel = read;
 	}
 
 	async install(): Promise<void> {
 		this.tested = null;
 		try {
-			const started = await api.post<Accelerator>('/performance/accelerator');
+			const started = await api.post('/performance/accelerator');
 			this.accel = started;
 			if (started.job_id) accelWatch.follow(started.job_id);
 		} catch (error) {
@@ -50,10 +50,9 @@ export class GraphicsCardState {
 	async test(): Promise<void> {
 		this.testing = true;
 		try {
-			this.tested = await api.post<components['schemas']['AcceleratorTestView']>(
-				'/performance/accelerator/test',
-				{ signal: AbortSignal.timeout(TEST_LIMIT_MS) }
-			);
+			this.tested = await api.post('/performance/accelerator/test', {
+				signal: AbortSignal.timeout(TEST_LIMIT_MS)
+			});
 		} catch (error) {
 			this.tested = {
 				works: false,
@@ -73,7 +72,7 @@ export class GraphicsCardState {
 		this.removing = true;
 		this.tested = null;
 		try {
-			this.accel = await api.del<Accelerator>('/performance/accelerator');
+			this.accel = await api.del('/performance/accelerator');
 		} finally {
 			this.removing = false;
 		}

@@ -23,7 +23,7 @@ export class PeriodAnswer {
 			this.loading = true;
 			this.failed = false;
 			api
-				.get<InsightsPage>('/insights', { query: { period, at: at ?? undefined } })
+				.get('/insights', { query: { period, at: at ?? undefined } })
 				.then((found) => {
 					if (!current) return;
 					this.answer = found;
@@ -49,7 +49,7 @@ export class PeriodAnswer {
 		this.#rereading = true;
 		const { period, at } = this.#place();
 		try {
-			const found = await api.get<InsightsPage>('/insights', {
+			const found = await api.get('/insights', {
 				query: { period, at: at ?? undefined }
 			});
 			const now = this.#place();

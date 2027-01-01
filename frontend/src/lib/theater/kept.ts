@@ -118,7 +118,7 @@ function readFile(value: unknown): KeptFile | null {
 export async function keptFile(asked: string): Promise<Playable | null> {
 	let detail: components['schemas']['AssetDetail'];
 	try {
-		detail = await api.get<components['schemas']['AssetDetail']>(`/assets/${asked}`);
+		detail = await api.get(`/assets/${asked}`);
 	} catch {
 		return null;
 	}

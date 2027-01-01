@@ -58,7 +58,7 @@
 		reach = null;
 		uncounted = false;
 		void api
-			.post<DeleteReach>('/assets/delete/check', { body: asked })
+			.post('/assets/delete/check', { body: asked })
 			.then((answer) => {
 				if (asked !== about) return;
 				reach = answer;
@@ -73,7 +73,7 @@
 		if (!open || !canDeleteFromDisk || about === null) return;
 		const asked = about;
 		void api
-			.post<DeleteReach>('/assets/delete/check', { body: asked })
+			.post('/assets/delete/check', { body: asked })
 			.then((answer) => {
 				if (asked !== about || JSON.stringify(answer) === JSON.stringify(reach)) return;
 				reach = answer;

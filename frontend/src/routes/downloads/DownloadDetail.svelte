@@ -38,7 +38,7 @@
 	import { addressPhrase } from '$lib/settings-ui/tunnels-state.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { destinationWord, type DownloadItem } from './queue.svelte';
-	import { api, type ApiPath } from '$lib/api/client';
+	import { api } from '$lib/api/client';
 	import type { components } from '$lib/api/schema';
 
 	interface Props {
@@ -71,7 +71,7 @@
 	const id = $derived(item.id);
 	$effect(() => {
 		if (!manyFiles && !keptWhich) return;
-		api.get<DownloadFiles>(`/downloads/${id}/files` as ApiPath).then(
+		api.get(`/downloads/${id}/files`).then(
 			(page) => {
 				files = page.files;
 				leftOut = page.left_out;

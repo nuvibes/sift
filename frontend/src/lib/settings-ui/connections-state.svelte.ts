@@ -26,8 +26,8 @@ export class Connections {
 	async load(): Promise<void> {
 		try {
 			const [items, sites] = await Promise.all([
-				api.get<CookieRow[]>('/site-connections'),
-				api.get<SupportedSite[]>('/supported-sites')
+				api.get('/site-connections'),
+				api.get('/supported-sites')
 			]);
 			this.items = items;
 			this.sites = sites;
@@ -42,7 +42,7 @@ export class Connections {
 		this.busy = true;
 		this.saveError = undefined;
 		try {
-			await api.post<components['schemas']['SavedConnection']>('/site-connections', {
+			await api.post('/site-connections', {
 				body: { site, cookie }
 			});
 			await this.load();
@@ -57,7 +57,7 @@ export class Connections {
 
 	async preview(site: string, cookie: string): Promise<CookiesRead | null> {
 		try {
-			return await api.post<CookiesRead>('/site-connections/preview', {
+			return await api.post('/site-connections/preview', {
 				body: { site, cookie }
 			});
 		} catch (error) {
@@ -72,7 +72,7 @@ export class Connections {
 	async check(id: string): Promise<CookiesChecked> {
 		this.busy = true;
 		try {
-			const answer = await api.post<CookiesChecked>(`/site-connections/${id}/check`);
+			const answer = await api.post(`/site-connections/${id}/check`);
 			await this.load();
 			return answer;
 		} catch (error) {

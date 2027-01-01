@@ -23,7 +23,7 @@
 	onMount(() => {
 		void (async () => {
 			try {
-				sites = await api.get<SupportedSite[]>('/supported-sites');
+				sites = await api.get('/supported-sites');
 			} catch (error) {
 				problem = error instanceof ApiError ? error.message : COPY.unreachable;
 			}

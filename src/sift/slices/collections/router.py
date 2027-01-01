@@ -38,6 +38,7 @@ from sift.kernel.access.entity_facets import ENTITY_MATCH_LENGTH, entity_askable
 from sift.kernel.access.history_entity import press_files_page
 from sift.kernel.access.history_line import PageOf
 from sift.kernel.access.history_members import history_of_collection
+from sift.kernel.access.media_filters import TAKES_MEDIA_FILTERS
 from sift.kernel.access.repository.asset_orders import ordering_for
 from sift.kernel.content import (
     AssetUserState,
@@ -546,7 +547,7 @@ async def delete_collection(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.get("/collections/{collection_id}/items")
+@router.get("/collections/{collection_id}/items", openapi_extra=TAKES_MEDIA_FILTERS)
 async def collection_items(
     collection_id: str,
     request: Request,
@@ -559,13 +560,6 @@ async def collection_items(
     sort: Annotated[str | None, Query()] = None,
     seed: Annotated[int | None, Query(ge=0, le=SHUFFLE_MODULUS - 1)] = None,
     meaning: Annotated[bool | None, Query()] = None,
-    q: Annotated[str | None, Query()] = None,
-    people: Annotated[list[str] | None, Query()] = None,
-    tags: Annotated[list[str] | None, Query()] = None,
-    sites: Annotated[list[str] | None, Query()] = None,
-    collections: Annotated[list[str] | None, Query()] = None,
-    photo_sets: Annotated[list[str] | None, Query()] = None,
-    songs: Annotated[list[str] | None, Query()] = None,
 ) -> CollectionContents:
     """A collection's contents, scoped, in `/assets` order with pins first; `q` filters it."""
     if sort is not None and sort not in SORT_KEYS:

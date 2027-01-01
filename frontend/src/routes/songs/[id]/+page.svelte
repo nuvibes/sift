@@ -91,7 +91,7 @@
 	const shown = $derived<RelatedKind>(chosenTab('song', asked));
 	const fileWords = new TabWords();
 
-	const subject = new EntitySubject<Song>((id) => api.get<Song>(`/songs/${id}`));
+	const subject = new EntitySubject<Song>((id) => api.get(`/songs/${id}`));
 	subject.follow(() => songId);
 	const song = $derived(subject.value);
 
@@ -159,8 +159,7 @@
 		noun: 'Song',
 		stays: vault.unlocked,
 		named: (one: string) => (song ? thing('song', one, song.name) : undefined),
-		set: (one: string, flag: boolean) =>
-			api.put<void>(`/songs/${one}/vault`, { body: { vault: flag } })
+		set: (one: string, flag: boolean) => api.put(`/songs/${one}/vault`, { body: { vault: flag } })
 	});
 
 	async function conceal() {
@@ -194,15 +193,15 @@
 		const one = song;
 		const wanted = String(draft.name ?? '').trim() || one.name;
 		if (wanted !== one.name) {
-			subject.value = await api.put<Song>(`/songs/${one.id}`, { body: { name: wanted } });
+			subject.value = await api.put(`/songs/${one.id}`, { body: { name: wanted } });
 		}
 		const notes = String(draft.details ?? '').trim() || null;
 		if (notes !== (one.notes ?? null)) {
-			subject.value = await api.put<Song>(`/songs/${one.id}/notes`, { body: { notes } });
+			subject.value = await api.put(`/songs/${one.id}/notes`, { body: { notes } });
 		}
 		const names = artistsOf(draft.artists);
 		if (names.join('\n') !== (one.artists ?? []).map((artist) => artist.name).join('\n')) {
-			subject.value = await api.put<Song>(`/songs/${one.id}/artists`, { body: { names } });
+			subject.value = await api.put(`/songs/${one.id}/artists`, { body: { names } });
 		}
 		if (here.about(one.id)) editing = false;
 		toasts.show('Details saved', { tone: 'success' });
@@ -275,7 +274,7 @@
 
 	const coverOf =
 		(one: string) => async (assetId: string | null, atMs: number | null, more?: CoverMore) => {
-			subject.value = await api.put<Song>(`/songs/${one}/cover`, {
+			subject.value = await api.put(`/songs/${one}/cover`, {
 				body: coverBody(assetId, atMs, more)
 			});
 		};
@@ -287,7 +286,7 @@
 	) {
 		if (!song) return;
 		try {
-			subject.value = await api.put<Song>(`/songs/${song.id}/cover`, {
+			subject.value = await api.put(`/songs/${song.id}/cover`, {
 				body: coverBody(assetId, atMs, { frame })
 			});
 			toasts.show('Cover set', { tone: 'success' });
@@ -300,7 +299,7 @@
 		if (!song) return;
 		const form = new FormData();
 		form.set('file', file);
-		subject.value = await api.post<Song>(`/songs/${song.id}/cover-picture`, { body: form });
+		subject.value = await api.post(`/songs/${song.id}/cover-picture`, { body: form });
 		toasts.show('Cover set', { tone: 'success' });
 	}
 

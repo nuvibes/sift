@@ -21,7 +21,7 @@ export function filingRemovalLabel(filing: Filing): string {
 }
 
 export async function filingsOf(assetId: string): Promise<Filing[]> {
-	return await api.get<Filing[]>(`/assets/${assetId}/filings`);
+	return await api.get(`/assets/${assetId}/filings`);
 }
 
 export async function removeFiling(assetId: string, usernameId: string): Promise<void> {

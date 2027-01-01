@@ -1,4 +1,4 @@
-import { api, type ApiPath } from '$lib/api/client';
+import { api } from '$lib/api/client';
 import { libraryChanges, whenChanged } from '$lib/library/changes.svelte';
 import type { components } from '$lib/api/schema';
 import type { CheckState } from '$lib/components/common/Checkbox.svelte';
@@ -335,7 +335,9 @@ const FILE_FIELDS: readonly string[] = [LIKE_FIELD, SAME_MUSIC_FIELD];
 
 const PERSON_FIELDS: readonly string[] = ['unnamed_face'];
 
-const FILE_WALL_READS: Record<string, string> = {
+type WallRead = '/people/' | '/tags/' | '/sites/' | '/collections/' | '/photo-sets/' | '/songs/';
+
+const FILE_WALL_READS: Record<string, WallRead> = {
 	people: '/people/',
 	tags: '/tags/',
 	sites: '/sites/',
@@ -354,11 +356,11 @@ type NamedThing =
 
 const GONE_AS: Record<'site' | 'tag', string> = { site: 'sites', tag: 'tags' };
 
-function filingPage(parameter: FilingParameter, id: string): ApiPath {
+function filingPage(parameter: FilingParameter, id: string) {
 	const at = encodeURIComponent(id);
-	if (parameter === 'filed') return `/sites/${at}`;
-	if (parameter === 'tagged') return `/tags/${at}`;
-	return `/people/${at}`;
+	if (parameter === 'filed') return `/sites/${at}` as const;
+	if (parameter === 'tagged') return `/tags/${at}` as const;
+	return `/people/${at}` as const;
 }
 
 type FilingThing =
@@ -431,7 +433,7 @@ export class ChipNames {
 			for (const one of taken(value).values) {
 				if (!AN_ID.test(one) || !this.first(`folder ${one}`)) continue;
 				api
-					.get<components['schemas']['FolderDetail']>(`/library/folders/${encodeURIComponent(one)}`)
+					.get(`/library/folders/${encodeURIComponent(one)}`)
 					.then((found) => (this.folders = { ...this.folders, [one]: found.name || null }))
 					.catch(() => (this.folders = { ...this.folders, [one]: null }));
 			}
@@ -452,7 +454,7 @@ export class ChipNames {
 				if (!AN_ID.test(one) || facetNameKnown(name, one)) continue;
 				if (!this.first(`${read} ${name} ${one}`)) continue;
 				api
-					.get<Pick<NamedThing, 'name'>>(`${read}${encodeURIComponent(one)}` as ApiPath)
+					.get(`${read}${encodeURIComponent(one)}`)
 					.then((found) => rememberFacetNames(name, [{ value: one, count: 0, label: found.name }]))
 					.catch((error: { status?: number } | undefined) => {
 						if (error?.status === 404)
@@ -467,7 +469,7 @@ export class ChipNames {
 			if (!AN_ID.test(one) || facetNameKnown(name, one)) continue;
 			if (!this.first(`file ${name} ${one}`)) continue;
 			api
-				.get<components['schemas']['AssetDetail']>(`/assets/${encodeURIComponent(one)}` as ApiPath)
+				.get(`/assets/${encodeURIComponent(one)}`)
 				.then((found) => {
 					const said = fileNameOf(found);
 					if (said) rememberFacetNames(name, [{ value: one, count: 0, label: said }]);
@@ -481,7 +483,7 @@ export class ChipNames {
 			if (!AN_ID.test(one) || facetNameKnown(name, one)) continue;
 			if (!this.first(`person ${name} ${one}`)) continue;
 			api
-				.get<components['schemas']['PersonView']>(`/people/${encodeURIComponent(one)}` as ApiPath)
+				.get(`/people/${encodeURIComponent(one)}`)
 				.then((found) => rememberFacetNames(name, [{ value: one, count: 0, label: found.name }]))
 				.catch(() => undefined);
 		}
@@ -511,7 +513,7 @@ export class ChipNames {
 			const key = `${parameter} ${filing.subject}`;
 			if (!this.first(`filing ${key}`)) continue;
 			api
-				.get<FilingThing>(filingPage(parameter, filing.subject))
+				.get(filingPage(parameter, filing.subject))
 				.then((found) => (this.filingNames = { ...this.filingNames, [key]: found.name }))
 				.catch(() => (this.filingNames = { ...this.filingNames, [key]: null }));
 		}

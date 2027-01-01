@@ -21,7 +21,7 @@ export async function filesUnder(folderId: string): Promise<string[]> {
 	const ids: string[] = [];
 	let total = Infinity;
 	while (ids.length < total) {
-		const page = await api.get<Page>('/assets', {
+		const page = await api.get('/assets', {
 			query: { in: folderId, offset: ids.length, limit: SERVER_PAGE_CAP }
 		});
 		total = page.total;

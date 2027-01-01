@@ -126,7 +126,7 @@ export class Queue {
 		try {
 			while (jobs.length < wanted) {
 				const limit = Math.min(MOST_PER_READ, wanted - jobs.length);
-				const page = await api.get<StepsPage>(`/jobs/${id}/steps`, {
+				const page = await api.get(`/jobs/${id}/steps`, {
 					query: { limit, offset: jobs.length }
 				});
 				jobs.push(...page.jobs);
@@ -151,29 +151,25 @@ export class Queue {
 	}
 
 	async retryFailed(): Promise<Took> {
-		const { retried, task } =
-			await api.post<components['schemas']['Retried']>('/jobs/retry-failed');
+		const { retried, task } = await api.post('/jobs/retry-failed');
 		await this.refresh();
 		return { count: retried, task };
 	}
 
 	async clearFailed(): Promise<Took> {
-		const { cleared, task } =
-			await api.post<components['schemas']['Cleared']>('/jobs/clear-failed');
+		const { cleared, task } = await api.post('/jobs/clear-failed');
 		await this.refresh();
 		return { count: cleared, task };
 	}
 
 	async retryCanceled(): Promise<Took> {
-		const { retried, task } =
-			await api.post<components['schemas']['Retried']>('/jobs/retry-canceled');
+		const { retried, task } = await api.post('/jobs/retry-canceled');
 		await this.refresh();
 		return { count: retried, task };
 	}
 
 	async clearCanceled(): Promise<Took> {
-		const { cleared, task } =
-			await api.post<components['schemas']['Cleared']>('/jobs/clear-canceled');
+		const { cleared, task } = await api.post('/jobs/clear-canceled');
 		await this.refresh();
 		return { count: cleared, task };
 	}
@@ -210,7 +206,7 @@ export class Queue {
 	}
 
 	async cancelAll(): Promise<Took> {
-		const { runs, task } = await api.post<components['schemas']['Stopped']>('/jobs/cancel-all');
+		const { runs, task } = await api.post('/jobs/cancel-all');
 		await this.refresh();
 		return { count: runs ?? 0, task };
 	}
@@ -233,10 +229,7 @@ export class Queue {
 		const took: Took = { count: 0, task: null };
 		try {
 			for (const one of which) {
-				const { stopped, task } = await api.post<components['schemas']['Stopped']>(
-					'/jobs/cancel-work',
-					{ body: one }
-				);
+				const { stopped, task } = await api.post('/jobs/cancel-work', { body: one });
 				took.count += stopped;
 				took.task = task ?? took.task;
 			}
@@ -249,7 +242,7 @@ export class Queue {
 	async unfinished(): Promise<JobsPage['jobs']> {
 		const pages = await Promise.all(
 			UNFINISHED.map((state) =>
-				api.get<JobsPage>('/jobs', { query: { fold: true, state, limit: LISTED_TO_CANCEL } })
+				api.get('/jobs', { query: { fold: true, state, limit: LISTED_TO_CANCEL } })
 			)
 		);
 		return pages.flatMap((page) => page.jobs).filter((job) => job.later?.why !== 'schedule');
@@ -280,7 +273,7 @@ export class Queue {
 				...(kind === null ? {} : kind === OLDER_KINDS ? { older: true } : { type: kind })
 			};
 			const sent = imports.sent();
-			const page = await api.get<JobsPage>('/jobs', {
+			const page = await api.get('/jobs', {
 				query: this.folded
 					? { fold: true, ...(state === null ? {} : { state }), ...paging }
 					: { ...narrowed, ...paging }

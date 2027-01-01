@@ -38,9 +38,7 @@
 		[files, more, failed] = [null, [], false];
 		try {
 			const pages = await Promise.all(
-				products.map((one) =>
-					api.get<Page>('/assets', { query: { left_out: one.key, limit: SHOWN } })
-				)
+				products.map((one) => api.get('/assets', { query: { left_out: one.key, limit: SHOWN } }))
 			);
 			files = pages.flatMap((answer, at) =>
 				answer.items.map((file) => ({

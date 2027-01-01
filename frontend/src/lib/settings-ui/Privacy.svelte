@@ -63,7 +63,7 @@
 	async function signEveryoneOut() {
 		signingOutNow = true;
 		try {
-			await api.post<void>('/auth/sign-out-everyone');
+			await api.post('/auth/sign-out-everyone');
 			toasts.show(COPY.everyone.done, { tone: 'success' });
 		} catch (error) {
 			toasts.show(COPY.everyone.failed, { tone: 'error', failure: error });

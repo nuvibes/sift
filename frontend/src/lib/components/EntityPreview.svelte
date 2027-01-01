@@ -91,7 +91,7 @@
 		});
 		if (kind === 'person') {
 			void api
-				.get<components['schemas']['PersonView']>(`/people/${id}`)
+				.get(`/people/${id}`)
 				.then((person) => {
 					if (wanted === id) pmvCreator = person.pmv_creator;
 				})

@@ -157,7 +157,7 @@
 
 	async function libraryName(): Promise<string> {
 		try {
-			const listed = await api.get<LibrariesView>('/libraries');
+			const listed = await api.get('/libraries');
 			return listed.libraries.find((one) => one.current)?.name || 'Sift';
 		} catch {
 			return 'Sift';

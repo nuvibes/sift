@@ -58,7 +58,7 @@
 		which: 'the file' | 'the next file' | 'the previous file' = 'the file'
 	): Promise<'not given' | undefined> {
 		try {
-			const file = await api.get<AssetDetail>(`/assets/${encodeURIComponent(id)}`);
+			const file = await api.get(`/assets/${encodeURIComponent(id)}`);
 			held = { ...heldOf(file), ...from };
 			playedTo = from.at ?? 0;
 			length = 0;
@@ -134,7 +134,7 @@
 
 	async function save(id: string) {
 		try {
-			await saveToDevice(await api.get<AssetDetail>(`/assets/${encodeURIComponent(id)}`));
+			await saveToDevice(await api.get(`/assets/${encodeURIComponent(id)}`));
 		} catch (error) {
 			toasts.show("Sift couldn't save the file. Try again.", { tone: 'error', failure: error });
 		}

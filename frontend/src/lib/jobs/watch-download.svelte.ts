@@ -19,7 +19,7 @@ export async function jobProgress(
 	note: string | null;
 	position: number | null;
 } | null> {
-	const page = await api.get<components['schemas']['JobsPage']>('/jobs', {
+	const page = await api.get('/jobs', {
 		query: { type, limit: 50 }
 	});
 	const job = page.jobs.find((one) => one.id === jobId);
@@ -36,7 +36,7 @@ export async function jobProgress(
 async function jobToFollow(
 	type: string
 ): Promise<{ id: string; state: string; progress: number } | null> {
-	const page = await api.get<components['schemas']['JobsPage']>('/jobs', {
+	const page = await api.get('/jobs', {
 		query: { type, limit: 50 }
 	});
 	const job = page.jobs.find((one) => !isFinished(one.state));

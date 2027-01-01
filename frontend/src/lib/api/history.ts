@@ -9,7 +9,7 @@ export async function historyOfAsset(
 	assetId: string,
 	ask: HistoryAsk = {}
 ): Promise<FileHistoryPage> {
-	return api.get<FileHistoryPage>(`/assets/${encodeURIComponent(assetId)}/history`, {
+	return api.get(`/assets/${encodeURIComponent(assetId)}/history`, {
 		query: { ...ask }
 	});
 }
@@ -26,19 +26,19 @@ export async function historyOfPerson(
 	personId: string,
 	ask: HistoryAsk = {}
 ): Promise<HistoryPage> {
-	return api.get<HistoryPage>(`/people/${encodeURIComponent(personId)}/history`, {
+	return api.get(`/people/${encodeURIComponent(personId)}/history`, {
 		query: { ...ask }
 	});
 }
 
 export async function historyOfSite(siteId: string, ask: HistoryAsk = {}): Promise<HistoryPage> {
-	return api.get<HistoryPage>(`/sites/${encodeURIComponent(siteId)}/history`, {
+	return api.get(`/sites/${encodeURIComponent(siteId)}/history`, {
 		query: { ...ask }
 	});
 }
 
 export async function historyOfTag(tagId: string, ask: HistoryAsk = {}): Promise<HistoryPage> {
-	return api.get<HistoryPage>(`/tags/${encodeURIComponent(tagId)}/history`, {
+	return api.get(`/tags/${encodeURIComponent(tagId)}/history`, {
 		query: { ...ask }
 	});
 }
@@ -47,7 +47,7 @@ export async function historyOfCollection(
 	collectionId: string,
 	ask: HistoryAsk = {}
 ): Promise<HistoryPage> {
-	return api.get<HistoryPage>(`/collections/${encodeURIComponent(collectionId)}/history`, {
+	return api.get(`/collections/${encodeURIComponent(collectionId)}/history`, {
 		query: { ...ask }
 	});
 }
@@ -56,13 +56,13 @@ export async function historyOfPhotoSet(
 	photoSetId: string,
 	ask: HistoryAsk = {}
 ): Promise<HistoryPage> {
-	return api.get<HistoryPage>(`/photo-sets/${encodeURIComponent(photoSetId)}/history`, {
+	return api.get(`/photo-sets/${encodeURIComponent(photoSetId)}/history`, {
 		query: { ...ask }
 	});
 }
 
 export async function historyOfSong(songId: string, ask: HistoryAsk = {}): Promise<HistoryPage> {
-	return api.get<HistoryPage>(`/songs/${encodeURIComponent(songId)}/history`, {
+	return api.get(`/songs/${encodeURIComponent(songId)}/history`, {
 		query: { ...ask }
 	});
 }
@@ -70,7 +70,7 @@ export async function historyOfSong(songId: string, ask: HistoryAsk = {}): Promi
 export type PressFilesPage = components['schemas']['PressFilesPage'];
 
 export async function pressFiles(eventId: string, offset: number): Promise<PressFilesPage> {
-	return api.get<PressFilesPage>(`/ledger/${encodeURIComponent(eventId)}/files`, {
+	return api.get(`/ledger/${encodeURIComponent(eventId)}/files`, {
 		query: { offset }
 	});
 }
@@ -91,7 +91,7 @@ export async function pressFilesOn(
 	eventId: string,
 	offset: number
 ): Promise<HistoryFilesPage> {
-	return api.get<HistoryFilesPage>(
+	return api.get(
 		`/${PRESSED_ON[on]}/${encodeURIComponent(id)}/history/${encodeURIComponent(eventId)}/files`,
 		{ query: { offset } }
 	);
@@ -100,10 +100,7 @@ export async function pressFilesOn(
 export async function undoDecision(
 	decisionId: string
 ): Promise<components['schemas']['UndoneView']> {
-	return api.post<components['schemas']['UndoneView']>(
-		`/workbench/decisions/${encodeURIComponent(decisionId)}/undo`,
-		{}
-	);
+	return api.post(`/workbench/decisions/${encodeURIComponent(decisionId)}/undo`, {});
 }
 
 export type UndoDoor = NonNullable<HistoryEvent['undo']>;
@@ -122,7 +119,7 @@ export async function undoAt(door: UndoDoor, line: UndoneLine): Promise<ToastWor
 async function leftBy(door: UndoDoor): Promise<ToastWords | null> {
 	const id = encodeURIComponent(door.id);
 	if (door.kind === 'move') {
-		const done = await api.post<components['schemas']['OrganizeDone']>(`/moves/${id}/undo`, {});
+		const done = await api.post(`/moves/${id}/undo`, {});
 		return done?.said ?? null;
 	}
 	if (door.kind === 'tag_rename') {
@@ -130,24 +127,15 @@ async function leftBy(door: UndoDoor): Promise<ToastWords | null> {
 		return null;
 	}
 	if (door.kind === 'photo_set_change') {
-		const done = await api.post<components['schemas']['PhotoSetUndone']>(
-			`/photo-sets/changes/${id}/undo`,
-			{}
-		);
+		const done = await api.post(`/photo-sets/changes/${id}/undo`, {});
 		return done?.said ?? null;
 	}
 	if (door.kind === 'press') {
-		const done = await api.post<components['schemas']['UndoneFoldView']>(
-			`/ledger/${id}/undo-all`,
-			{}
-		);
+		const done = await api.post(`/ledger/${id}/undo-all`, {});
 		return undoneOfRun(done.undone, done.of);
 	}
 	if (door.kind === 'recognized_run') {
-		const done = await api.post<components['schemas']['UndoneFoldView']>(
-			`/ledger/${id}/undo-run`,
-			{}
-		);
+		const done = await api.post(`/ledger/${id}/undo-run`, {});
 		return done ? undoneOfRun(done.undone, done.of) : null;
 	}
 	const done = await undoDecision(door.id);

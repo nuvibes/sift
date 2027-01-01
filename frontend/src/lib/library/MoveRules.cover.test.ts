@@ -42,6 +42,8 @@ function listing(path = '') {
 }
 const OUTSIDE = new ApiError(409, 'refused', "That folder isn't in your library.", 'target_path');
 
+const pathIn = (init: unknown) => (init as { query?: { path?: string } } | undefined)?.query?.path;
+
 const get = vi.spyOn(api, 'get');
 const post = vi.spyOn(api, 'post');
 const put = vi.spyOn(api, 'put');
@@ -113,8 +115,8 @@ beforeEach(() => {
 	rules = [rule('incoming')];
 	get
 		.mockReset()
-		.mockImplementation(async (path: string, init?: { query?: { path?: string } }) =>
-			path === '/organize/rules' ? { rules } : listing(init?.query?.path)
+		.mockImplementation(async (path, init) =>
+			path === '/organize/rules' ? { rules } : listing(pathIn(init))
 		);
 	post.mockReset().mockResolvedValue({ queued: 1 });
 	put.mockReset().mockResolvedValue(rules[0]);
@@ -227,10 +229,10 @@ describe('setting a rule', () => {
 		await draw();
 		await chooseBoth();
 		await until(() => expect(standing()).toBe('Shelf'));
-		get.mockImplementation(async (path: string, init?: { query?: { path?: string } }) => {
+		get.mockImplementation(async (path, init) => {
 			if (path === '/organize/rules') return { rules };
-			if (init?.query?.path === FROM) throw new ApiError(404, 'x', "That folder isn't there.");
-			return listing(init?.query?.path);
+			if (pathIn(init) === FROM) throw new ApiError(404, 'x', "That folder isn't there.");
+			return listing(pathIn(init));
 		});
 		backAStep();
 		await until(() => expect(words(sheet())).toContain("That folder isn't there."));

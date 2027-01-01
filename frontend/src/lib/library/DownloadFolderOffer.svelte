@@ -40,7 +40,7 @@
 
 	async function consider(root: Root): Promise<void> {
 		try {
-			const stored = await api.get<SiteOptions>('/site-options');
+			const stored = await api.get('/site-options');
 			if (stored.default.dest_folder_id) return;
 		} catch {
 			return;
@@ -66,7 +66,7 @@
 		busy = true;
 		problem = null;
 		try {
-			const made = await api.post<FolderView>('/library/folders/placed', {
+			const made = await api.post('/library/folders/placed', {
 				body: { parent_id: top.id, name: PROPOSED }
 			});
 			await api.put(`/site-options/${encodeURIComponent(EVERYTHING)}`, {

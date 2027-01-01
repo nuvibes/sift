@@ -55,7 +55,7 @@
 				() => items,
 				(query) => {
 					loading = true;
-					return api.get<components['schemas']['LinkedLedger']>('/stash-boxes/linked', {
+					return api.get('/stash-boxes/linked', {
 						query: { subject: kind, ...asked(query) }
 					});
 				},

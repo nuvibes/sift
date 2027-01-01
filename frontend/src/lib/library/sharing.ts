@@ -84,7 +84,7 @@ function pieceFor(target: ShareTarget): ToastPiece {
 }
 
 export async function fetchUsers(): Promise<ShareableUser[]> {
-	return api.get<ShareableUser[]>('/sharing/users');
+	return api.get('/sharing/users');
 }
 
 export interface SharingReason {
@@ -211,38 +211,39 @@ export async function unhide(source: VaultSource): Promise<StillHidden | void> {
 	const body = { vault: false };
 	switch (source.source_type) {
 		case 'item':
-			return api.put<void>(`/assets/${id}/vault`, { body });
+			return api.put(`/assets/${id}/vault`, { body });
 		case 'folder':
 			return setFolderVault(id, false);
 		case 'root':
-			return api.patch<StillHidden>(`/library/roots/${id}`, { body });
+			return api.patch(`/library/roots/${id}`, { body });
 		case 'collection':
-			return api.put<void>(`/collections/${id}/vault`, { body });
+			return api.put(`/collections/${id}/vault`, { body });
 		case 'tag':
-			return api.put<void>(`/tags/${id}/vault`, { body });
+			return api.put(`/tags/${id}/vault`, { body });
 		case 'site':
-			return api.put<void>(`/sites/${id}/vault`, { body });
+			return api.put(`/sites/${id}/vault`, { body });
 		case 'photo_set':
-			return api.put<void>(`/photo-sets/${id}/vault`, { body });
+			return api.put(`/photo-sets/${id}/vault`, { body });
 		case 'song':
-			return api.put<void>(`/songs/${id}/vault`, { body });
+			return api.put(`/songs/${id}/vault`, { body });
 		case 'person':
-			return api.put<void>(`/people/${id}`, {
+			await api.put(`/people/${id}`, {
 				body: { name: source.source_name ?? '', vault: false }
 			});
+			return;
 		default:
 			throw new Error("there's no such thing to unhide");
 	}
 }
 
 export async function fetchVaultSources(target: ShareTarget): Promise<VaultSource[]> {
-	return api.get<VaultSource[]>('/sharing/hidden-by', {
+	return api.get('/sharing/hidden-by', {
 		query: { object_type: target.type, object_id: target.id ?? undefined }
 	});
 }
 
 export async function fetchSources(target: ShareTarget): Promise<GrantSource[]> {
-	return api.get<GrantSource[]>('/sharing/sources', {
+	return api.get('/sharing/sources', {
 		query: { object_type: target.type, object_id: target.id ?? undefined }
 	});
 }
@@ -276,7 +277,7 @@ async function readAsked(): Promise<void> {
 		const part = all.slice(at, at + MOST_AT_ONCE);
 		const things = part.map(([{ target }]) => ({ object_type: target.type, object_id: target.id }));
 		try {
-			const found = await api.post<SharePanel[]>('/sharing/on', { body: { things } });
+			const found = await api.post('/sharing/on', { body: { things } });
 			part.forEach((same, nth) => same.forEach((one) => one.done(found[nth])));
 		} catch (error) {
 			part.forEach((same) => same.forEach((one) => one.failed(error)));
@@ -293,7 +294,7 @@ export async function grant(
 	subjectUserId: string,
 	effect: Effect
 ): Promise<GrantsNow> {
-	return api.put<GrantsNow>('/sharing', {
+	return api.put('/sharing', {
 		body: {
 			object_type: target.type,
 			object_id: target.id,
@@ -308,7 +309,7 @@ export async function revoke(
 	subjectUserId: string,
 	effect: Effect
 ): Promise<GrantsNow> {
-	return api.post<GrantsNow>('/sharing/revoke', {
+	return api.post('/sharing/revoke', {
 		body: {
 			object_type: target.type,
 			object_id: target.id,
@@ -376,7 +377,7 @@ export async function putAll(
 	if (desired !== 'private') {
 		const effect: Effect = desired === 'shared' ? 'share' : 'restrict';
 		return together(targets, (things) =>
-			api.put<SelectionAnswer>('/sharing/selection', {
+			api.put('/sharing/selection', {
 				body: { things, subject_user_id: subjectUserId, effect }
 			})
 		);
@@ -385,7 +386,7 @@ export async function putAll(
 	for (const effect of ['share', 'restrict'] as const) {
 		const holding = targets.filter((_, at) => holds(current[at] ?? [], subjectUserId, effect));
 		const sent = await together(holding, (things) =>
-			api.post<SelectionAnswer>('/sharing/selection/revoke', {
+			api.post('/sharing/selection/revoke', {
 				body: { things, subject_user_id: subjectUserId, effect }
 			})
 		);

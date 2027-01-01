@@ -45,7 +45,7 @@ export async function facesNamingIn(
 ): Promise<NamingFaces> {
 	const found: NamingFaces = { faces: 0, files: [] };
 	for (let at = 0; at < ids.length; at += MOST_PER_ASK) {
-		const page = await api.post<NamingFaces>('/faces/naming', {
+		const page = await api.post('/faces/naming', {
 			body: { person_id: personId, asset_ids: ids.slice(at, at + MOST_PER_ASK) }
 		});
 		found.faces += page.faces;

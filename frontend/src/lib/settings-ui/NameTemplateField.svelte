@@ -108,7 +108,7 @@
 	async function preview(template: string) {
 		const mine = ++asked;
 		try {
-			const shown = await api.post<components['schemas']['NamePreview']>('/site-options/preview', {
+			const shown = await api.post('/site-options/preview', {
 				body: { naming: template, scope }
 			});
 			if (mine !== asked) return;

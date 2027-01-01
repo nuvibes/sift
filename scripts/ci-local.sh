@@ -311,7 +311,7 @@ job_e2e() {
 
 _schema_regen() {
   "$UV" run python scripts/dump_openapi.py frontend/openapi.json || return 1
-  ( cd frontend && npx openapi-typescript openapi.json -o src/lib/api/schema.d.ts )
+  ( cd frontend && npm run --silent schema )
 }
 _schema_diff() {
   git diff --exit-code -- frontend/openapi.json frontend/src/lib/api/schema.d.ts

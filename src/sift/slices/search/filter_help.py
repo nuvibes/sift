@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from sift.slices.search.filter_fields import ALIASES, Field
+from sift.kernel.access.media_filters import ALIASES, Field
 from sift.slices.search.filter_parse import _OR, _as_field, _scan, _unquote
 
 

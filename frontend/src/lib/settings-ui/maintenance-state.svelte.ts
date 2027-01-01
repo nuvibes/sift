@@ -1,4 +1,4 @@
-import { api, ApiError, type ApiPath } from '$lib/api/client';
+import { api, ApiError } from '$lib/api/client';
 import { UNREACHABLE } from '$lib/shell/unreachable';
 import * as facts from '$lib/library/facts';
 import type { components } from '$lib/api/schema';
@@ -102,7 +102,7 @@ function markOf(group: Group, fileId: string): string {
 }
 
 export function fetchGroup(method: string, first: string): Promise<Group> {
-	return api.get<Group>(`/dedup/groups/${encodeURIComponent(method)}/${encodeURIComponent(first)}`);
+	return api.get(`/dedup/groups/${encodeURIComponent(method)}/${encodeURIComponent(first)}`);
 }
 
 export class Maintenance {
@@ -187,7 +187,7 @@ export class Maintenance {
 	}
 
 	async #askGroups(query: PageAsk, needsYou: boolean): Promise<components['schemas']['GroupList']> {
-		return await api.get<components['schemas']['GroupList']>('/dedup/groups', {
+		return await api.get('/dedup/groups', {
 			query: { ...asked(query), needs_you: String(needsYou) }
 		});
 	}
@@ -198,7 +198,7 @@ export class Maintenance {
 		const readAt = vault.generation;
 		if (summary.cannotFingerprint !== 1) return;
 		try {
-			const { items } = await api.get<components['schemas']['AssetPageResponse']>('/assets', {
+			const { items } = await api.get('/assets', {
 				query: { left_out: UNCOMPARED, limit: 1 }
 			});
 			const [one] = items;
@@ -230,7 +230,7 @@ export class Maintenance {
 	}
 
 	async #askReclaim(query: PageAsk): Promise<components['schemas']['ReclaimView']> {
-		return await api.get<components['schemas']['ReclaimView']>('/reclaim', {
+		return await api.get('/reclaim', {
 			query: asked(query)
 		});
 	}
@@ -304,9 +304,7 @@ export class Maintenance {
 		this.busy = true;
 		try {
 			const [method, first] = [group.method, group.files[0].id].map(encodeURIComponent);
-			const answer = await api.get<components['schemas']['GroupMissing']>(
-				`/dedup/groups/${method}/${first}/missing`
-			);
+			const answer = await api.get(`/dedup/groups/${method}/${first}/missing`);
 			return answer.missing ?? [];
 		} catch {
 			return null;
@@ -319,11 +317,14 @@ export class Maintenance {
 		return this.#pressing('/dedup/groups/dismiss', [this.markedIn(group)]);
 	}
 
-	async #pressing(where: ApiPath, marked: Marked[]): Promise<Outcome> {
+	async #pressing(
+		where: '/dedup/groups/confirm' | '/dedup/groups/dismiss',
+		marked: Marked[]
+	): Promise<Outcome> {
 		if (marked.length === 0) return NOTHING_DONE;
 		this.busy = true;
 		try {
-			const answer = await api.post<components['schemas']['GroupSettleResult']>(where, {
+			const answer = await api.post(where, {
 				body: {
 					groups: marked.map(({ group, keep }) => ({
 						ids: group.files.map((one) => one.id),
@@ -350,7 +351,7 @@ export class Maintenance {
 
 	async loadCarry(): Promise<void> {
 		try {
-			const totals = await api.get<components['schemas']['CarryTotals']>('/dedup/carry');
+			const totals = await api.get('/dedup/carry');
 			this.carry = { groups: totals.groups, files: totals.files };
 		} catch (error) {
 			[this.problem, this.failure] = [refusal(error), error];
@@ -360,7 +361,7 @@ export class Maintenance {
 	async carryEverywhere(): Promise<{ files: number } | string> {
 		this.busy = true;
 		try {
-			const done = await api.post<components['schemas']['CarryResult']>('/dedup/carry/all');
+			const done = await api.post('/dedup/carry/all');
 			await this.loadCarry();
 			return { files: done.files };
 		} catch (error) {
@@ -376,7 +377,7 @@ export class Maintenance {
 		if (releases.length === 0) return { released: 0, refused: 0, refused_copies: [] };
 		this.busy = true;
 		try {
-			const done = await api.post<components['schemas']['Released']>('/reclaim/release-many', {
+			const done = await api.post('/reclaim/release-many', {
 				body: { releases }
 			});
 			return done;

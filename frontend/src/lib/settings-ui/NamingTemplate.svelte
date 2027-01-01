@@ -47,8 +47,8 @@
 	async function readOptions(): Promise<void> {
 		try {
 			const [options, supported] = await Promise.all([
-				api.get<SiteOptions>('/site-options'),
-				api.get<SupportedSite[]>('/supported-sites')
+				api.get('/site-options'),
+				api.get('/supported-sites')
 			]);
 			if (template === storedTemplate) template = options.default.naming ?? null;
 			storedTemplate = options.default.naming ?? null;

@@ -89,7 +89,7 @@
 		void updates.readHere();
 		void (async () => {
 			try {
-				const report = await api.get<components['schemas']['VersionReport']>('/update/version');
+				const report = await api.get('/update/version');
 				version = report.version;
 			} catch {}
 		})();

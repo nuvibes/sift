@@ -7,11 +7,11 @@ export type KeptList = components['schemas']['KeptList'];
 type Created = components['schemas']['CollectionSummary'];
 
 export function readSession(recapId: string): Promise<SessionPath> {
-	return api.get<SessionPath>(`/insights/recaps/${encodeURIComponent(recapId)}/session`);
+	return api.get(`/insights/recaps/${encodeURIComponent(recapId)}/session`);
 }
 
 export function readKeep(recapId: string): Promise<KeepSheet> {
-	return api.get<KeepSheet>(`/insights/recaps/${encodeURIComponent(recapId)}/keep`);
+	return api.get(`/insights/recaps/${encodeURIComponent(recapId)}/keep`);
 }
 
 export async function keepAsCollections(
@@ -20,7 +20,7 @@ export async function keepAsCollections(
 	const kept: { id: string; name: string }[] = [];
 	for (const list of lists) {
 		if (list.kept) continue;
-		const made = await api.post<Created>('/collections', {
+		const made = await api.post('/collections', {
 			body: { name: list.name }
 		});
 		await api.post(`/collections/${encodeURIComponent(made.id)}/items`, {

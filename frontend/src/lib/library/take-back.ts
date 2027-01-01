@@ -20,7 +20,7 @@ async function movedBack(moves: readonly string[], said: string): Promise<ToastW
 	let undone = 0;
 	let why: string | null = null;
 	for (let end = moves.length; end > 0; end -= MOST_PER_WRITE) {
-		const done = await api.post<components['schemas']['MovesUndone']>('/moves/undo', {
+		const done = await api.post('/moves/undo', {
 			body: { move_ids: moves.slice(Math.max(0, end - MOST_PER_WRITE), end) }
 		});
 		undone += done.undone;

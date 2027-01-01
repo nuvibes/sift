@@ -404,7 +404,7 @@
 		if (asset === null || asset.id !== wanted) return;
 		askedAt = bellsRung();
 		try {
-			const loaded = await api.get<AssetDetail>(`/assets/${wanted}`);
+			const loaded = await api.get(`/assets/${wanted}`);
 			if (wanted !== id || asset === null || asset.id !== wanted) return;
 			if (JSON.stringify(loaded) === JSON.stringify(asset)) return;
 			asset = loaded;
@@ -440,7 +440,7 @@
 			if (held?.stale) void rereadRecord();
 		});
 		try {
-			const loaded = held?.record ?? (await api.get<AssetDetail>(`/assets/${wanted}`));
+			const loaded = held?.record ?? (await api.get(`/assets/${wanted}`));
 			if (wanted !== id) return;
 			asset = loaded;
 			onloaded?.(loaded);

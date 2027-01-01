@@ -57,7 +57,7 @@ export function usernamesBy(
 
 class Usernames {
 	async list(query: UsernameQuery = {}): Promise<UsernamePage> {
-		return await api.get<UsernamePage>('/usernames', { query: params(query) });
+		return await api.get('/usernames', { query: params(query) });
 	}
 
 	async save(
@@ -67,7 +67,7 @@ class Usernames {
 		}
 	): Promise<Username> {
 		const { replaceNumber, ...body } = changes;
-		return await api.put<Username>(`/usernames/${id}`, {
+		return await api.put(`/usernames/${id}`, {
 			body: replaceNumber ? { ...body, replace_number: true } : body
 		});
 	}
@@ -80,7 +80,7 @@ class Usernames {
 			'personId' in who
 				? { person_id: who.personId, as_alias: who.asAlias ?? true }
 				: { new_person_name: who.newPersonName, as_alias: who.asAlias ?? true };
-		return await api.post<Username>(`/usernames/${id}/person`, { body });
+		return await api.post(`/usernames/${id}/person`, { body });
 	}
 
 	async detach(id: string): Promise<void> {

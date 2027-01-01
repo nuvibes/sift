@@ -10,10 +10,11 @@ import pytest
 
 from sift.kernel.access import FACETS, FACETS_RENAMED
 from sift.kernel.access.constraints import ENTITY_FACETS
+from sift.kernel.access.media_filters import ALIASES, Field
 from sift.kernel.ingress import Reason
 from sift.kernel.jobs.failure_words import VERDICT_WORDS
 from sift.slices.download.router import DOWNLOAD_FACETS
-from sift.slices.search.filters import ALIASES, FILTERS, LEFT_OUT_WAYS, Field
+from sift.slices.search.filters import FILTERS, LEFT_OUT_WAYS
 
 pytestmark = pytest.mark.unit
 

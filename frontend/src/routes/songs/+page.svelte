@@ -159,7 +159,7 @@
 				JSON.stringify([order, narrowedBy, prefix]),
 				() => items,
 				(ask) =>
-					api.get<components['schemas']['SongList']>('/songs', {
+					api.get('/songs', {
 						query: { ...narrowedBy, prefix, anywhere: 'true', ...asked(ask), sort: order }
 					}),
 				(answer) => ({
@@ -261,10 +261,7 @@
 	async function heart(song: Song, wanted: boolean) {
 		put(song.id, { favorite: wanted, rating: song.rating ?? null });
 		try {
-			const held = await api.put<components['schemas']['SongStateView']>(
-				`/songs/${song.id}/favorite`,
-				{ body: { favorite: wanted } }
-			);
+			const held = await api.put(`/songs/${song.id}/favorite`, { body: { favorite: wanted } });
 			put(song.id, held);
 		} catch (error) {
 			put(song.id, { favorite: song.favorite ?? false, rating: song.rating ?? null });
@@ -275,10 +272,7 @@
 	async function rate(song: Song, wanted: number | null) {
 		put(song.id, { favorite: song.favorite ?? false, rating: wanted });
 		try {
-			const held = await api.put<components['schemas']['SongStateView']>(
-				`/songs/${song.id}/rating`,
-				{ body: { rating: wanted } }
-			);
+			const held = await api.put(`/songs/${song.id}/rating`, { body: { rating: wanted } });
 			put(song.id, held);
 		} catch (error) {
 			put(song.id, { favorite: song.favorite ?? false, rating: song.rating ?? null });

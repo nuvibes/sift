@@ -24,7 +24,7 @@ class CreatorArt {
 			this.#asking = null;
 		}
 		this.#asking ??= api
-			.get<components['schemas']['CreatorsWithArt']>('/creator-art')
+			.get('/creator-art')
 			.then((answer) => {
 				this.#names = new Set(answer.usernames.map((username) => username.trim().toLowerCase()));
 			})

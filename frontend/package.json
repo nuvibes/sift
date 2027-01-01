@@ -5,6 +5,7 @@
 	"license": "AGPL-3.0-or-later",
 	"repository": "github:nuvibes/sift",
 	"scripts": {
+		"schema": "openapi-typescript openapi.json --default-non-nullable=false -o src/lib/api/schema.d.ts",
 		"dev": "npm run fonts && npm run docs && vite dev",
 		"build": "npm run fonts && npm run docs && node scripts/mark_build.js began && vite build && node scripts/check_one_build.js && node scripts/mark_build.js",
 		"build:ifstale": "node scripts/build_if_stale.js",

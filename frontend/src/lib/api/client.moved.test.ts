@@ -65,7 +65,7 @@ describe('the new CSRF token', () => {
 		held[0].answer(answer(403, { 'Sift-Csrf': 'new-token' }));
 		await refused;
 
-		const next = api.post('/tags', { body: {} });
+		const next = api.post('/tags', { body: { name: 'Coast' } });
 		await asked(held, 2);
 		expect(held[1].token).toBe('new-token');
 		held[1].answer(answer(200));
@@ -117,7 +117,7 @@ describe('a request sent before the session moved', () => {
 	it('is asked only once, then treated as signed out as before', async () => {
 		const held = heldFetch();
 
-		const write = api.post('/tags', { body: {} }).catch(() => 'refused');
+		const write = api.post('/tags', { body: { name: 'Coast' } }).catch(() => 'refused');
 		await asked(held, 1);
 		const again = api.post('/auth/again', { body: { password: 'right' } });
 		await asked(held, 2);
@@ -219,7 +219,7 @@ describe('a request refused because another tab moved the session', () => {
 		]) {
 			it(`is never sent for ${other.id} as ${other.role} (${what})`, async () => {
 				const held = heldFetch();
-				const write = api.post('/tags', { body: {} }).catch((error) => error.status);
+				const write = api.post('/tags', { body: { name: 'Coast' } }).catch((error) => error.status);
 				await asked(held, 1);
 				held[0].answer(refusal());
 				await asked(held, 2);
@@ -232,7 +232,7 @@ describe('a request refused because another tab moved the session', () => {
 
 		it(`is not sent again when who it is is refused too, and that is asked once (${what})`, async () => {
 			const held = heldFetch();
-			const write = api.post('/tags', { body: {} }).catch((error) => error.status);
+			const write = api.post('/tags', { body: { name: 'Coast' } }).catch((error) => error.status);
 			await asked(held, 1);
 			held[0].answer(refusal());
 			await asked(held, 2);
@@ -244,7 +244,7 @@ describe('a request refused because another tab moved the session', () => {
 
 		it(`is sent once more and never a second time (${what})`, async () => {
 			const held = heldFetch();
-			const write = api.post('/tags', { body: {} }).catch((error) => error.status);
+			const write = api.post('/tags', { body: { name: 'Coast' } }).catch((error) => error.status);
 			await asked(held, 1);
 			held[0].answer(refusal());
 			await asked(held, 2);
@@ -273,9 +273,9 @@ describe('a request refused because another tab moved the session', () => {
 
 	it('is never sent for somebody else who signed in on this tab meanwhile', async () => {
 		const held = heldFetch();
-		const write = api.post('/tags', { body: {} }).catch(() => 'refused');
+		const write = api.post('/tags', { body: { name: 'Coast' } }).catch(() => 'refused');
 		await asked(held, 1);
-		const signIn = api.post('/auth/login', { body: {} });
+		const signIn = api.post('/auth/login', { body: { username: 'a', password: 'b' } });
 		await asked(held, 2);
 		held[1].answer(answer(200, { 'Sift-Csrf': 'theirs' }));
 		await signIn;
@@ -289,11 +289,13 @@ describe('a request refused because another tab moved the session', () => {
 
 	it('leaves a wrong password and a plain refusal as they are', async () => {
 		const held = heldFetch();
-		const wrong = api.post('/auth/unlock-secrets', { body: {} }).catch((error) => error.status);
+		const wrong = api
+			.post('/auth/unlock-secrets', { body: { password: 'b' } })
+			.catch((error) => error.status);
 		await asked(held, 1);
 		held[0].answer(answer(401));
 		await expect(wrong).resolves.toBe(401);
-		const refused = api.post('/tags', { body: {} }).catch((error) => error.status);
+		const refused = api.post('/tags', { body: { name: 'Coast' } }).catch((error) => error.status);
 		await asked(held, 2);
 		held[1].answer(answer(403));
 		await expect(refused).resolves.toBe(403);

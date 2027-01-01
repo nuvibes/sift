@@ -25,7 +25,7 @@ let asking: Promise<void> | null = null;
 
 async function ask(): Promise<void> {
 	try {
-		const assets = await api.get<components['schemas']['AssetPageResponse']>('/assets', {
+		const assets = await api.get('/assets', {
 			query: { limit: 1, counted: 'false' }
 		});
 		found.assetId = assets.items[0]?.id ?? null;
@@ -33,7 +33,7 @@ async function ask(): Promise<void> {
 		found.assetId = null;
 	}
 	try {
-		const people = await api.get<components['schemas']['PeopleList']>('/people', {
+		const people = await api.get('/people', {
 			query: { limit: 1 }
 		});
 		found.personId = people.items[0]?.id ?? null;

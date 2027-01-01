@@ -81,7 +81,7 @@
 		const mine = ++namedGeneration;
 		void (async () => {
 			try {
-				const answer = await api.get<components['schemas']['Named']>('/search/named', {
+				const answer = await api.get('/search/named', {
 					query: { q: asked }
 				});
 				if (mine !== namedGeneration) return;
@@ -121,7 +121,7 @@
 		const mine = ++heartedGeneration;
 		void (async () => {
 			try {
-				const answer = await api.get<components['schemas']['AssetPageResponse']>('/assets', {
+				const answer = await api.get('/assets', {
 					query: { q: `${asked} fav:yes`, limit: FAVOURITES, counted: 'false' }
 				});
 				if (mine !== heartedGeneration) return;

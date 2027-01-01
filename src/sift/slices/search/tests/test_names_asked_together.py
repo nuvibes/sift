@@ -9,8 +9,8 @@ import pytest
 
 from sift.kernel.access import AllOf, AnyOf, Not, Where
 from sift.kernel.access import Node as Constraint
+from sift.kernel.access.media_filters import Field
 from sift.slices.search.filter_compiler import FilterCompiler
-from sift.slices.search.filter_fields import Field
 from sift.slices.search.filters import parse
 
 _FOUND: dict[Field, dict[str, tuple[str, ...]]] = {

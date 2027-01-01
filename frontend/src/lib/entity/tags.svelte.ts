@@ -89,7 +89,7 @@ export class Tags {
 			(ask): Promise<{ items: ListedTag[]; total: number; offset: number }> => {
 				const question = { ...narrowing, prefix, anywhere: 'true', sort };
 				if (grouped) return pageByCategory(question, ask);
-				return api.get<components['schemas']['TagList']>('/tags', {
+				return api.get('/tags', {
 					query: { ...question, ...asked(ask) }
 				});
 			},
@@ -114,7 +114,7 @@ export class Tags {
 		try {
 			await reading.settle(
 				() =>
-					api.get<components['schemas']['TagList']>('/tags', {
+					api.get('/tags', {
 						query: { ...narrowing, prefix, limit, sort, ...(from === null ? { offset } : { from }) }
 					}),
 				(page) => {
@@ -136,7 +136,7 @@ export class Tags {
 		prefix = '',
 		limit = PICK_PAGE
 	): Promise<{ items: Array<Tag & InTree>; total: number }> {
-		const page = await api.get<components['schemas']['TagList']>('/tags', {
+		const page = await api.get('/tags', {
 			query: { prefix, limit, offset: 0, sort: 'name_az' }
 		});
 		const named = page.items.filter((one) => !one.locked);
@@ -144,7 +144,7 @@ export class Tags {
 	}
 
 	async create(name: string): Promise<Tag> {
-		const created = await api.post<Tag>('/tags', { body: { name } });
+		const created = await api.post('/tags', { body: { name } });
 		this.#reads.wrote();
 		this.items = [...this.items, created].sort(byUseThenName);
 		this.total += 1;
@@ -160,7 +160,7 @@ export class Tags {
 		if (existing) named(name);
 		let updated: Tag;
 		try {
-			updated = await api.put<Tag>(`/tags/${id}`, { body: { name } });
+			updated = await api.put(`/tags/${id}`, { body: { name } });
 			this.#reads.wrote();
 		} catch (error) {
 			if (existing) named(existing.name);
@@ -181,7 +181,7 @@ export class Tags {
 			parent: string;
 		}
 	): Promise<Tag> {
-		const updated = await api.put<Tag>(`/tags/${id}`, { body: record });
+		const updated = await api.put(`/tags/${id}`, { body: record });
 		this.#reads.wrote();
 		const existing = this.items.find((tag) => tag.id === id);
 		const merged = { ...updated, asset_count: existing?.asset_count ?? updated.asset_count };
@@ -190,7 +190,7 @@ export class Tags {
 	}
 
 	async remove(id: string): Promise<void> {
-		await api.del<void>(`/tags/${id}`);
+		await api.del(`/tags/${id}`);
 		this.#reads.wrote();
 		const held = this.items.length;
 		this.items = this.items.filter((tag) => tag.id !== id);
@@ -198,14 +198,14 @@ export class Tags {
 	}
 
 	async setFavorite(id: string, favorite: boolean): Promise<void> {
-		const state = await api.put<components['schemas']['TagStateView']>(`/tags/${id}/favorite`, {
+		const state = await api.put(`/tags/${id}/favorite`, {
 			body: { favorite }
 		});
 		this.#settle(id, state);
 	}
 
 	async setRating(id: string, rating: number | null): Promise<void> {
-		const state = await api.put<components['schemas']['TagStateView']>(`/tags/${id}/rating`, {
+		const state = await api.put(`/tags/${id}/rating`, {
 			body: { rating }
 		});
 		this.#settle(id, state);
@@ -217,7 +217,7 @@ export class Tags {
 		atMs: number | null = null,
 		more?: CoverMore
 	): Promise<Tag> {
-		const tag = await api.put<Tag>(`/tags/${id}/cover`, {
+		const tag = await api.put(`/tags/${id}/cover`, {
 			body: coverBody(assetId, atMs, more)
 		});
 		this.#reads.wrote();
@@ -228,7 +228,7 @@ export class Tags {
 	async uploadCover(id: string, file: File): Promise<Tag> {
 		const form = new FormData();
 		form.set('file', file);
-		const tag = await api.post<Tag>(`/tags/${id}/cover-picture`, { body: form });
+		const tag = await api.post(`/tags/${id}/cover-picture`, { body: form });
 		this.#reads.wrote();
 		this.items = this.items.map((held) => (held.id === id ? tag : held));
 		return tag;
@@ -248,7 +248,7 @@ export class Tags {
 		const receipts: string[] = [];
 		let tag: TagsAssigned['tag'];
 		const done = await overFiles(files, async (asked) => {
-			const answer = await api.post<TagsAnswer>('/assets/tags', {
+			const answer = await api.post('/assets/tags', {
 				body: {
 					...asked,
 					tag_ids: tag ? [...tagIds, tag.id] : tagIds,
@@ -271,7 +271,7 @@ export class Tags {
 	}
 
 	async one(id: string): Promise<Tag> {
-		return api.get<Tag>(`/tags/${id}`);
+		return api.get(`/tags/${id}`);
 	}
 
 	byId(id: string): Tag | undefined {

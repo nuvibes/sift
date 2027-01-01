@@ -265,7 +265,7 @@ class DeleteFollower {
 
 	async #ask(one: Followed): Promise<void> {
 		if (ENDED.includes(one.state)) return;
-		const answer = await api.post<DeleteProgress>('/assets/delete/progress', {
+		const answer = await api.post('/assets/delete/progress', {
 			body: { job_id: one.jobId, asset_ids: [...one.pending] }
 		});
 		const gone = answer.gone.filter((id) => one.pending.has(id));
@@ -338,7 +338,7 @@ export class AssetActions<Item extends Actionable> {
 			this.#around.setState?.(one.id, { favorite: wanted, rating: one.rating });
 		}
 		const done = await overChunks(ids, (chunk) =>
-			api.post<BulkWriteDone>('/assets/favorite', { body: { asset_ids: chunk, favorite: wanted } })
+			api.post('/assets/favorite', { body: { asset_ids: chunk, favorite: wanted } })
 		);
 		if (done.skipped > 0) {
 			for (const one of before) {
@@ -393,7 +393,7 @@ export class AssetActions<Item extends Actionable> {
 			},
 			set: (id, wanted) => api.put(`/assets/${id}/vault`, { body: { vault: wanted } }),
 			setMany: inParts((wanted, vault) =>
-				api.post<FilesHidden>('/assets/vault', { body: { asset_ids: wanted, vault } })
+				api.post('/assets/vault', { body: { asset_ids: wanted, vault } })
 			),
 			forget: leaves ? (id) => this.#around.forget?.(id) : undefined,
 			restore: () => this.#readBack(),
@@ -439,7 +439,7 @@ export class AssetActions<Item extends Actionable> {
 		try {
 			for (let at = 0; at < wanted.length; at += MOST_IN_ONE_PRESS) {
 				const chunk = wanted.slice(at, at + MOST_IN_ONE_PRESS);
-				const one = await api.post<DeleteDone>('/assets/delete', {
+				const one = await api.post('/assets/delete', {
 					body: { asset_ids: chunk, mode }
 				});
 				if (one.job_id) tasks.push({ jobId: one.job_id, ids: chunk });
@@ -517,7 +517,7 @@ export class AssetActions<Item extends Actionable> {
 			this.#around.setState?.(one.id, { favorite: one.favorite, rating });
 		}
 		const done = await overChunks(ids, (chunk) =>
-			api.post<BulkWriteDone>('/assets/rating', { body: { asset_ids: chunk, rating } })
+			api.post('/assets/rating', { body: { asset_ids: chunk, rating } })
 		);
 		if (done.skipped > 0) {
 			for (const one of before) {
@@ -702,7 +702,7 @@ export class AssetActions<Item extends Actionable> {
 		const left: FileLeft[] = [];
 		const moves: string[] = [];
 		const done = await overChunks(ids, async (chunk) => {
-			const answer = await api.post<components['schemas']['MoveManyDone']>('/assets/move', {
+			const answer = await api.post('/assets/move', {
 				body: { asset_ids: chunk, folder_id: folderId, ...copy }
 			});
 			queued += answer.queued;

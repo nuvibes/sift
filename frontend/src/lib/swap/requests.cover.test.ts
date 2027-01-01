@@ -74,7 +74,7 @@ describe('the lists', () => {
 
 	it('of guests who were sent files is at least a page, and read on past what one answer holds', async () => {
 		get.mockImplementation(async (_path, options) => ({
-			items: [{ guest_id: `g${options?.query?.offset}` }],
+			items: [{ guest_id: `g${(options?.query as { offset?: number } | undefined)?.offset}` }],
 			total: 260
 		}));
 		for (const wanted of [0, 45]) await guestsSent(wanted);

@@ -29,17 +29,17 @@ export const USERS_HREF = '/settings/users';
 const REQUESTS_A_PAGE = 20;
 
 export function askForSwap(assetIds: string[], things: AskedThing[] = []): Promise<MySwapRequest> {
-	return api.post<MySwapRequest>('/swap/requests', { body: { asset_ids: assetIds, things } });
+	return api.post('/swap/requests', { body: { asset_ids: assetIds, things } });
 }
 
 function pageOf<T>(
-	path: Parameters<typeof api.get>[0],
+	read: (query: { limit: number; offset: number }) => Promise<RequestPage<T>>,
 	keyOf: (row: T) => string,
 	wanted: number,
 	holding?: string
 ): Promise<RequestPage<T>> {
 	return readTo(
-		(offset, limit) => api.get<RequestPage<T>>(path, { query: { limit, offset } }),
+		(offset, limit) => read({ limit, offset }),
 		keyOf,
 		Math.max(REQUESTS_A_PAGE, wanted),
 		{ holding }
@@ -47,35 +47,49 @@ function pageOf<T>(
 }
 
 export function myRequests(wanted = 0, holding?: string): Promise<RequestPage<MySwapRequest>> {
-	return pageOf<MySwapRequest>('/swap/requests/mine', (one) => one.id, wanted, holding);
+	return pageOf<MySwapRequest>(
+		(query) => api.get('/swap/requests/mine', { query }),
+		(one) => one.id,
+		wanted,
+		holding
+	);
 }
 
 export function filesOfRequest(id: string, offset: number): Promise<RequestedFiles> {
-	return api.get<RequestedFiles>(`/swap/requests/${encodeURIComponent(id)}/files`, {
+	return api.get(`/swap/requests/${encodeURIComponent(id)}/files`, {
 		query: { offset }
 	});
 }
 
 export function sentBefore(id: string, offset: number): Promise<SentFiles> {
-	return api.get<SentFiles>(`/swap/requests/${encodeURIComponent(id)}/sent`, {
+	return api.get(`/swap/requests/${encodeURIComponent(id)}/sent`, {
 		query: { offset }
 	});
 }
 
 export function guestsSent(wanted = 0): Promise<RequestPage<GuestSent>> {
-	return pageOf<GuestSent>('/swap/sent', (one) => one.guest_id, wanted);
+	return pageOf<GuestSent>(
+		(query) => api.get('/swap/sent', { query }),
+		(one) => one.guest_id,
+		wanted
+	);
 }
 
 export function sentToGuest(guestId: string, offset: number): Promise<SentFiles> {
-	return api.get<SentFiles>(`/swap/sent/${encodeURIComponent(guestId)}`, { query: { offset } });
+	return api.get(`/swap/sent/${encodeURIComponent(guestId)}`, { query: { offset } });
 }
 
 export function withdrawRequest(id: string): Promise<void> {
-	return api.post<void>(`/swap/requests/${encodeURIComponent(id)}/withdraw`);
+	return api.post(`/swap/requests/${encodeURIComponent(id)}/withdraw`);
 }
 
 export function everyRequest(wanted = 0, holding?: string): Promise<RequestPage<SwapRequestRow>> {
-	return pageOf<SwapRequestRow>('/swap/requests', (one) => one.id, wanted, holding);
+	return pageOf<SwapRequestRow>(
+		(query) => api.get('/swap/requests', { query }),
+		(one) => one.id,
+		wanted,
+		holding
+	);
 }
 
 export function approveRequest(
@@ -83,17 +97,17 @@ export function approveRequest(
 	tunnelId: string,
 	sendAgain = false
 ): Promise<SwapRequestRow> {
-	return api.post<SwapRequestRow>(`/swap/requests/${encodeURIComponent(id)}/approve`, {
+	return api.post(`/swap/requests/${encodeURIComponent(id)}/approve`, {
 		body: { tunnel_id: tunnelId, send_again: sendAgain }
 	});
 }
 
 export function declineRequest(id: string): Promise<void> {
-	return api.post<void>(`/swap/requests/${encodeURIComponent(id)}/decline`);
+	return api.post(`/swap/requests/${encodeURIComponent(id)}/decline`);
 }
 
 export function undoDecline(id: string): Promise<void> {
-	return api.post<void>(`/swap/requests/${encodeURIComponent(id)}/decline/undo`);
+	return api.post(`/swap/requests/${encodeURIComponent(id)}/decline/undo`);
 }
 
 const files = (n: number) => `${counted(n)} files`;

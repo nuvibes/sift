@@ -18,8 +18,7 @@ function eachOf(request: CompressRequest): CompressRequest[] {
 
 export async function preflight(request: CompressRequest): Promise<Preflight> {
 	const answers: Preflight[] = [];
-	for (const body of eachOf(request))
-		answers.push(await api.post<Preflight>('/compress/preflight', { body }));
+	for (const body of eachOf(request)) answers.push(await api.post('/compress/preflight', { body }));
 	return answers.reduce((one, next) => ({
 		target_bytes: one.target_bytes,
 		files: [...one.files, ...next.files],
@@ -39,7 +38,7 @@ export async function start(
 	let sent = 0;
 	for (const body of eachOf(request)) {
 		try {
-			const answer = await api.post<CompressStarted>('/compress', { body });
+			const answer = await api.post('/compress', { body });
 			done.started += answer.started;
 			done.skipped += answer.skipped;
 		} catch (failure) {
@@ -54,7 +53,7 @@ export async function start(
 export type SampleStarted = components['schemas']['SampleStarted'];
 
 export async function sample(assetId: string, request: CompressRequest): Promise<SampleStarted> {
-	return api.post<SampleStarted>(`/assets/${encodeURIComponent(assetId)}/compress/sample`, {
+	return api.post(`/assets/${encodeURIComponent(assetId)}/compress/sample`, {
 		body: request
 	});
 }

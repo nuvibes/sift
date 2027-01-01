@@ -99,13 +99,13 @@ export class Held {
 export const heldBoard = new Held();
 
 export async function board(only?: readonly string[]): Promise<Board> {
-	return only ? api.get<Board>('/workbench', { query: { only } }) : api.get<Board>('/workbench');
+	return only ? api.get('/workbench', { query: { only } }) : api.get('/workbench');
 }
 
 export type Undone = components['schemas']['UndoneView'];
 
 export async function undo(id: string): Promise<Undone> {
-	return api.post<Undone>(`/workbench/decisions/${encodeURIComponent(id)}/undo`, {});
+	return api.post(`/workbench/decisions/${encodeURIComponent(id)}/undo`, {});
 }
 
 export function undoneLine(answer: Undone, whole: string, none: string): ToastWords {

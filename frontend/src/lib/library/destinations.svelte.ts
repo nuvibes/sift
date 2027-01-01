@@ -132,7 +132,7 @@ export class Destinations {
 
 	async #loadDefault(): Promise<void> {
 		try {
-			const answer = await api.get<SiteOptions>('/site-options');
+			const answer = await api.get('/site-options');
 			stored.folderId = answer.default.dest_folder_id ?? null;
 			stored.sites = answer.sites.filter((site) => site.dest_folder_id).map((site) => site.scope);
 		} catch {

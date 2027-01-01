@@ -28,11 +28,11 @@ type GroupGone = components['schemas']['GroupGone'];
 export const GROUP_NAME_MAX = 60;
 
 export function fetchGroups(): Promise<GuestGroup[]> {
-	return api.get<GuestGroup[]>('/sharing/groups');
+	return api.get('/sharing/groups');
 }
 
 export function fetchGroup(id: string): Promise<GroupDetail> {
-	return api.get<GroupDetail>(`/sharing/groups/${encodeURIComponent(id)}`);
+	return api.get(`/sharing/groups/${encodeURIComponent(id)}`);
 }
 
 export function fetchGroupThings(
@@ -41,21 +41,21 @@ export function fetchGroupThings(
 	limit: number,
 	offset: number
 ): Promise<GroupThings> {
-	return api.get<GroupThings>(`/sharing/groups/${encodeURIComponent(id)}/${which}`, {
+	return api.get(`/sharing/groups/${encodeURIComponent(id)}/${which}`, {
 		query: { limit, offset }
 	});
 }
 
 export function createGroup(name: string): Promise<GuestGroup> {
-	return api.post<GuestGroup>('/sharing/groups', { body: { name } });
+	return api.post('/sharing/groups', { body: { name } });
 }
 
 export function renameGroup(id: string, name: string): Promise<GroupDetail> {
-	return api.put<GroupDetail>(`/sharing/groups/${encodeURIComponent(id)}`, { body: { name } });
+	return api.put(`/sharing/groups/${encodeURIComponent(id)}`, { body: { name } });
 }
 
 export function removeGroup(id: string): Promise<GroupGone> {
-	return api.del<GroupGone>(`/sharing/groups/${encodeURIComponent(id)}`);
+	return api.del(`/sharing/groups/${encodeURIComponent(id)}`);
 }
 
 export function withTask(said: ToastPiece[]): ToastPiece[] {
@@ -81,32 +81,28 @@ export function membershipSaid(
 }
 
 export function addToGroup(id: string, userIds: string[]): Promise<GroupMembersNow> {
-	return api.put<GroupMembersNow>(`/sharing/groups/${encodeURIComponent(id)}/members`, {
+	return api.put(`/sharing/groups/${encodeURIComponent(id)}/members`, {
 		body: { user_ids: userIds }
 	});
 }
 
 export function takeOutOfGroup(id: string, userId: string): Promise<GroupMembersNow> {
-	return api.del<GroupMembersNow>(
-		`/sharing/groups/${encodeURIComponent(id)}/members/${encodeURIComponent(userId)}`
-	);
+	return api.del(`/sharing/groups/${encodeURIComponent(id)}/members/${encodeURIComponent(userId)}`);
 }
 
 export async function fetchGroupGrants(target: ShareTarget): Promise<GroupGrant[]> {
 	return (await panelOf(target)).groups;
 }
 
-function write(path: '/sharing/groups/grants' | '/sharing/groups/grants/revoke') {
-	return (target: ShareTarget, groupId: string, effect: Effect) => {
-		const body = { group_id: groupId, object_type: target.type, object_id: target.id, effect };
-		return path.endsWith('revoke')
-			? api.post<SharePanelNow>(path, { body })
-			: api.put<SharePanelNow>(path, { body });
-	};
-}
+const grantOf = (target: ShareTarget, groupId: string, effect: Effect) => ({
+	body: { group_id: groupId, object_type: target.type, object_id: target.id, effect }
+});
 
-const give = write('/sharing/groups/grants');
-const takeBack = write('/sharing/groups/grants/revoke');
+const give = (target: ShareTarget, groupId: string, effect: Effect) =>
+	api.put('/sharing/groups/grants', grantOf(target, groupId, effect));
+
+const takeBack = (target: ShareTarget, groupId: string, effect: Effect) =>
+	api.post('/sharing/groups/grants/revoke', grantOf(target, groupId, effect));
 
 function groupStandingOf(grants: GroupGrant[], groupId: string): Standing {
 	const held = grants.filter((one) => one.group_id === groupId);
@@ -145,7 +141,7 @@ export async function putGroupAll(
 	if (desired !== 'private') {
 		const effect: Effect = desired === 'shared' ? 'share' : 'restrict';
 		return together(targets, (things) =>
-			api.put<SelectionAnswer>('/sharing/groups/grants/selection', {
+			api.put('/sharing/groups/grants/selection', {
 				body: { group_id: groupId, things, effect }
 			})
 		);
@@ -156,7 +152,7 @@ export async function putGroupAll(
 			(current[at] ?? []).some((one) => one.group_id === groupId && one.effect === effect)
 		);
 		const sent = await together(holding, (things) =>
-			api.post<SelectionAnswer>('/sharing/groups/grants/selection/revoke', {
+			api.post('/sharing/groups/grants/selection/revoke', {
 				body: { group_id: groupId, things, effect }
 			})
 		);

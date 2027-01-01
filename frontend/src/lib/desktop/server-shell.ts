@@ -1,4 +1,4 @@
-import { ApiError, api, type ApiPath } from '$lib/api/client';
+import { ApiError, api } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
 import { bridge } from '$lib/bridge';
 import { serverBootId } from '$lib/shell/health';
@@ -25,17 +25,17 @@ function naming<O extends object>(options: O, device: string | null): O {
 	return device ? { ...options, query: { device } } : options;
 }
 
-async function adminRead<T>(path: ApiPath): Promise<T | null> {
+async function adminRead<T>(read: () => Promise<T>): Promise<T | null> {
 	if (session.viewer && !session.isAdmin) return null;
 	try {
-		return await api.get<T>(path);
+		return await read();
 	} catch {
 		return null;
 	}
 }
 
 export function readServerDesktop(): Promise<ServerDesktop | null> {
-	return adminRead<ServerDesktop>('/desktop');
+	return adminRead(() => api.get('/desktop'));
 }
 
 export function offersServer(desk: ServerDesktop | null): desk is ServerDesktop {
@@ -47,21 +47,15 @@ export function reachesServer(desk: ServerDesktop | null): desk is ServerDesktop
 }
 
 export async function setServerStartsWithWindows(on: boolean): Promise<ServerDesktop> {
-	return api.put<ServerDesktop>(
-		'/desktop/start-with-windows',
-		naming({ body: { on } }, await thisDevice())
-	);
+	return api.put('/desktop/start-with-windows', naming({ body: { on } }, await thisDevice()));
 }
 
 export function readServerFirewall(): Promise<ServerFirewall | null> {
-	return adminRead<ServerFirewall>('/desktop/firewall');
+	return adminRead(() => api.get('/desktop/firewall'));
 }
 
 export async function openServerFirewall(scope: 'private' | 'any'): Promise<ServerFirewall> {
-	return api.post<ServerFirewall>(
-		'/desktop/firewall',
-		naming({ body: { scope } }, await thisDevice())
-	);
+	return api.post('/desktop/firewall', naming({ body: { scope } }, await thisDevice()));
 }
 
 type RestartOutcome = { ok: true } | { ok: false; problem: string };
@@ -113,37 +107,32 @@ export async function actThere(
 }
 
 export async function setServerSharing(on: boolean): Promise<ServerTaken> {
-	return api.put<ServerTaken>('/desktop/sharing', naming({ body: { on } }, await thisDevice()));
+	return api.put('/desktop/sharing', naming({ body: { on } }, await thisDevice()));
 }
 
 export function readServerStorage(): Promise<ServerStorage | null> {
-	return adminRead<ServerStorage>('/desktop/storage');
+	return adminRead(() => api.get('/desktop/storage'));
 }
 
 export async function moveServerStorage(folder: string): Promise<ServerTaken> {
-	return api.post<ServerTaken>(
-		'/desktop/storage/move',
-		naming({ body: { folder } }, await thisDevice())
-	);
+	return api.post('/desktop/storage/move', naming({ body: { folder } }, await thisDevice()));
 }
 
 export async function updateServer(): Promise<ServerUpdate> {
 	const device = await thisDevice();
-	return device
-		? api.post<ServerUpdate>('/desktop/update', { query: { device } })
-		: api.post<ServerUpdate>('/desktop/update');
+	return device ? api.post('/desktop/update', { query: { device } }) : api.post('/desktop/update');
 }
 
 export function readServerAppLog(lines: number): Promise<ServerAppLog> {
-	return api.get<ServerAppLog>('/desktop/log', { query: { lines: String(lines) } });
+	return api.get('/desktop/log', { query: { lines: String(lines) } });
 }
 
 export function readServerLibraries(): Promise<ServerLibraries | null> {
-	return adminRead<ServerLibraries>('/desktop/libraries');
+	return adminRead(() => api.get('/desktop/libraries'));
 }
 
 export async function openServerLibrary(dataDir: string): Promise<ServerTaken> {
-	return api.post<ServerTaken>(
+	return api.post(
 		'/desktop/libraries/open',
 		naming({ body: { data_dir: dataDir } }, await thisDevice())
 	);

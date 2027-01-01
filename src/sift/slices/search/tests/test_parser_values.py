@@ -6,13 +6,13 @@ import pytest
 
 from sift.kernel.access import AllOf, AnyOf, Not, Role, Viewer, Where
 from sift.kernel.access.constraints import same_music_where
+from sift.kernel.access.media_filters import Field
 from sift.slices.search.filter_compiler import FilterCompiler
 from sift.slices.search.filters import (
     ENTITY_FIELDS,
     MAX_NUMBER,
     OFFERED_VALUES,
     SUGGESTED_FIELDS,
-    Field,
     FilterHelp,
     Negated,
     Op,

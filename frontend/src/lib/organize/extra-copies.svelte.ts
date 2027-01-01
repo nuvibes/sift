@@ -104,7 +104,7 @@ export class ExtraCopies {
 		try {
 			const { items, view } = await readTo(
 				async (offset, limit) => {
-					const view = await api.get<ExtraCopiesView>('/reclaim/automatic', {
+					const view = await api.get('/reclaim/automatic', {
 						query: { offset, limit }
 					});
 					return { items: view.left, total: view.left_total, view };
@@ -126,7 +126,7 @@ export class ExtraCopies {
 			const total: ExtraCopiesCount = { copies: 0, files: 0, size_bytes: 0, after: null };
 			let after = '';
 			for (;;) {
-				const page = await api.get<ExtraCopiesCount>('/reclaim/automatic/count', {
+				const page = await api.get('/reclaim/automatic/count', {
 					query: { after }
 				});
 				total.copies += page.copies;

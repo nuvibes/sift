@@ -13,6 +13,7 @@ from sift.kernel.settings_registry import Scope, get_registered
 from sift.kernel.wire import Wire
 from sift.kernel.wiring import ON_SETTINGS_CHANGED, part_of, part_or_none
 from sift.slices.auth import csrf_protect, current_viewer, recent_password
+from sift.slices.settings_hub.answer import SettingsAnswer
 from sift.slices.settings_hub.service import (
     SERVICE,
     SettingsService,
@@ -33,7 +34,7 @@ class SettingsUpdate(Wire):
     values: dict[str, Any] = Field(default_factory=dict)
 
 
-@router.get("")
+@router.get("", response_model=SettingsAnswer)
 async def read_settings(
     viewer: Annotated[Viewer, Depends(current_viewer)],
     service: Annotated[SettingsService, Depends(_service)],

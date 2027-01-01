@@ -92,7 +92,7 @@
 		try {
 			const { items, total } = await readTo(
 				async (offset, limit) => {
-					const page = await api.get<WaitingPage>('/stash-migration/waiting', {
+					const page = await api.get('/stash-migration/waiting', {
 						query: { offset, limit }
 					});
 					return { items: page.rows, total: page.total };
@@ -122,7 +122,7 @@
 	const importing = new DownloadWatch(
 		STASH_JOB,
 		async () => {
-			read = await api.get<StashRead | null>('/stash-migration').catch(() => read);
+			read = await api.get('/stash-migration').catch(() => read);
 			return read?.ran ? '' : COPY.finished;
 		},
 		COPY.lost
@@ -137,7 +137,7 @@
 	onMount(() => {
 		void (async () => {
 			try {
-				read = await api.get<StashRead | null>('/stash-migration');
+				read = await api.get('/stash-migration');
 				namedBy(read);
 			} catch {}
 			await importing.resume();
@@ -147,7 +147,7 @@
 	whenChanged(settingChanges, () => {
 		void (async () => {
 			try {
-				read = await api.get<StashRead | null>('/stash-migration');
+				read = await api.get('/stash-migration');
 			} catch {}
 		})();
 	});
@@ -228,7 +228,7 @@
 		naming = false;
 		if (given !== undefined) await grants.ensure(given);
 		try {
-			read = await api.post<StashRead>('/stash-migration/read', { body: { path: chosen } });
+			read = await api.post('/stash-migration/read', { body: { path: chosen } });
 			asking = false;
 		} catch (error) {
 			problem = said(error, COPY.cannotRead);
@@ -240,10 +240,7 @@
 	async function bringIn() {
 		problem = null;
 		try {
-			const started = await api.post<components['schemas']['StashRunStarted']>(
-				'/stash-migration/run',
-				{ body: chosen() }
-			);
+			const started = await api.post('/stash-migration/run', { body: chosen() });
 			importing.follow(started.job_id);
 			asking = false;
 		} catch (error) {
@@ -258,7 +255,7 @@
 		creating = true;
 		const before = await serverBootId();
 		try {
-			await api.post<components['schemas']['StashSwitch']>('/stash-migration/new-library', {
+			await api.post('/stash-migration/new-library', {
 				body: { name, ...chosen() }
 			});
 		} catch (error) {

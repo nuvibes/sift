@@ -9,7 +9,7 @@ export type Song = components['schemas']['SongSummary'];
 
 class Songs {
 	async choices(prefix = '', limit = PICK_PAGE): Promise<{ items: Song[]; total: number }> {
-		const page = await api.get<components['schemas']['SongList']>('/songs', {
+		const page = await api.get('/songs', {
 			query: { prefix, anywhere: 'true', limit, offset: 0, sort: 'name_az' }
 		});
 		const named = page.items.filter((one) => !one.locked);
@@ -17,7 +17,7 @@ class Songs {
 	}
 
 	async one(id: string): Promise<Song> {
-		return api.get<Song>(`/songs/${encodeURIComponent(id)}`);
+		return api.get(`/songs/${encodeURIComponent(id)}`);
 	}
 
 	async several(ids: string[]): Promise<Song[]> {
@@ -25,12 +25,12 @@ class Songs {
 	}
 
 	async create(name: string): Promise<Song> {
-		return api.post<Song>('/songs', { body: { name } });
+		return api.post('/songs', { body: { name } });
 	}
 
 	async add(id: string, files: Files): Promise<FilesWritten> {
 		const done = await overFiles(files, (asked) =>
-			api.post<FilesAdded>(`/songs/${encodeURIComponent(id)}/files`, {
+			api.post(`/songs/${encodeURIComponent(id)}/files`, {
 				body: asked
 			})
 		);
@@ -40,7 +40,7 @@ class Songs {
 
 	async remove(id: string, files: Files): Promise<FilesWritten> {
 		const done = await overFiles(files, (asked) =>
-			api.post<FilesWritten>(`/songs/${encodeURIComponent(id)}/files`, {
+			api.post(`/songs/${encodeURIComponent(id)}/files`, {
 				query: { remove: true },
 				body: asked
 			})

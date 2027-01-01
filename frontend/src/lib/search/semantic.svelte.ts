@@ -14,15 +14,15 @@ interface JobStarted {
 export type IndexRemoved = components['schemas']['IndexRemoved'];
 
 export function semanticStatus(): Promise<SemanticStatus> {
-	return api.get<SemanticStatus>('/semantic/status');
+	return api.get('/semantic/status');
 }
 
 export function fetchSemanticModels(again = false): Promise<JobStarted> {
-	return api.post<JobStarted>('/semantic/models/fetch', again ? { query: { again: true } } : {});
+	return api.post('/semantic/models/fetch', again ? { query: { again: true } } : {});
 }
 
 export function removeSemanticIndex(): Promise<IndexRemoved> {
-	return api.del<IndexRemoved>('/semantic/index');
+	return api.del('/semantic/index');
 }
 
 export type SemanticSwitch = components['schemas']['SemanticSwitch'];
@@ -36,15 +36,15 @@ export function semanticHeldBack(
 }
 
 export function startSemanticSwitch(): Promise<SwitchStarted> {
-	return api.post<SwitchStarted>('/semantic/switch');
+	return api.post('/semantic/switch');
 }
 
 export function switchSemanticNow(): Promise<SwitchStarted> {
-	return api.post<SwitchStarted>('/semantic/switch/now');
+	return api.post('/semantic/switch/now');
 }
 
 export function stopSemanticSwitch(): Promise<SwitchStarted> {
-	return api.del<SwitchStarted>('/semantic/switch');
+	return api.del('/semantic/switch');
 }
 
 export const FETCHING_MODELS = 'semantic_fetch_models';
@@ -54,13 +54,13 @@ export type SimilarItem = components['schemas']['SimilarItem'];
 export type SimilarPage = components['schemas']['SimilarPage'];
 
 export function findSimilar(assetId: string, signal?: AbortSignal): Promise<SimilarPage> {
-	return api.get<SimilarPage>(`/assets/${encodeURIComponent(assetId)}/similar`, { signal });
+	return api.get(`/assets/${encodeURIComponent(assetId)}/similar`, { signal });
 }
 
 export type SemanticCoverage = components['schemas']['SemanticCoverage'];
 
 export function semanticCoverage(): Promise<SemanticCoverage> {
-	return api.get<SemanticCoverage>('/semantic/coverage');
+	return api.get('/semantic/coverage');
 }
 
 export type SemanticAvailable = components['schemas']['SemanticAvailable'];
@@ -70,5 +70,5 @@ export function prepareByLook(): void {
 }
 
 export function semanticAvailable(): Promise<SemanticAvailable> {
-	return api.get<SemanticAvailable>('/semantic/available');
+	return api.get('/semantic/available');
 }

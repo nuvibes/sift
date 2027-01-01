@@ -16,9 +16,7 @@ type Asked = Pick<FingerprintOffer, 'name'> & Partial<FingerprintOffer>;
 
 export async function fingerprintOffers(): Promise<Map<string, FingerprintOffer>> {
 	try {
-		const answer = await api.get<components['schemas']['FingerprintOffers']>(
-			'/faces/fingerprints/offers'
-		);
+		const answer = await api.get('/faces/fingerprints/offers');
 		return new Map(answer.items.map((offer) => [offer.pile_id, offer]));
 	} catch {
 		return new Map();
@@ -28,7 +26,7 @@ export async function fingerprintOffers(): Promise<Map<string, FingerprintOffer>
 export type WaitingFingerprints = components['schemas']['WaitingFingerprints'];
 
 export async function waitingFingerprints(): Promise<WaitingFingerprints> {
-	return api.get<WaitingFingerprints>('/faces/fingerprints/waiting');
+	return api.get('/faces/fingerprints/waiting');
 }
 
 export async function removeWaitingFingerprints(entryId: string): Promise<void> {
@@ -41,7 +39,7 @@ export async function makePersonFromFingerprints(
 	entryId: string,
 	answer?: FingerprintsAnswer
 ): Promise<string> {
-	const made = await api.post<components['schemas']['MadeFromFingerprints']>(
+	const made = await api.post(
 		`/faces/fingerprints/${encodeURIComponent(entryId)}/person`,
 		...(answer ? [{ body: answer }] : [])
 	);

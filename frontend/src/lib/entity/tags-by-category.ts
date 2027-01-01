@@ -21,10 +21,10 @@ export async function pageByCategory(
 ): Promise<{ items: ListedTag[]; total: number; offset: number }> {
 	const { sort: _sort, ...filters } = question;
 	const [facets, all] = await Promise.all([
-		api.get<Facets>('/tags/facets', {
+		api.get('/tags/facets', {
 			query: { ...filters, facet: 'category', limit: MOST_CATEGORIES }
 		}),
-		api.get<List>('/tags', { query: { ...question, limit: 1, offset: 0 } })
+		api.get('/tags', { query: { ...question, limit: 1, offset: 0 } })
 	]);
 	const offset = 'from' in page ? (page.near ?? 0) : page.offset;
 	const categories = facets.values
@@ -36,7 +36,7 @@ export async function pageByCategory(
 		}))
 		.sort((one, other) => one.label.localeCompare(other.label));
 	if (categories.length === 0) {
-		const plain = await api.get<List>('/tags', {
+		const plain = await api.get('/tags', {
 			query: { ...question, ...asked({ limit: page.limit, offset }) }
 		});
 		return { items: plain.items, total: plain.total, offset: plain.offset };
@@ -59,7 +59,7 @@ export async function pageByCategory(
 		if (limit <= 0) continue;
 		reads.push(
 			api
-				.get<List>('/tags', { query: { ...question, category, limit, offset: from } })
+				.get('/tags', { query: { ...question, category, limit, offset: from } })
 				.then((answer) => answer.items.map((tag) => ({ ...tag, category_group: label })))
 		);
 	}

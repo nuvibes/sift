@@ -32,7 +32,7 @@ export type SwapStarted = components['schemas']['SwapStarted'];
 export type SwapAgain = components['schemas']['SwapAgain'];
 
 export function swapAgainOf(device: string): Promise<SwapAgain> {
-	return api.get<SwapAgain>(`/swap/partners/${encodeURIComponent(device)}/again`);
+	return api.get(`/swap/partners/${encodeURIComponent(device)}/again`);
 }
 
 export function againReady(again: SwapAgain): again is SwapAgain & { tunnel_id: string } {
@@ -69,7 +69,7 @@ export function startSwap(
 	const only = forDevice ? { for_device: forDevice } : {};
 	const how =
 		way === 'receive' ? { receive: true, chosen: [] } : way === 'exchange' ? { two_way: true } : {};
-	return api.post<SwapStarted>('/swap/start', {
+	return api.post('/swap/start', {
 		body: { chosen, tunnel_id: tunnelId, share_boxes: shareBoxes, ...takes, ...how, ...only }
 	});
 }
@@ -81,7 +81,7 @@ export function defaultCannotHost(name: string, instead: string): string {
 }
 
 export function joinSwap(token: string, folderId: string, tunnelId: string): Promise<SwapJoined> {
-	return api.post<SwapJoined>('/swap/join', {
+	return api.post('/swap/join', {
 		body: { token: tokenFrom(token), dest_folder_id: folderId, tunnel_id: tunnelId }
 	});
 }
@@ -89,7 +89,7 @@ export function joinSwap(token: string, folderId: string, tunnelId: string): Pro
 export type SwapWeight = components['schemas']['SwapWeight'];
 
 export function weighPicks(chosen: Chosen[]): Promise<SwapWeight> {
-	return api.post<SwapWeight>('/swap/weigh', { body: { chosen } });
+	return api.post('/swap/weigh', { body: { chosen } });
 }
 
 export function weighAnswer(
@@ -99,7 +99,7 @@ export function weighAnswer(
 	skippedGroups: readonly string[] = [],
 	ticked: readonly string[] = []
 ): Promise<SwapWeight> {
-	return api.post<SwapWeight>(`/swap/sessions/${encodeURIComponent(id)}/weigh`, {
+	return api.post(`/swap/sessions/${encodeURIComponent(id)}/weigh`, {
 		body: answerBody(skipped, unticked, skippedGroups, ticked)
 	});
 }
@@ -121,7 +121,7 @@ export function groupFiles(
 	offset = 0,
 	limit = GROUP_PAGE
 ): Promise<GroupFiles> {
-	return api.get<GroupFiles>(
+	return api.get(
 		`/swap/sessions/${encodeURIComponent(id)}/groups/${encodeURIComponent(key)}/files`,
 		{ query: { offset, limit } }
 	);
@@ -130,25 +130,25 @@ export function groupFiles(
 export const GROUP_PAGE = 100;
 
 export function sharedFiles(id: string, offset = 0): Promise<SharedFiles> {
-	return api.get<SharedFiles>(`/swap/sessions/${encodeURIComponent(id)}/shared-files`, {
+	return api.get(`/swap/sessions/${encodeURIComponent(id)}/shared-files`, {
 		query: { offset, limit: GROUP_PAGE }
 	});
 }
 
 export function refusedFiles(id: string, offset = 0): Promise<RefusedFiles> {
-	return api.get<RefusedFiles>(`/swap/sessions/${encodeURIComponent(id)}/refused-files`, {
+	return api.get(`/swap/sessions/${encodeURIComponent(id)}/refused-files`, {
 		query: { offset, limit: GROUP_PAGE }
 	});
 }
 
 export function addedFiles(id: string, offset = 0): Promise<AddedFiles> {
-	return api.get<AddedFiles>(`/swap/sessions/${encodeURIComponent(id)}/added-files`, {
+	return api.get(`/swap/sessions/${encodeURIComponent(id)}/added-files`, {
 		query: { offset, limit: GROUP_PAGE }
 	});
 }
 
 export function leftOutFiles(chosen: Chosen[], offset = 0): Promise<KeptOutFiles> {
-	return api.post<KeptOutFiles>('/swap/weigh/left-out', {
+	return api.post('/swap/weigh/left-out', {
 		body: { chosen },
 		query: { offset, limit: GROUP_PAGE }
 	});
@@ -157,15 +157,15 @@ export function leftOutFiles(chosen: Chosen[], offset = 0): Promise<KeptOutFiles
 export const LIST_UNREAD = "Sift couldn't load the list. Try again.";
 
 export function readToken(token: string): Promise<TokenRead> {
-	return api.post<TokenRead>('/swap/token/read', { body: { token: tokenFrom(token) } });
+	return api.post('/swap/token/read', { body: { token: tokenFrom(token) } });
 }
 
 export function retrySwap(id: string): Promise<SwapSession> {
-	return api.post<SwapSession>(`/swap/sessions/${encodeURIComponent(id)}/retry`);
+	return api.post(`/swap/sessions/${encodeURIComponent(id)}/retry`);
 }
 
 export function readSession(id: string): Promise<SwapSession> {
-	return api.get<SwapSession>(at(id));
+	return api.get(at(id));
 }
 
 export function answerCode(
@@ -174,7 +174,7 @@ export function answerCode(
 	offering?: { chosen: Chosen[]; shareBoxes: boolean }
 ): Promise<SwapSession> {
 	const sends = offering ? { chosen: offering.chosen, share_boxes: offering.shareBoxes } : {};
-	return api.post<SwapSession>(`/swap/sessions/${encodeURIComponent(id)}/code`, {
+	return api.post(`/swap/sessions/${encodeURIComponent(id)}/code`, {
 		body: { match, ...sends }
 	});
 }
@@ -186,7 +186,7 @@ export function takeOffer(
 	skippedGroups: readonly string[] = [],
 	ticked: readonly string[] = []
 ): Promise<SwapSession> {
-	return api.post<SwapSession>(`/swap/sessions/${encodeURIComponent(id)}/take`, {
+	return api.post(`/swap/sessions/${encodeURIComponent(id)}/take`, {
 		body: answerBody(skipped, unticked, skippedGroups, ticked)
 	});
 }
@@ -195,20 +195,20 @@ export type RunningSwap = components['schemas']['RunningSwap'];
 export type RunningSwaps = components['schemas']['RunningSwaps'];
 
 export function runningSwaps(offset: number, limit: number): Promise<RunningSwaps> {
-	return api.get<RunningSwaps>('/swap/running', { query: { offset, limit } });
+	return api.get('/swap/running', { query: { offset, limit } });
 }
 
 export type PastSwap = components['schemas']['PastSwap'];
 export type PastSwaps = components['schemas']['PastSwaps'];
 
 export function pastSwaps(offset: number, limit: number): Promise<PastSwaps> {
-	return api.get<PastSwaps>('/swap/past', {
+	return api.get('/swap/past', {
 		query: { offset, limit }
 	});
 }
 
 export function endSwap(id: string): Promise<SwapSession> {
-	return api.post<SwapSession>(`/swap/sessions/${encodeURIComponent(id)}/end`);
+	return api.post(`/swap/sessions/${encodeURIComponent(id)}/end`);
 }
 
 export type SwapRefusal = components['schemas']['SwapRefusal'];
@@ -216,9 +216,7 @@ export type SwapRefusal = components['schemas']['SwapRefusal'];
 export type RefusalSubject = 'asset' | 'person' | 'site' | 'tag' | 'folder';
 
 export function keptFromSwaps(subject: RefusalSubject, id: string): Promise<SwapRefusal> {
-	return api.get<SwapRefusal>(
-		`/swap/keep-out/${encodeURIComponent(subject)}/${encodeURIComponent(id)}`
-	);
+	return api.get(`/swap/keep-out/${encodeURIComponent(subject)}/${encodeURIComponent(id)}`);
 }
 
 export function setKeptFromSwaps(
@@ -226,10 +224,9 @@ export function setKeptFromSwaps(
 	id: string,
 	keptOut: boolean
 ): Promise<SwapRefusal> {
-	return api.put<SwapRefusal>(
-		`/swap/keep-out/${encodeURIComponent(subject)}/${encodeURIComponent(id)}`,
-		{ body: { kept_out: keptOut } }
-	);
+	return api.put(`/swap/keep-out/${encodeURIComponent(subject)}/${encodeURIComponent(id)}`, {
+		body: { kept_out: keptOut }
+	});
 }
 
 export type HeldFrom = components['schemas']['HeldFrom'];
@@ -238,17 +235,17 @@ export type HeldFaces = components['schemas']['HeldFaces'];
 export type SwapPartner = components['schemas']['SwapPartner'];
 
 export function swapPartners(): Promise<SwapPartner[]> {
-	return api.get<SwapPartner[]>('/swap/partners');
+	return api.get('/swap/partners');
 }
 
 export function namePartner(device: string, name: string | null): Promise<SwapPartner> {
-	return api.put<SwapPartner>(`/swap/partners/${encodeURIComponent(device)}`, {
+	return api.put(`/swap/partners/${encodeURIComponent(device)}`, {
 		body: { name }
 	});
 }
 
 export function forgetPartner(device: string): Promise<void> {
-	return api.del<void>(`/swap/partners/${encodeURIComponent(device)}`);
+	return api.del(`/swap/partners/${encodeURIComponent(device)}`);
 }
 
 export function partnerWords(partner: SwapPartner, said: (at: number) => string): string {
@@ -259,23 +256,23 @@ export function partnerWords(partner: SwapPartner, said: (at: number) => string)
 }
 
 export function heldFaces(personId: string): Promise<HeldFaces> {
-	return api.get<HeldFaces>(`/swap/people/${encodeURIComponent(personId)}/held-faces`);
+	return api.get(`/swap/people/${encodeURIComponent(personId)}/held-faces`);
 }
 
 export function addHeldFaces(personId: string): Promise<HeldFaces> {
-	return api.post<HeldFaces>(`/swap/people/${encodeURIComponent(personId)}/held-faces`);
+	return api.post(`/swap/people/${encodeURIComponent(personId)}/held-faces`);
 }
 
 export function swapTunnels(): Promise<SwapTunnel[]> {
-	return api.get<SwapTunnel[]>('/swap/tunnels');
+	return api.get('/swap/tunnels');
 }
 
 export function swapDevice(): Promise<SwapDevice> {
-	return api.get<SwapDevice>('/swap/device');
+	return api.get('/swap/device');
 }
 
 export function resetDevice(): Promise<SwapDevice> {
-	return api.post<SwapDevice>('/swap/device/reset');
+	return api.post('/swap/device/reset');
 }
 
 const hostsJoined = new Map<string, string>();

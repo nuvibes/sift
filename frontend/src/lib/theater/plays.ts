@@ -51,7 +51,7 @@ export function carried(plays: Plays | null, marks: Loop): Plays | null {
 export async function keptLoop(asked: string): Promise<Plays | null> {
 	let found: components['schemas']['LoopSummary'];
 	try {
-		found = await api.get<components['schemas']['LoopSummary']>(`/loops/${asked}`);
+		found = await api.get(`/loops/${asked}`);
 	} catch {
 		return null;
 	}

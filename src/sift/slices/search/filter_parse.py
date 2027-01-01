@@ -11,15 +11,14 @@ from sift.kernel.access import (
     FolderDepth,
 )
 from sift.kernel.access.filing_address import FILING_PARAMETERS, Filing
+from sift.kernel.access.media_filters import ALIASES, DEPTH, FILTER_NAMES, OWN, SCREEN_MEDIA, Field
 from sift.kernel.wire import PastThe
 from sift.slices.search.filter_fields import (
-    ALIASES,
     IMPOSSIBLE,
     MAX_DEPTH,
     MAX_TERMS,
     MAX_VALUE,
     PRESENCE_FIELDS,
-    Field,
     Group,
     Negated,
     Node,
@@ -378,9 +377,6 @@ def _given(raw: Mapping[str, str], name: str) -> list[str]:
     return [] if value is None else [value]
 
 
-DEPTH = "depth"
-
-
 def _folder_depth(raw: Mapping[str, str]) -> FolderDepth | None:
     given = _given(raw, DEPTH)
     if not given:
@@ -403,18 +399,12 @@ def _unread_depth(raw: Mapping[str, str]) -> tuple[Problem, ...]:
     )
 
 
-SCREEN_MEDIA = "screen_media"
-
-
 def _screen_media(raw: Mapping[str, str]) -> tuple[str, ...] | None:
     given = [value for value in _given(raw, SCREEN_MEDIA) if value.strip()]
     if not given:
         return ()
     kinds = {kind.strip() for kind in given[0].split("|")}
     return tuple(sorted(kinds)) if len(given) == 1 and kinds <= MEDIA_TYPES else None
-
-
-OWN = "own"
 
 
 def _own(raw: Mapping[str, str], listed: list[tuple[Field, Node]]) -> int:
@@ -443,10 +433,6 @@ BESIDE_FILTERS: Final = frozenset(
         "sort",
         "username",
     }
-)
-
-FILTER_NAMES: Final = frozenset(
-    {"q", DEPTH, OWN, SCREEN_MEDIA, *FILING_PARAMETERS, *ALIASES, *(field.value for field in Field)}
 )
 
 

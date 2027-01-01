@@ -79,7 +79,10 @@ describe('the password asked again', () => {
 			() => json(200, {})
 		);
 
-		const both = Promise.all([api.post('/auth/users/generate'), api.put('/settings')]);
+		const both = Promise.all([
+			api.post('/auth/users/generate'),
+			api.put('/settings', { body: { values: {} } })
+		]);
 		await vi.waitFor(() => expect(ask).toHaveBeenCalledTimes(1));
 		release(true);
 		await both;
@@ -130,14 +133,14 @@ describe('a sign-in that asks for a code', () => {
 	it('carries the ask on the refusal', async () => {
 		answers(() => json(401, { detail: 'Enter the code from your app.' }, { 'Sift-Code': 'asked' }));
 		const refused = (await api
-			.post('/auth/login', { body: {} })
+			.post('/auth/login', { body: { username: 'a', password: 'b' } })
 			.catch((error: unknown) => error)) as ApiError;
 		expect(refused.codeAsked).toBe(true);
 		expect(refused.detail).toBe('Enter the code from your app.');
 
 		answers(() => json(401, {}));
 		const plain = (await api
-			.post('/auth/login', { body: {} })
+			.post('/auth/login', { body: { username: 'a', password: 'b' } })
 			.catch((error: unknown) => error)) as ApiError;
 		expect(plain.codeAsked).toBe(false);
 	});

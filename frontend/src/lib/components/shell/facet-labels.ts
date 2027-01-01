@@ -397,7 +397,7 @@ export function facetKeys(subject: Subject): readonly string[] {
 	return BY_SUBJECT[subject].map((one) => one.key);
 }
 
-export function facetRoute(subject: Subject): ApiPath {
+export function facetRoute(subject: Subject) {
 	if (subject === 'asset') return '/assets/facets';
 	if (subject === 'person') return '/people/facets';
 	if (subject === 'site') return '/sites/facets';

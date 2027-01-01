@@ -166,7 +166,7 @@ export async function pressTurboMode(on: boolean): Promise<void> {
 	holdPress({ stepping_back: !on && inPlay, turbo_mode: on && inPlay });
 	let answer: components['schemas']['StepBack'];
 	try {
-		answer = await api.post<components['schemas']['StepBack']>(PRESS, { body: { on } });
+		answer = await api.post(PRESS, { body: { on } });
 	} catch (error) {
 		holdPress(null);
 		if (before !== null && imports.queue !== null) imports.queue = { ...imports.queue, ...before };

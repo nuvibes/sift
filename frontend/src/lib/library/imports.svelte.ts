@@ -95,7 +95,7 @@ export class Imports {
 	async readCookies(): Promise<void> {
 		if (this.#refused) return;
 		try {
-			const saved = await api.get<components['schemas']['ConnectionItem'][]>('/site-connections');
+			const saved = await api.get('/site-connections');
 			this.expiredCookies = saved.filter((one) => one.state === 'expired').length;
 		} catch {}
 	}
@@ -117,7 +117,7 @@ export class Imports {
 		const turn = this.#turn;
 		try {
 			const waiting = untrack(() => this.waitingForCookies);
-			const facts = await api.get<Glance>('/downloads/glance');
+			const facts = await api.get('/downloads/glance');
 			if (turn !== this.#turn) return;
 			this.glance(facts);
 			if (!this.#askedAboutCookies || this.waitingForCookies !== waiting) {
@@ -197,7 +197,7 @@ export class Imports {
 		const turn = this.#turn;
 		const sent = this.sent();
 		try {
-			const said = await api.get<QueueGlance>('/jobs/glance');
+			const said = await api.get('/jobs/glance');
 			if (turn === this.#turn) this.#take(said, sent);
 		} catch (error) {
 			if (turn === this.#turn) this.#refusedBy(error);
@@ -282,7 +282,7 @@ export class Imports {
 		this.#settleOwed = false;
 		try {
 			const sent = this.sent();
-			const page = await api.get<JobsPage>('/jobs');
+			const page = await api.get('/jobs');
 			if (turn !== this.#turn) return;
 			this.page = page;
 			this.problem = null;

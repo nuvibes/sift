@@ -24,6 +24,7 @@ from sift.kernel.access import (
 from sift.kernel.access import (
     Node as Constraint,
 )
+from sift.kernel.access.media_filters import Field
 from sift.kernel.content.user_state import resume_minimum_ms
 from sift.kernel.ids import is_id
 from sift.kernel.seams import SemanticSeam, SettingsSeam
@@ -44,7 +45,6 @@ from sift.slices.search.filter_fields import (
     _PRESENCE,
     ENTITY_FIELDS,
     MAX_TERMS,
-    Field,
     Group,
     Negated,
     Node,

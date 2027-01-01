@@ -123,7 +123,7 @@ export async function createSetsFrom(
 	zips: readonly Zip[] = []
 ): Promise<void> {
 	try {
-		const pressed = await api.post<Pressed>('/photo-sets/from-folders', {
+		const pressed = await api.post('/photo-sets/from-folders', {
 			body: {
 				folder_ids: [...ids],
 				zips: zips.map((one) => ({ folder_id: one.folder_id, name: one.name }))
@@ -142,7 +142,7 @@ export function zipKey(zip: Zip): string {
 }
 
 export async function zipsIn(folderId: string): Promise<Zip[]> {
-	const said = await api.get<components['schemas']['ZipsInFolder']>('/photo-sets/zips', {
+	const said = await api.get('/photo-sets/zips', {
 		query: { folder: folderId }
 	});
 	return said.zips;

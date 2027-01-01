@@ -12,7 +12,7 @@ export function pathProgress(path: Pick<LearningPath, 'goals'>): string {
 }
 
 export function readPath(): Promise<PathAnswer> {
-	return api.get<PathAnswer>('/insights/path');
+	return api.get('/insights/path');
 }
 
 let known: Set<string> | null = null;

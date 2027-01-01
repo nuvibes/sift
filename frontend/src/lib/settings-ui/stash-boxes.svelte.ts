@@ -47,7 +47,7 @@ export class StashBoxes {
 	async load(): Promise<void> {
 		forgetEnrichBoxes();
 		try {
-			const answer = await api.get<components['schemas']['BoxList']>('/stash-boxes');
+			const answer = await api.get('/stash-boxes');
 			this.#items = answer.boxes;
 			this.#problem = null;
 		} catch (error) {
@@ -116,9 +116,7 @@ export class StashBoxes {
 
 	async check(id: string): Promise<string | undefined> {
 		try {
-			const answer = await api.post<components['schemas']['CheckResult']>(
-				`/stash-boxes/${id}/check`
-			);
+			const answer = await api.post(`/stash-boxes/${id}/check`);
 			return answer.ok ? undefined : (answer.problem ?? "The stash-box didn't respond.");
 		} catch (error) {
 			return said(error);
@@ -126,16 +124,14 @@ export class StashBoxes {
 	}
 
 	async lookUp(term: string): Promise<BoxAnswer[]> {
-		const answer = await api.get<components['schemas']['LookUpResult']>('/stash-boxes/look-up', {
+		const answer = await api.get('/stash-boxes/look-up', {
 			query: { term }
 		});
 		return answer.answers;
 	}
 
 	async recognise(assetId: string): Promise<BoxAnswer[]> {
-		const answer = await api.get<components['schemas']['LookUpResult']>(
-			`/stash-boxes/recognise/${assetId}`
-		);
+		const answer = await api.get(`/stash-boxes/recognise/${assetId}`);
 		return answer.answers;
 	}
 

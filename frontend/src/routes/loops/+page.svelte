@@ -100,7 +100,7 @@
 	async function putOn(mark: { id: string }, chosen: { id: string }[]) {
 		try {
 			for (const tag of chosen) {
-				await api.post<Tag[]>(`/loops/${mark.id}/tags`, { body: { tag_id: tag.id, add: true } });
+				await api.post(`/loops/${mark.id}/tags`, { body: { tag_id: tag.id, add: true } });
 			}
 			libraryChanges.changed();
 		} catch (error) {

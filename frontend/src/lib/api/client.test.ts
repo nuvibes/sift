@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, Unreachable, api, request, setCsrfToken } from './client';
+import { ApiError, Unreachable, api, setCsrfToken } from './client';
 import { toldOfAChange } from './told';
 import { UNREACHABLE } from '$lib/shell/unreachable';
 import type { components } from '$lib/api/schema';
@@ -74,11 +74,14 @@ describe('the CSRF token', () => {
 		expect(fetched.headers()['x-csrf-token']).toBe('a-token');
 	});
 
-	it.each(['PUT', 'DELETE'])('rides on %s too', async (method) => {
+	it.each([
+		['PUT', () => api.put('/settings', { body: { values: {} } })],
+		['DELETE', () => api.del('/tags/t1')]
+	])('rides on %s too', async (_method, ask) => {
 		const fetched = respondWith(200);
 		setCsrfToken('a-token');
 
-		await request(method, '/settings');
+		await ask();
 
 		expect(fetched.headers()['x-csrf-token']).toBe('a-token');
 	});
@@ -115,37 +118,37 @@ describe('a parameter', () => {
 	it('is escaped here, so no caller has to remember to', async () => {
 		const fetched = respondWith(200);
 
-		await api.get('/auth/me', { query: { term: 'Quillhouse & Sons #2' } });
+		await api.get('/people', { query: { prefix: 'Quillhouse & Sons #2' } });
 
 		expect(String(fetched.call()[0])).toBe(
-			'http://localhost:5171/api/auth/me?term=Quillhouse+%26+Sons+%232'
+			'http://localhost:5171/api/people?prefix=Quillhouse+%26+Sons+%232'
 		);
 	});
 
 	it('is left out when there is nothing to say, rather than sent empty', async () => {
 		const fetched = respondWith(200);
 
-		await api.get('/auth/me', { query: { term: undefined, offset: 0 } });
+		await api.get('/people', { query: { prefix: undefined, offset: 0 } });
 
-		expect(String(fetched.call()[0])).toBe('http://localhost:5171/api/auth/me?offset=0');
+		expect(String(fetched.call()[0])).toBe('http://localhost:5171/api/people?offset=0');
 	});
 
 	it('sends every value of a list, as a repeated parameter', async () => {
 		const fetched = respondWith(200);
 
-		await api.get('/auth/me', { query: { hair_color: ['BLONDE', 'RED'], limit: 24 } });
+		await api.get('/people', { query: { hair_color: ['BLONDE', 'RED'], limit: 24 } });
 
 		expect(String(fetched.call()[0])).toBe(
-			'http://localhost:5171/api/auth/me?hair_color=BLONDE&hair_color=RED&limit=24'
+			'http://localhost:5171/api/people?hair_color=BLONDE&hair_color=RED&limit=24'
 		);
 	});
 
 	it('sends nothing at all for an empty list, which narrows nothing', async () => {
 		const fetched = respondWith(200);
 
-		await api.get('/auth/me', { query: { hair_color: [], limit: 24 } });
+		await api.get('/people', { query: { hair_color: [], limit: 24 } });
 
-		expect(String(fetched.call()[0])).toBe('http://localhost:5171/api/auth/me?limit=24');
+		expect(String(fetched.call()[0])).toBe('http://localhost:5171/api/people?limit=24');
 	});
 });
 
@@ -252,7 +255,7 @@ describe('a session that ended underneath somebody', () => {
 		respondWith(401);
 
 		await failure(api.post('/auth/login', { body: { username: 'kate', password: 'no' } }));
-		await failure(api.post('/auth/password', { body: {} }));
+		await failure(api.post('/auth/password', { body: { old_password: 'a', new_password: 'b' } }));
 		await failure(api.post('/vault/unlock', { body: { pin: '0000' } }));
 
 		expect(wentTo).toEqual([]);
@@ -365,7 +368,7 @@ describe("the server's own words", () => {
 describe('the reply', () => {
 	it('is parsed when there is one', async () => {
 		respondWith(200, { id: '01HX' });
-		await expect(api.get<components['schemas']['ViewerResponse']>('/auth/me')).resolves.toEqual({
+		await expect(api.get('/auth/me')).resolves.toEqual({
 			id: '01HX'
 		});
 	});
@@ -471,10 +474,10 @@ describe('a read already on its way', () => {
 		respondWith(200, {});
 
 		await Promise.all([
-			api.get('/library/folders'),
-			api.get('/library/folders', { query: { root: 'a' } }),
-			api.post('/library/folders'),
-			api.get('/library/folders', { signal: new AbortController().signal })
+			api.get('/tags'),
+			api.get('/tags', { query: { prefix: 'a' } }),
+			api.post('/tags', { body: { name: 'Coast' } }),
+			api.get('/tags', { signal: new AbortController().signal })
 		]);
 
 		expect(globalThis.fetch).toHaveBeenCalledTimes(4);

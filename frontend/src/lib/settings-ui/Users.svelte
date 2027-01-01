@@ -51,7 +51,7 @@
 	async function signOutEverywhere(user: User) {
 		busy = user.id;
 		try {
-			await api.post<void>(`/auth/users/${encodeURIComponent(user.id)}/sign-out`);
+			await api.post(`/auth/users/${encodeURIComponent(user.id)}/sign-out`);
 			await load();
 			toasts.show(`${user.username} was signed out everywhere`, { tone: 'success' });
 		} catch (error) {
@@ -64,7 +64,7 @@
 	async function invite(user: User) {
 		busy = user.id;
 		try {
-			const made = await api.post<Invite>(`/auth/users/${encodeURIComponent(user.id)}/invite`);
+			const made = await api.post(`/auth/users/${encodeURIComponent(user.id)}/invite`);
 			const values = await fetchSettingValues().catch(() => new Map<string, unknown>());
 			invited = {
 				user,
@@ -101,7 +101,7 @@
 	async function cancelInvite(user: User) {
 		busy = user.id;
 		try {
-			await api.del<void>(`/auth/users/${encodeURIComponent(user.id)}/invite`);
+			await api.del(`/auth/users/${encodeURIComponent(user.id)}/invite`);
 			if (invited?.user.id === user.id) invited = null;
 			await load();
 			toasts.show(`The invite link for ${user.username} was canceled`, { tone: 'success' });
@@ -159,8 +159,7 @@
 		if (generating) return;
 		generating = true;
 		try {
-			generated =
-				await api.post<components['schemas']['GeneratedUserResponse']>('/auth/users/generate');
+			generated = await api.post('/auth/users/generate');
 			await load();
 		} catch (error) {
 			toasts.show("Sift couldn't create a guest", { tone: 'error', failure: error });
@@ -187,7 +186,7 @@
 		renameError = undefined;
 		busy = user.id;
 		try {
-			await api.post<User>(`/auth/users/${user.id}/username`, {
+			await api.post(`/auth/users/${user.id}/username`, {
 				body: { username: newName }
 			});
 			renaming = null;
@@ -279,7 +278,7 @@
 
 	async function load() {
 		try {
-			users = await api.get<User[]>('/auth/users');
+			users = await api.get('/auth/users');
 			loadFailed = false;
 		} catch (error) {
 			[loadFailed, failure] = [true, error];
@@ -297,7 +296,7 @@
 		}
 		creating = true;
 		try {
-			await api.post<User>('/auth/users', {
+			await api.post('/auth/users', {
 				body: { username: newUsername, password: newPassword }
 			});
 			newUsername = '';
@@ -319,7 +318,7 @@
 	async function setDisabled(user: User, disabled: boolean) {
 		busy = user.id;
 		try {
-			await api.put<User>(`/auth/users/${user.id}/disabled`, { body: { disabled } });
+			await api.put(`/auth/users/${user.id}/disabled`, { body: { disabled } });
 			await load();
 		} catch (error) {
 			toasts.show("Sift couldn't change that guest's sign-in", { tone: 'error', failure: error });
@@ -340,7 +339,7 @@
 		}
 		busy = user.id;
 		try {
-			await api.post<void>(`/auth/users/${user.id}/password`, {
+			await api.post(`/auth/users/${user.id}/password`, {
 				body: { new_password: form.password }
 			});
 			if (reset === form) reset = null;
@@ -359,7 +358,7 @@
 	async function remove(user: User) {
 		busy = user.id;
 		try {
-			await api.del<void>(`/auth/users/${user.id}`);
+			await api.del(`/auth/users/${user.id}`);
 			await load();
 			toasts.show(`${user.username} was deleted`, { tone: 'success' });
 		} catch (error) {

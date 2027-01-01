@@ -15,7 +15,7 @@ type LeftOut = components['schemas']['FolderLeftOut'];
 type ReportFold = { summary: string; files: string[] };
 
 export async function importFolderByPath(path: string): Promise<string> {
-	const started = await api.post<Started>('/faces/references/folder/path', { body: { path } });
+	const started = await api.post('/faces/references/folder/path', { body: { path } });
 	return started.job_id;
 }
 
@@ -24,7 +24,7 @@ export async function importFolderFromDevice(files: File[]): Promise<string> {
 	for (const file of files) {
 		form.append('files', file, file.webkitRelativePath || file.name);
 	}
-	const started = await api.post<Started>('/faces/references/folder', { body: form });
+	const started = await api.post('/faces/references/folder', { body: form });
 	return started.job_id;
 }
 
@@ -40,7 +40,7 @@ export function refusalOfImport(error: unknown): string {
 }
 
 async function rowOf(jobId: string): Promise<JobRow | null> {
-	const page = await api.get<components['schemas']['JobsPage']>('/jobs', {
+	const page = await api.get('/jobs', {
 		query: { type: FOLDER_IMPORT, limit: 50 }
 	});
 	return page.jobs.find((one) => one.id === jobId) ?? null;
@@ -64,7 +64,7 @@ export function foldsOf(left: LeftOut): ReportFold[] {
 
 async function foldsOfJob(jobId: string): Promise<ReportFold[]> {
 	try {
-		return foldsOf(await api.get<LeftOut>(`/faces/references/folder/${jobId}/left-out`));
+		return foldsOf(await api.get(`/faces/references/folder/${jobId}/left-out`));
 	} catch {
 		return [];
 	}

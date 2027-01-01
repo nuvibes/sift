@@ -17,21 +17,21 @@ describe('the verbs of the request client', () => {
 	it('sends a change in place as a PATCH carrying its body', async () => {
 		const fetch = answering(
 			() =>
-				new Response(JSON.stringify({ id: 'r1', enabled: false }), {
+				new Response(JSON.stringify({ id: 'r1', vault: false }), {
 					status: 200,
 					headers: { 'content-type': 'application/json' }
 				})
 		);
 
-		await expect(api.patch('/library/roots/r1', { body: { enabled: false } })).resolves.toEqual({
+		await expect(api.patch('/library/roots/r1', { body: { vault: false } })).resolves.toEqual({
 			id: 'r1',
-			enabled: false
+			vault: false
 		});
 
 		const [asked, sent] = fetch.mock.calls[0];
 		expect(String(asked)).toContain('/library/roots/r1');
 		expect(sent?.method).toBe('PATCH');
-		expect(JSON.parse(String(sent?.body))).toEqual({ enabled: false });
+		expect(JSON.parse(String(sent?.body))).toEqual({ vault: false });
 	});
 
 	it('answers the file itself for a POST whose answer is a file', async () => {
@@ -40,12 +40,12 @@ describe('the verbs of the request client', () => {
 				new Response('PK-made-up', { status: 200, headers: { 'content-type': 'application/zip' } })
 		);
 
-		const file = await api.postForFile('/diagnosis/report', { since: 3 });
+		const file = await api.postForFile('/faces/packs/export', { body: { name: 'Coast' } });
 
 		expect(file.type).toBe('application/zip');
 		expect(await file.text()).toBe('PK-made-up');
 		const [, sent] = fetch.mock.calls[0];
 		expect(sent?.method).toBe('POST');
-		expect(JSON.parse(String(sent?.body))).toEqual({ since: 3 });
+		expect(JSON.parse(String(sent?.body))).toEqual({ name: 'Coast' });
 	});
 });

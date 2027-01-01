@@ -34,7 +34,7 @@ class LeftOut {
 			.map((key) => `left_out:${key}`)
 			.join(' OR ');
 		try {
-			const { total } = await api.get<Page>('/assets', { query: { q, limit: 1 } });
+			const { total } = await api.get('/assets', { query: { q, limit: 1 } });
 			this.#files[JSON.stringify(refused)] = total;
 		} catch {}
 	}

@@ -34,7 +34,7 @@ export async function enrichMany(
 	if (ids.length === 0) return false;
 	const [one, several] = ABOUT[subject];
 	try {
-		const started = await api.post<components['schemas']['EnrichStarted']>('/stash-boxes/enrich', {
+		const started = await api.post('/stash-boxes/enrich', {
 			body: { subject, ids, ...(box ? { box } : {}) }
 		});
 		const asked = started.asked ?? ids.length;
@@ -78,15 +78,12 @@ export async function lookUpSongs(ids: string[], again = false): Promise<boolean
 	if (ids.length === 0) return false;
 	try {
 		for (let start = 0; start < ids.length; start += LOOKED_UP_PER_ASK) {
-			const pressed = await api.post<components['schemas']['LookupPressed']>(
-				'/music/lookup/files',
-				{
-					body: {
-						asset_ids: ids.slice(start, start + LOOKED_UP_PER_ASK),
-						...(again ? { again: true } : {})
-					}
+			const pressed = await api.post('/music/lookup/files', {
+				body: {
+					asset_ids: ids.slice(start, start + LOOKED_UP_PER_ASK),
+					...(again ? { again: true } : {})
 				}
-			);
+			});
 			toasts.show(pressed.pieces?.length ? pressed.pieces : pressed.said, {
 				tone: pressed.queued > 0 ? 'success' : 'info'
 			});
@@ -118,7 +115,7 @@ async function askInChunks(ids: string[], options: object): Promise<Asked> {
 	for (let at = 0; at < ids.length; at += NAMED_PER_ASK) {
 		const part = ids.slice(at, at + NAMED_PER_ASK);
 		try {
-			const one = await api.post<components['schemas']['ScanStarted']>('/stash-boxes/scan', {
+			const one = await api.post('/stash-boxes/scan', {
 				body: { assets: part, ...options }
 			});
 			done.asked += one.asked || part.length;

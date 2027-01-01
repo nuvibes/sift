@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { api, ApiError, type ApiPath } from '$lib/api/client';
+import { api, ApiError } from '$lib/api/client';
 import type { Verb } from '$lib/components/common/verbs';
 import { rememberFacetNames } from '$lib/components/shell/facet-labels';
 import { libraryChanges } from '$lib/library/changes.svelte';
@@ -33,7 +33,7 @@ class ArtistRename {
 		const wanted = this.typed.trim();
 		if (!artist || !wanted || wanted === artist.name) return;
 		try {
-			await api.put(`/artists/${artist.id}` as ApiPath, { body: { name: wanted } });
+			await api.put(`/artists/${artist.id}`, { body: { name: wanted } });
 		} catch (error) {
 			toasts.show(
 				error instanceof ApiError && error.status === 404

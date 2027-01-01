@@ -79,7 +79,7 @@ export class MoveRules {
 
 	async load(): Promise<void> {
 		try {
-			this.rules = (await api.get<components['schemas']['MoveRules']>('/organize/rules')).rules;
+			this.rules = (await api.get('/organize/rules')).rules;
 			this.failed = null;
 		} catch (error) {
 			this.failed = refusal(error);
@@ -97,7 +97,7 @@ export class MoveRules {
 		this.busy = true;
 		this.targetOutside = false;
 		try {
-			await api.put<MoveRule>('/organize/rules', {
+			await api.put('/organize/rules', {
 				body: { folder_path: folderPath, target_path: targetPath, timing, checked }
 			});
 			await this.load();
@@ -128,7 +128,7 @@ export class MoveRules {
 
 	async remove(id: string): Promise<string | null> {
 		try {
-			await api.del<void>(`/organize/rules/${id}`);
+			await api.del(`/organize/rules/${id}`);
 			await this.load();
 			return null;
 		} catch (error) {
@@ -138,7 +138,7 @@ export class MoveRules {
 
 	async moveNow(id?: string): Promise<string | null> {
 		try {
-			await api.post<components['schemas']['MoveNowDone']>('/organize/rules/move', {
+			await api.post('/organize/rules/move', {
 				query: id ? { rule_id: id } : {}
 			});
 			return null;

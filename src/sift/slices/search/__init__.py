@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from sift.kernel.access.media_filters import Field
 from sift.kernel.jobs import ScheduledTask, register_schedule
 from sift.kernel.jobs.quiet_hours import WHEN_QUIET
 from sift.kernel.settings_registry import register_setting
@@ -9,7 +10,6 @@ from sift.slices.search import jobs, router, schema
 from sift.slices.search.filters import (
     ENTITY_FIELDS,
     Caret,
-    Field,
     FilterCompiler,
     Query,
     Term,

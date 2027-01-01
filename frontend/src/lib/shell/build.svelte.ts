@@ -17,7 +17,7 @@ export class BuildWatch {
 	async check(): Promise<void> {
 		let report: VersionReport;
 		try {
-			report = await api.get<VersionReport>('/update/version');
+			report = await api.get('/update/version');
 		} catch {
 			return;
 		}

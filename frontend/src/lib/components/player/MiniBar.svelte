@@ -65,7 +65,7 @@
 			named = '';
 			if (id === null) return;
 			void api
-				.get<components['schemas']['AssetDetail']>(`/assets/${id}`)
+				.get(`/assets/${id}`)
 				.then((file) => {
 					if (mini.asset?.id === id) named = file.filename ?? '';
 				})
@@ -77,7 +77,7 @@
 		const id = asset.id;
 		if (concealed || !docked) return;
 		void api
-			.get<components['schemas']['AssetDetail']>(`/assets/${id}`)
+			.get(`/assets/${id}`)
 			.then((file) => {
 				if (mini.asset?.id === id) named = file.filename ?? '';
 			})

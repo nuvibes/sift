@@ -30,7 +30,7 @@
 	async function load(): Promise<void> {
 		const mine = ++round;
 		try {
-			const answer = await api.get<components['schemas']['AssetPageResponse']>('/assets', {
+			const answer = await api.get('/assets', {
 				query: { viewed: 'yes', sort: 'viewed', limit: HOW_MANY, counted: 'false' }
 			});
 			if (mine === round) files = answer.items;

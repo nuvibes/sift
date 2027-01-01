@@ -9,10 +9,10 @@ from pathlib import Path
 
 import pytest
 
+from sift.kernel.access.media_filters import ALIASES, FILTER_NAMES, WRITTEN_TODAY
 from sift.slices.browse.wall_question import NAMED
 from sift.slices.loops.router import OWN as LOOPS_OWN
-from sift.slices.search.filter_parse import BESIDE_FILTERS, FILTER_NAMES
-from sift.slices.search.filters import ALIASES, Field
+from sift.slices.search.filter_parse import BESIDE_FILTERS
 
 pytestmark = [pytest.mark.gate, pytest.mark.unit]
 
@@ -32,10 +32,6 @@ _QUERY_LANGUAGE = {
 }
 
 _KEEPS_A_SELECTION = ("POST", "/api/selections")
-
-
-def _recognised_filters() -> set[str]:
-    return {"q"} | {field.value for field in Field} | set(ALIASES)
 
 
 def declared_parameters(schema: dict[str, object]) -> dict[tuple[str, str], set[str]]:
@@ -119,7 +115,7 @@ def discarded_in(text: str, schema: dict[str, object]) -> list[tuple[int, str, s
         if template is None or allowed is None:
             continue
         if template in _QUERY_LANGUAGE or (verb, template) == _KEEPS_A_SELECTION:
-            allowed = allowed | _recognised_filters()
+            allowed = allowed | set(ALIASES)
         unknown = sorted(keys - allowed)
         if unknown:
             found.append((line, verb, template, unknown))
@@ -150,6 +146,7 @@ def test_the_filter_engine_knows_every_parameter_of_the_reads_that_hand_it_their
     reads = [("GET", one) for one in sorted(_QUERY_LANGUAGE)] + [_KEEPS_A_SELECTION]
     beside: set[str] = set()
     for read in reads:
+        assert declared[read] >= WRITTEN_TODAY, read
         beside |= declared[read] - own.get(read[1], set()) - FILTER_NAMES
 
     assert beside == BESIDE_FILTERS
@@ -204,11 +201,3 @@ def test_a_literal_path_is_matched_to_the_route_it_belongs_to() -> None:
     assert template_of("/api/assets/random", templates) == "/api/assets/random"
     assert template_of("/api/assets/01HX", templates) == "/api/assets/{asset_id}"
     assert template_of("/api/nothing", templates) is None
-
-
-def test_the_query_language_names_are_read_from_the_parser() -> None:
-    recognised = _recognised_filters()
-
-    assert "q" in recognised
-    assert {field.value for field in Field} <= recognised
-    assert set(ALIASES) <= recognised

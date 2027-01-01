@@ -217,7 +217,7 @@
 			let report: RunReport;
 			do {
 				asked = vault.generation;
-				report = await api.get<RunReport>(`/performance/runs/${encodeURIComponent(run)}/report`);
+				report = await api.get(`/performance/runs/${encodeURIComponent(run)}/report`);
 			} while (asked !== vault.generation);
 			reports.set(run, report);
 		} catch (error) {

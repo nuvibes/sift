@@ -28,7 +28,7 @@
 
 	async function readTools(): Promise<void> {
 		try {
-			tools = (await api.get<components['schemas']['DownloadTools']>('/download-tools')).tools;
+			tools = (await api.get('/download-tools')).tools;
 			unreadable = false;
 		} catch {
 			unreadable = true;
@@ -67,7 +67,7 @@
 		checking = true;
 		checkFailed = false;
 		try {
-			release = await api.post<Release>('/download-tools/latest', { body: { tool: 'yt-dlp' } });
+			release = await api.post('/download-tools/latest', { body: { tool: 'yt-dlp' } });
 		} catch (error) {
 			release = null;
 			[checkFailed, failure] = [true, error];

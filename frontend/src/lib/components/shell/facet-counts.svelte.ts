@@ -128,7 +128,7 @@ async function counted(
 	most: (filters: number) => void
 ): Promise<Column[]> {
 	async function filesColumns(query: Record<string, unknown>): Promise<Counted[]> {
-		const answer = await api.get<Columns>('/assets/facets/columns', {
+		const answer = await api.get('/assets/facets/columns', {
 			query: { ...query, facet: facets },
 			signal
 		});
@@ -141,7 +141,7 @@ async function counted(
 			question.noun === 'asset'
 				? await filesColumns(query)
 				: [
-						await api.get<Counted>(facetRoute(question.noun), {
+						await api.get(facetRoute(question.noun), {
 							query: { ...query, facet: facets[0] },
 							signal
 						})
@@ -202,7 +202,7 @@ export async function matching(
 	if (coded && codes.length === 0) return [];
 	const searched = coded ? { among: codes } : { match: text };
 	const query = { ...columnQuery(question, facet), limit: MOST_VALUES, facet, ...searched };
-	const { values } = await api.get<Counted>(facetRoute(question.noun), { query, signal });
+	const { values } = await api.get(facetRoute(question.noun), { query, signal });
 	rememberFacetNames(facet, values);
 	return values;
 }

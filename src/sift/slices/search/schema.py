@@ -7,11 +7,11 @@ from collections.abc import Mapping
 from typing import Any
 from urllib.parse import parse_qsl, urlencode
 
+from sift.kernel.access.media_filters import Field
 from sift.kernel.db import Connection, register_schema_initializer
 from sift.kernel.ids import is_id
 from sift.kernel.log import get_logger
 from sift.kernel.migrations import column_exists
-from sift.slices.search.filters import Field
 from sift.slices.search.stored import TYPED, entity_values, old_refusals, respelled, swapped
 
 log = get_logger(__name__)

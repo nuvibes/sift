@@ -170,7 +170,7 @@
 	}
 
 	function fromTheLibrary(most: number): Promise<LogPage> {
-		return api.get<LogPage>('/logs', {
+		return api.get('/logs', {
 			query: {
 				lines: String(most),
 				level: level === 'debug' ? undefined : level,
@@ -238,7 +238,7 @@
 				toasts.show(COPY.savedTo(made.file), { tone: 'success' });
 				return;
 			}
-			const archive = await api.get<Blob>('/logs/archive', { asBlob: true });
+			const archive = await api.file('/logs/archive');
 			const url = URL.createObjectURL(archive);
 			triggerDownload(url, name);
 			setTimeout(() => URL.revokeObjectURL(url), 0);

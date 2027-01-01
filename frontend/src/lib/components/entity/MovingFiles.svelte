@@ -41,7 +41,7 @@
 		failed = false;
 		try {
 			while (at < ids.length && files.length < wanted) {
-				const page = await api.get<components['schemas']['AssetPageResponse']>('/assets', {
+				const page = await api.get('/assets', {
 					query: { [FIELD[kind]]: ids[at], sort: 'name_az', limit: A_PAGE, offset }
 				});
 				const held = new Set(files.map((file) => file.id));

@@ -30,7 +30,7 @@ export async function enrichmentOf(
 	id: string
 ): Promise<EnrichmentState | null> {
 	try {
-		return await api.get<EnrichmentState>(`/stash-boxes/enrichment/${subject}/${id}`);
+		return await api.get(`/stash-boxes/enrichment/${subject}/${id}`);
 	} catch {
 		return null;
 	}
@@ -42,10 +42,9 @@ export async function setKeptLocal(
 	keptLocal: boolean
 ): Promise<EnrichmentState | null> {
 	try {
-		const state = await api.put<EnrichmentState>(
-			`/stash-boxes/enrichment/${subject}/${id}/keep-local`,
-			{ body: { kept_local: keptLocal } }
-		);
+		const state = await api.put(`/stash-boxes/enrichment/${subject}/${id}/keep-local`, {
+			body: { kept_local: keptLocal }
+		});
 		toasts.show(
 			keptLocal
 				? `Sift won't look up ${ABOUT[subject]} on stash-boxes or other online services`
@@ -89,7 +88,7 @@ export function loadEnrichBoxes(): void {
 	if (known !== null || asking !== null) return;
 	asking = (async () => {
 		try {
-			const answer = await api.get<components['schemas']['BoxList']>('/stash-boxes');
+			const answer = await api.get('/stash-boxes');
 			known = answer.boxes
 				.filter((box) => box.enabled && box.slug)
 				.map((box) => ({ word: String(box.slug), name: box.name }));
@@ -115,7 +114,7 @@ export function songLookup(): { word: string; name: string; ready: boolean } | n
 export function loadSongLookup(): void {
 	if (lookupAsked) return;
 	lookupAsked = true;
-	void api.get<components['schemas']['LookupState']>('/music/lookup').then(
+	void api.get('/music/lookup').then(
 		(state) => (lookup = { word: state.source, name: state.label, ready: state.ready }),
 		() => {
 			lookup = null;

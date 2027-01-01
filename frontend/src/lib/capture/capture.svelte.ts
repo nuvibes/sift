@@ -1,19 +1,18 @@
 import { goto } from '$app/navigation';
-import { api, ApiError, request, type ApiPath } from '$lib/api/client';
+import { api, ApiError } from '$lib/api/client';
 import { UNREACHABLE } from '$lib/shell/unreachable';
 import { readClipboard } from '$lib/shell/clipboard';
 import { toasts } from '$lib/shell/toasts.svelte';
 import { imports } from '$lib/library/imports.svelte';
 import { filesSaid } from '$lib/entity/entity-counts';
-import type { components } from '$lib/api/schema';
+
+type CapturePath = '/capture/import/file' | '/capture/import/clipboard';
 
 export interface Importing {
 	id: string;
 	name: string;
 	toast?: number;
 }
-
-type Accepted = components['schemas']['CaptureAccepted'];
 
 type Origin = 'drop' | 'paste';
 
@@ -59,7 +58,7 @@ class Capture {
 
 	async submitUrl(url: string, destFolderId: string | null = null): Promise<void> {
 		try {
-			await api.post<Accepted>('/capture/import/url', {
+			await api.post('/capture/import/url', {
 				body: { url, dest_folder_id: destFolderId }
 			});
 			toasts.show('Downloading\u2026', { icon: 'download' });
@@ -119,10 +118,10 @@ class Capture {
 		await this._send('/capture/import/clipboard', form, item.file?.name ?? 'the link');
 	}
 
-	private async _send(path: ApiPath, form: FormData, name: string): Promise<void> {
+	private async _send(path: CapturePath, form: FormData, name: string): Promise<void> {
 		try {
-			const accepted = await request<Accepted>('POST', path, { body: form });
-			if (accepted.download_id) {
+			const accepted = await api.post(path, { body: form });
+			if ('download_id' in accepted && accepted.download_id) {
 				toasts.show('Downloading\u2026', { icon: 'download' });
 			} else if (accepted.job_id) {
 				const toast = toasts.show(`Importing ${name}\u2026`);

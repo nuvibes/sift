@@ -35,9 +35,7 @@ export function madeByGlyph(made: Maker): IconName | undefined {
 
 export async function sourcesOf(subject: LinkSubject, id: string): Promise<StashBoxSources> {
 	try {
-		const answer = await api.get<components['schemas']['LinkList']>(
-			`/stash-boxes/links/${subject}/${id}`
-		);
+		const answer = await api.get(`/stash-boxes/links/${subject}/${id}`);
 		return { links: answer.links, madeBy: answer.made_by ?? null };
 	} catch {
 		return { links: [], madeBy: null };
@@ -55,9 +53,9 @@ export async function makerOf(subject: MakerSubject, id: string): Promise<Maker 
 		return (await sourcesOf(subject, id)).madeBy;
 	}
 	try {
-		if (subject === 'collection') return await api.get<Maker | null>(`/collections/${id}/made-by`);
-		if (subject === 'song') return await api.get<Maker | null>(`/songs/${id}/made-by`);
-		return await api.get<Maker | null>(`/photo-sets/${id}/made-by`);
+		if (subject === 'collection') return await api.get(`/collections/${id}/made-by`);
+		if (subject === 'song') return await api.get(`/songs/${id}/made-by`);
+		return await api.get(`/photo-sets/${id}/made-by`);
 	} catch {
 		return null;
 	}
@@ -82,12 +80,9 @@ export async function search(
 	term: string,
 	about?: string
 ): Promise<BoxAnswer[]> {
-	const answer = await api.get<components['schemas']['LookUpResult']>(
-		`/stash-boxes/search/${subject}`,
-		{
-			query: about ? { term, about } : { term }
-		}
-	);
+	const answer = await api.get(`/stash-boxes/search/${subject}`, {
+		query: about ? { term, about } : { term }
+	});
 	return answer.answers;
 }
 
@@ -97,7 +92,7 @@ export async function link(
 	boxId: string,
 	remoteId: string
 ): Promise<StashBoxLink> {
-	return await api.put<StashBoxLink>(`/stash-boxes/links/${subject}/${id}/${boxId}`, {
+	return await api.put(`/stash-boxes/links/${subject}/${id}/${boxId}`, {
 		body: { remote_id: remoteId }
 	});
 }
@@ -107,7 +102,7 @@ export async function refresh(
 	id: string,
 	boxId: string
 ): Promise<StashBoxLink> {
-	return await api.post<StashBoxLink>(`/stash-boxes/links/${subject}/${id}/${boxId}/refresh`, {});
+	return await api.post(`/stash-boxes/links/${subject}/${id}/${boxId}/refresh`, {});
 }
 
 export async function forgetLink(subject: LinkSubject, id: string, boxId: string): Promise<void> {

@@ -59,7 +59,7 @@ export interface LookupWire {
 
 /* WHY NOT FOLLOWED: a store built once per screen. */
 export const LIVE: LookupWire = {
-	read: () => api.get<LookupState>('/music/lookup'),
+	read: () => api.get('/music/lookup'),
 	async declared() {
 		const sections = await fetchSettings();
 		return sections
@@ -67,10 +67,10 @@ export const LIVE: LookupWire = {
 			.filter((entry) => DRAWN_HERE.has(entry.key));
 	},
 	save: (values) => saveSettings(values),
-	setKey: (key) => api.put<LookupState>('/music/lookup/key', { body: { key } }),
-	deleteKey: () => api.del<LookupState>('/music/lookup/key'),
-	test: () => api.post<LookupChecked>('/music/lookup/check'),
-	askAgain: () => api.post<LookupPressed>('/music/lookup/again')
+	setKey: (key) => api.put('/music/lookup/key', { body: { key } }),
+	deleteKey: () => api.del('/music/lookup/key'),
+	test: () => api.post('/music/lookup/check'),
+	askAgain: () => api.post('/music/lookup/again')
 };
 
 function said(error: unknown): string {

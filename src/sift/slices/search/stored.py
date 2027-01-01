@@ -10,12 +10,11 @@ from urllib.parse import parse_qsl, urlencode
 from starlette.datastructures import QueryParams
 
 from sift.kernel.access import ENTITY_FACETS, Viewer
+from sift.kernel.access.media_filters import ALIASES, Field
 from sift.kernel.ids import is_id
 from sift.slices.search.filter_parse import _as_field, _scan, _unquote, quoted
 from sift.slices.search.filters import (
-    ALIASES,
     ENTITY_FIELDS,
-    Field,
     FilterCompiler,
     Group,
     Negated,

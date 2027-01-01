@@ -1,4 +1,4 @@
-import { api, ApiError, type ApiPath } from '$lib/api/client';
+import { api, ApiError } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
 import { place, type ToastWords } from '$lib/components/common/toast-pieces';
 import type { PickChoice } from '$lib/components/common/verbs';
@@ -13,28 +13,18 @@ export interface MergeSubject extends PickChoice {
 
 export type MergeableKind = 'person' | 'site' | 'song';
 
-interface Address {
-	weigh: ApiPath;
-	merge: ApiPath;
-	field: 'people' | 'sites' | 'songs';
-}
+type Ask = (ids: string[], into: string) => Promise<Weighed | SongsWeighed>;
 
-const ADDRESS: Record<MergeableKind, Address> = {
-	person: {
-		weigh: '/people/weigh-merge',
-		merge: '/people/merge',
-		field: 'people'
-	},
-	site: {
-		weigh: '/sites/weigh-merge',
-		merge: '/sites/merge',
-		field: 'sites'
-	},
-	song: {
-		weigh: '/songs/weigh-merge',
-		merge: '/songs/merge',
-		field: 'songs'
-	}
+const WEIGH: Record<MergeableKind, Ask> = {
+	person: (people, into) => api.post('/people/weigh-merge', { body: { people, into } }),
+	site: (sites, into) => api.post('/sites/weigh-merge', { body: { sites, into } }),
+	song: (songs, into) => api.post('/songs/weigh-merge', { body: { songs, into } })
+};
+
+const MERGE: Record<MergeableKind, Ask> = {
+	person: (people, into) => api.post('/people/merge', { body: { people, into } }),
+	site: (sites, into) => api.post('/sites/merge', { body: { sites, into } }),
+	song: (songs, into) => api.post('/songs/merge', { body: { songs, into } })
 };
 
 function asWeighed(kind: MergeableKind, answer: Weighed | SongsWeighed): Weighed {
@@ -78,8 +68,7 @@ export async function weighSeveral(
 	ids: string[],
 	into: string
 ): Promise<Weighed> {
-	const { weigh, field } = ADDRESS[kind];
-	return asWeighed(kind, await api.post<Weighed>(weigh, { body: { [field]: ids, into } }));
+	return asWeighed(kind, await WEIGH[kind](ids, into));
 }
 
 const startsLater = (into: string) =>
@@ -104,8 +93,7 @@ export async function mergeSeveral(
 	ids: string[],
 	into: string
 ): Promise<Weighed> {
-	const { merge, field } = ADDRESS[kind];
-	return asWeighed(kind, await api.post<Weighed>(merge, { body: { [field]: ids, into } }));
+	return asWeighed(kind, await MERGE[kind](ids, into));
 }
 
 export function problemFrom(error: unknown): string {

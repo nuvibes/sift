@@ -60,7 +60,7 @@ async function quietly<T>(work: Promise<T>, fallback: T): Promise<T> {
 export type FacesInFile = components['schemas']['FacesInFile'];
 
 export async function facesOf(assetId: string): Promise<FacesInFile> {
-	return quietly(api.get<FacesInFile>(`/assets/${encodeURIComponent(assetId)}/faces`), {
+	return quietly(api.get(`/assets/${encodeURIComponent(assetId)}/faces`), {
 		faces: [],
 		looked: true,
 		why_not: null
@@ -75,7 +75,7 @@ export async function faceGroups(
 	status: PileStatus,
 	page: PageAsk = { limit: PILES_PER_PAGE, offset: 0 }
 ): Promise<FaceGroupPage> {
-	return quietly(api.get<FaceGroupPage>('/faces/groups', { query: { status, ...asked(page) } }), {
+	return quietly(api.get('/faces/groups', { query: { status, ...asked(page) } }), {
 		groups: [],
 		total: 0,
 		offset: 0
@@ -91,7 +91,7 @@ export async function faceGroup(
 	page: PageAsk = { limit: FACES_PER_PAGE, offset: 0 },
 	person?: string
 ): Promise<FaceGroupDetail> {
-	return api.get<FaceGroupDetail>(`/faces/groups/${encodeURIComponent(pileId)}`, {
+	return api.get(`/faces/groups/${encodeURIComponent(pileId)}`, {
 		query: person === undefined ? asked(page) : { ...asked(page), person }
 	});
 }
@@ -118,7 +118,7 @@ export async function identifiedPeople(
 		...(starters ? { starters } : {}),
 		...(words.trim() ? { q: words.trim() } : {})
 	};
-	return quietly(api.get<IdentifiedPeoplePage>('/faces/identified/people', { query }), {
+	return quietly(api.get('/faces/identified/people', { query }), {
 		people: [],
 		total: 0,
 		offset: 0,
@@ -146,7 +146,7 @@ export async function toCheck(
 	words = ''
 ): Promise<ToCheckListing> {
 	return quietly(
-		api.get<ToCheckListing>('/faces/to-check', {
+		api.get('/faces/to-check', {
 			query: { ...asked(page), show, kind, ...(words.trim() ? { q: words.trim() } : {}) }
 		}),
 		{
@@ -163,7 +163,7 @@ export async function confirmLookAlikes(
 	personId: string,
 	scope: RunWrite = { scope: 'all' }
 ): Promise<FacesDecided> {
-	return api.post<FacesDecided>(`/faces/look-alikes/${encodeURIComponent(personId)}/confirm`, {
+	return api.post(`/faces/look-alikes/${encodeURIComponent(personId)}/confirm`, {
 		body: scope
 	});
 }
@@ -172,7 +172,7 @@ export async function rejectLookAlikes(
 	personId: string,
 	scope: RunWrite = { scope: 'all' }
 ): Promise<FacesRefused> {
-	return api.post<FacesRefused>(`/faces/look-alikes/${encodeURIComponent(personId)}/reject`, {
+	return api.post(`/faces/look-alikes/${encodeURIComponent(personId)}/reject`, {
 		body: scope
 	});
 }
@@ -182,7 +182,7 @@ export async function confirmGroups(
 	pileIds: readonly string[],
 	trackIds: readonly string[]
 ): Promise<FacesDecided> {
-	return api.post<FacesDecided>(`/faces/may-be/${encodeURIComponent(personId)}/confirm`, {
+	return api.post(`/faces/may-be/${encodeURIComponent(personId)}/confirm`, {
 		body: { pile_ids: pileIds, track_ids: trackIds }
 	});
 }
@@ -191,13 +191,13 @@ export async function rejectGroups(
 	personId: string,
 	pileIds: readonly string[]
 ): Promise<FacesRefused> {
-	return api.post<FacesRefused>(`/faces/may-be/${encodeURIComponent(personId)}/reject`, {
+	return api.post(`/faces/may-be/${encodeURIComponent(personId)}/reject`, {
 		body: { pile_ids: pileIds }
 	});
 }
 
 export async function sayDifferent(personId: string, otherId: string): Promise<FacesRefused> {
-	return api.post<FacesRefused>('/faces/different-people', {
+	return api.post('/faces/different-people', {
 		body: { person_id: personId, other_person_id: otherId }
 	});
 }
@@ -209,7 +209,7 @@ export async function identifiedForPerson(
 	page: PageAsk = { limit: IDENTIFIED_PER_PAGE, offset: 0 },
 	attribution?: readonly Attribution[]
 ): Promise<AppearancePage> {
-	return api.get<AppearancePage>(`/faces/identified/people/${encodeURIComponent(personId)}`, {
+	return api.get(`/faces/identified/people/${encodeURIComponent(personId)}`, {
 		query: { ...asked(page), attribution }
 	});
 }
@@ -218,7 +218,7 @@ export type Strength = components['schemas']['RecognitionStrength'];
 
 export async function recognitionOf(personId: string): Promise<Strength | null> {
 	return quietly(
-		api.get<Strength>(`/people/${encodeURIComponent(personId)}/recognition`),
+		api.get(`/people/${encodeURIComponent(personId)}/recognition`),
 		null as Strength | null
 	);
 }
@@ -226,10 +226,7 @@ export async function recognitionOf(personId: string): Promise<Strength | null> 
 export type ReferenceStrengths = components['schemas']['ReferenceStrengths'];
 
 export async function referenceStrengths(): Promise<ReferenceStrengths | null> {
-	return quietly(
-		api.get<ReferenceStrengths>('/faces/references/strength'),
-		null as ReferenceStrengths | null
-	);
+	return quietly(api.get('/faces/references/strength'), null as ReferenceStrengths | null);
 }
 
 export function referenceVerdict(personId: string, strengths: ReferenceStrengths | null): string {
@@ -244,7 +241,7 @@ export async function rejectNamed(
 	personId: string,
 	scope: RunWrite = { scope: 'all' }
 ): Promise<FacesRefused> {
-	return api.post<FacesRefused>(`/faces/people/${encodeURIComponent(personId)}/reject-named`, {
+	return api.post(`/faces/people/${encodeURIComponent(personId)}/reject-named`, {
 		body: scope
 	});
 }
@@ -254,7 +251,7 @@ export async function nameFaces(
 	who: { personId: string } | { name: string },
 	wholeGroup = false
 ): Promise<FacesDecided> {
-	return api.post<FacesDecided>('/faces/name', {
+	return api.post('/faces/name', {
 		body: {
 			track_ids: trackIds,
 			whole_group: wholeGroup,
@@ -264,23 +261,23 @@ export async function nameFaces(
 }
 
 export async function setAsideFaces(trackIds: string[]): Promise<FacesDecided> {
-	return api.post<FacesDecided>('/faces/set-aside', { body: { track_ids: trackIds } });
+	return api.post('/faces/set-aside', { body: { track_ids: trackIds } });
 }
 
 export type MovedFaces = components['schemas']['MovedFaces'];
 
 export async function moveFaces(trackIds: string[], pileId: string | null): Promise<MovedFaces> {
-	return api.post<MovedFaces>('/faces/move', {
+	return api.post('/faces/move', {
 		body: { track_ids: trackIds, pile_id: pileId }
 	});
 }
 
 export async function removeFaces(trackIds: string[]): Promise<FacesDecided> {
-	return api.post<FacesDecided>('/faces/remove', { body: { track_ids: trackIds } });
+	return api.post('/faces/remove', { body: { track_ids: trackIds } });
 }
 
 export async function acceptFaces(trackIds: string[]): Promise<FacesDecided> {
-	return api.post<FacesDecided>('/faces/accept', { body: { track_ids: trackIds } });
+	return api.post('/faces/accept', { body: { track_ids: trackIds } });
 }
 
 export async function confirmFace(trackId: string, personId: string): Promise<void> {
@@ -290,7 +287,7 @@ export async function confirmFace(trackId: string, personId: string): Promise<vo
 }
 
 export async function rejectFace(trackId: string, personId: string): Promise<FacesRefused> {
-	return api.post<FacesRefused>(`/faces/${encodeURIComponent(trackId)}/reject`, {
+	return api.post(`/faces/${encodeURIComponent(trackId)}/reject`, {
 		body: { person_id: personId }
 	});
 }
@@ -298,14 +295,12 @@ export async function rejectFace(trackId: string, personId: string): Promise<Fac
 export type SetAside = components['schemas']['GroupSetAside'];
 
 export async function pileTrackIds(pileId: string): Promise<string[]> {
-	const answer = await api.get<components['schemas']['PileTracks']>(
-		`/faces/groups/${encodeURIComponent(pileId)}/tracks`
-	);
+	const answer = await api.get(`/faces/groups/${encodeURIComponent(pileId)}/tracks`);
 	return answer.track_ids;
 }
 
 export async function ignoreGroup(pileId: string): Promise<SetAside> {
-	return api.post<SetAside>(`/faces/groups/${encodeURIComponent(pileId)}/ignore`, {});
+	return api.post(`/faces/groups/${encodeURIComponent(pileId)}/ignore`, {});
 }
 
 export async function restoreGroup(pileId: string): Promise<void> {
@@ -313,31 +308,28 @@ export async function restoreGroup(pileId: string): Promise<void> {
 }
 
 export async function faceSettings(): Promise<FaceSettings | null> {
-	return quietly(api.get<FaceSettings | null>('/faces/settings'), null);
+	return quietly(api.get('/faces/settings'), null);
 }
 
 export async function forgetFaces(): Promise<string> {
-	const started = await api.post<components['schemas']['FetchStarted']>('/faces/forget');
+	const started = await api.post('/faces/forget');
 	return started.job_id;
 }
 
 export async function fetchModels(again = false): Promise<string> {
-	const started = await api.post<components['schemas']['FetchStarted']>(
-		'/faces/weights/fetch',
-		again ? { query: { again: true } } : {}
-	);
+	const started = await api.post('/faces/weights/fetch', again ? { query: { again: true } } : {});
 	return started.job_id;
 }
 
 export async function scanLibrary(options: { everything?: boolean } = {}): Promise<string> {
-	const started = await api.post<components['schemas']['FetchStarted']>('/faces/scan', {
+	const started = await api.post('/faces/scan', {
 		query: options.everything ? { force: true } : undefined
 	});
 	return started.job_id;
 }
 
 export async function regroupFaces(): Promise<string> {
-	const started = await api.post<components['schemas']['FetchStarted']>('/faces/regroup');
+	const started = await api.post('/faces/regroup');
 	return started.job_id;
 }
 
@@ -349,7 +341,7 @@ async function sweepState(startedId: string): Promise<{
 	left: number;
 	pages: string[];
 }> {
-	const page = await api.get<components['schemas']['JobsPage']>('/jobs', {
+	const page = await api.get('/jobs', {
 		query: { type: 'face_sweep', limit: SWEEP_PAGES_READ }
 	});
 
@@ -415,7 +407,7 @@ export async function unreadThisRun(
 	const items: Unread[] = [];
 	let total = 0;
 	for (const parent of pages) {
-		const page = await api.get<components['schemas']['JobsPage']>('/jobs', {
+		const page = await api.get('/jobs', {
 			query: {
 				type: 'face_scan',
 				parent_id: parent,
@@ -435,19 +427,22 @@ function plainly(error: string | null): string | null {
 	return error === null ? null : error.replace(/^[A-Z][A-Za-z0-9_]*:\s*/, '');
 }
 
-async function countThisRun(pages: string[], state?: string): Promise<number | null> {
+async function countThisRun(
+	pages: string[],
+	state?: components['schemas']['JobState']
+): Promise<number | null> {
 	return (await readThisRun(pages, state))?.total ?? null;
 }
 
 async function readThisRun(
 	pages: string[],
-	state?: string
+	state?: components['schemas']['JobState']
 ): Promise<Pick<components['schemas']['JobsPage'], 'total' | 'jobs'> | null> {
 	if (pages.length === 0 || pages.length > MOST_PAGES_COUNTED) return null;
 	const read = await Promise.all(
 		pages.map((parent) =>
 			api
-				.get<components['schemas']['JobsPage']>('/jobs', {
+				.get('/jobs', {
 					query: { type: 'face_scan', parent_id: parent, limit: 1, ...(state ? { state } : {}) }
 				})
 				.catch(() => null)
@@ -461,9 +456,9 @@ async function readThisRun(
 
 async function filesLeftToScan(): Promise<number> {
 	const counts = await Promise.all(
-		['queued', 'running'].map((state) =>
+		(['queued', 'running'] as const).map((state) =>
 			api
-				.get<components['schemas']['JobsPage']>('/jobs', {
+				.get('/jobs', {
 					query: { type: 'face_scan', state, limit: 1 }
 				})
 				.then((page) => page.total)
@@ -620,7 +615,7 @@ export const sweep = new Sweep();
 export { describeWait } from '$lib/jobs/waiting';
 
 async function runningSweepRoot(): Promise<string | null> {
-	const page = await api.get<components['schemas']['JobsPage']>('/jobs', {
+	const page = await api.get('/jobs', {
 		query: { type: 'face_sweep', limit: SWEEP_PAGES_READ }
 	});
 	if (page.jobs.length === 0) return null;
@@ -663,7 +658,7 @@ export async function knownPeople(
 ): Promise<{ items: KnownPerson[]; total: number; shareable: number; declined?: string }> {
 	const paged = page ? { limit: String(page.limit), offset: String(page.offset) } : {};
 	return api
-		.get<KnownPeople>('/faces/known', { query: { q: query, ...paged }, signal })
+		.get('/faces/known', { query: { q: query, ...paged }, signal })
 		.then((answer) => ({ ...answer, shareable: answer.shareable ?? 0 }))
 		.catch((error: unknown) => {
 			if (!(error instanceof ApiError && error.status === 409)) throw error;
@@ -675,9 +670,9 @@ export type StartersOffer = components['schemas']['StartersOffer'];
 export type StartersQueued = components['schemas']['StartersQueued'];
 
 export async function startersOffer(): Promise<StartersOffer> {
-	return api.get<StartersOffer>('/faces/starters');
+	return api.get('/faces/starters');
 }
 
 export async function useStarters(): Promise<StartersQueued> {
-	return api.post<StartersQueued>('/faces/starters');
+	return api.post('/faces/starters');
 }

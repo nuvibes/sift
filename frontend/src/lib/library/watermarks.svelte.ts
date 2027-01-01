@@ -17,13 +17,13 @@ interface JobStarted {
 }
 
 export function watermarkStatus(): Promise<WatermarkStatus> {
-	return api.get<WatermarkStatus>('/watermarks/status');
+	return api.get('/watermarks/status');
 }
 
 export function fetchWatermarkModels(again = false): Promise<JobStarted> {
-	return api.post<JobStarted>('/watermarks/models/fetch', again ? { query: { again: true } } : {});
+	return api.post('/watermarks/models/fetch', again ? { query: { again: true } } : {});
 }
 
 export function forgetWatermarkReads(): Promise<ReadingsRemoved> {
-	return api.del<ReadingsRemoved>('/watermarks/reads');
+	return api.del('/watermarks/reads');
 }

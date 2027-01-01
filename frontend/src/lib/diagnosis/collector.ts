@@ -159,7 +159,7 @@ export class Collector {
 		});
 	}
 
-	stop(): Omit<BrowserHalf, 'probe' | 'device'> {
+	stop(): Required<Omit<BrowserHalf, 'probe' | 'device'>> {
 		if (this.watching) this.lookAtVideos();
 		for (const off of this.undo.splice(0)) off();
 		return {

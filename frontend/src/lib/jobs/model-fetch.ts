@@ -6,7 +6,7 @@ import type { components } from '$lib/api/schema';
 export type Ending = Pick<components['schemas']['JobView'], 'state' | 'error' | 'progress'>;
 
 async function rowOf(type: string, jobId: string): Promise<Ending | null> {
-	const page = await api.get<components['schemas']['JobsPage']>('/jobs', {
+	const page = await api.get('/jobs', {
 		query: { type, limit: 50 }
 	});
 	return page.jobs.find((one) => one.id === jobId) ?? null;

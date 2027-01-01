@@ -459,7 +459,7 @@ export class Wall {
 
 	async #someAtRandom(narrowing: Record<string, string>, count: number): Promise<Playable[]> {
 		try {
-			const page = await api.get<components['schemas']['AssetPageResponse']>('/assets', {
+			const page = await api.get('/assets', {
 				query: {
 					...narrowing,
 					sort: RANDOM,

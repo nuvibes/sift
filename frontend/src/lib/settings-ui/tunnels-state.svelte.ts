@@ -44,8 +44,8 @@ export class Tunnels {
 	async load(): Promise<void> {
 		try {
 			const [tunnels, routes] = await Promise.all([
-				api.get<Tunnel[]>('/tunnels'),
-				api.get<Routes>('/download-routes')
+				api.get('/tunnels'),
+				api.get('/download-routes')
 			]);
 			this.items = tunnels;
 			this.defaultRoute = routes.default;
@@ -144,9 +144,7 @@ export class Tunnels {
 	async check(tunnel: Tunnel): Promise<void> {
 		this.checks[tunnel.id] = null;
 		try {
-			this.checks[tunnel.id] = await api.post<components['schemas']['TunnelCheck']>(
-				`/tunnels/${tunnel.id}/check`
-			);
+			this.checks[tunnel.id] = await api.post(`/tunnels/${tunnel.id}/check`);
 		} catch (error) {
 			this.checks[tunnel.id] = { refusal: reason(error) };
 		}

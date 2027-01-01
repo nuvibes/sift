@@ -16,9 +16,7 @@
 	async function read(): Promise<void> {
 		if (!compact) return;
 		const wanted = id;
-		const file = await api
-			.get<components['schemas']['AssetDetail']>(`/assets/${encodeURIComponent(wanted)}`)
-			.catch(() => null);
+		const file = await api.get(`/assets/${encodeURIComponent(wanted)}`).catch(() => null);
 		if (wanted !== id) return;
 		name = file && !file.concealed ? file.filename || file.original_filename || null : null;
 	}

@@ -24,7 +24,7 @@ export async function filteredPage(
 ): Promise<CellPage> {
 	const from: Record<string, string> =
 		last !== null && continuable(asked) ? { after: last } : { offset: String(offset) };
-	const page = await api.get<components['schemas']['AssetPageResponse']>('/assets', {
+	const page = await api.get('/assets', {
 		query: { ...asked, limit: String(PAGE), ...from },
 		signal: AbortSignal.timeout(PAGE_TIMEOUT_MS)
 	});

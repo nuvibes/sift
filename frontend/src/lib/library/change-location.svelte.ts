@@ -1,6 +1,6 @@
 /* LIVE: nothing moves it (a running check is asked again on a timer, and the dialog reads the last change each time it opens) */
 
-import { api, ApiError, request } from '$lib/api/client';
+import { api, ApiError } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
 import { UNREACHABLE } from '$lib/shell/unreachable';
 
@@ -44,7 +44,7 @@ export class ChangeLocation {
 
 	async loadLast(): Promise<void> {
 		try {
-			this.last = await api.get<LastChange | null>(`${BASE}/last`);
+			this.last = await api.get(`${BASE}/last`);
 		} catch {
 			this.last = null;
 		}
@@ -55,7 +55,7 @@ export class ChangeLocation {
 		this.check = null;
 		this.goOn = false;
 		await this.ask(async (current) => {
-			const answer = await api.post<LocationPlan>(`${BASE}/plan`, {
+			const answer = await api.post(`${BASE}/plan`, {
 				body: { old_start: this.oldStart, new_start: this.newStart }
 			});
 			if (!current()) return;
@@ -73,7 +73,7 @@ export class ChangeLocation {
 
 	async startCheck(): Promise<void> {
 		await this.ask(async (current) => {
-			const started = await api.post<LocationCheck>(`${BASE}/check`, {
+			const started = await api.post(`${BASE}/check`, {
 				body: { old_start: this.oldStart, new_start: this.newStart, root_ids: this.chosen }
 			});
 			if (!current()) return;
@@ -91,7 +91,7 @@ export class ChangeLocation {
 		const current = this.sitting();
 		this.timer = setTimeout(async () => {
 			try {
-				const answer = await api.get<LocationCheck>(`${BASE}/check/${id}`);
+				const answer = await api.get(`${BASE}/check/${id}`);
 				if (!current()) return;
 				this.check = answer;
 			} catch (error) {
@@ -118,7 +118,7 @@ export class ChangeLocation {
 		let left: LocationCheck | null = null;
 		try {
 			await api.del(`${BASE}/check/${id}`);
-			left = await api.get<LocationCheck>(`${BASE}/check/${id}`);
+			left = await api.get(`${BASE}/check/${id}`);
 		} catch {}
 		if (current()) this.check = left;
 	}
@@ -128,7 +128,7 @@ export class ChangeLocation {
 		if (!check) return null;
 		let changed: LocationChanged | null = null;
 		await this.ask(async () => {
-			changed = await request<LocationChanged>('POST', BASE, {
+			changed = await api.post(BASE, {
 				body: { check_id: check.id, root_ids: this.chosen, go_on: this.goOn }
 			});
 		});

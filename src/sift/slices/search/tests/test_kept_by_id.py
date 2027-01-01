@@ -8,9 +8,9 @@ from urllib.parse import parse_qs
 
 from fastapi.testclient import TestClient
 
+from sift.kernel.access.media_filters import Field
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
-from sift.slices.search.filters import Field
 from sift.slices.search.schema import initialize
 from sift.slices.search.stored import entity_values, swapped
 from sift.slices.search.tests.conftest import (

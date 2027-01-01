@@ -92,8 +92,8 @@ type FoldersView = components['schemas']['FoldersView'];
 type FolderView = components['schemas']['FolderView'];
 
 export const LIBRARY_STEPS: FolderSteps = {
-	roots: async () => (await api.get<RootsView>('/library/roots')).roots,
-	folders: async () => (await api.get<FoldersView>('/library/folders')).folders,
+	roots: async () => (await api.get('/library/roots')).roots,
+	folders: async () => (await api.get('/library/folders')).folders,
 	grant: async (path) => {
 		try {
 			await api.post('/library/grants', { body: { path } });
@@ -103,5 +103,5 @@ export const LIBRARY_STEPS: FolderSteps = {
 		await api.post('/library/roots', { body: { abs_path: path, scan: true } });
 	},
 	makeFolder: async (parentId, name) =>
-		await api.post<FolderView>('/library/folders/placed', { body: { parent_id: parentId, name } })
+		await api.post('/library/folders/placed', { body: { parent_id: parentId, name } })
 };

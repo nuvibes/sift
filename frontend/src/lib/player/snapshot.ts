@@ -3,7 +3,7 @@ import { bridge, type CaptureArea } from '$lib/bridge';
 import { triggerDownload } from '$lib/capture/copy-out';
 import { shutter, type Box } from '$lib/capture/shutter';
 import { copyPicture } from '$lib/shell/clipboard';
-import { request, ApiError } from '$lib/api/client';
+import { api, ApiError } from '$lib/api/client';
 import { fetchSettingValues } from '$lib/settings-ui/settings';
 import { session } from '$lib/shell/session.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
@@ -132,13 +132,11 @@ const SAVED_AS_ASKED: Saying = { said: SAVED, tone: 'success' };
 const LANDED_WAITS_MS = [250, 250, 500, 1000] as const;
 const LANDED_FOR_MS = 30_000;
 
-type JobRow = components['schemas']['JobView'];
-
 async function sayWhereItLanded(jobId: string, name: string, saying: Saying): Promise<void> {
 	const job = encodeURIComponent(jobId);
 	for (let tried = 0, waited = 0; waited < LANDED_FOR_MS; tried += 1) {
 		try {
-			const steps = await request<{ jobs: JobRow[] }>('GET', `/jobs/${job}/steps`, {
+			const steps = await api.get(`/jobs/${job}/steps`, {
 				query: { limit: 5 }
 			});
 			const landed = steps.jobs.find((step) => step.subject_id)?.subject_id;
@@ -147,7 +145,7 @@ async function sayWhereItLanded(jobId: string, name: string, saying: Saying): Pr
 				toasts.show([`${saying.said} as `, thing('asset', landed, called)], { tone: saying.tone });
 				return;
 			}
-			const page = await request<{ jobs: JobRow[] }>('GET', '/jobs', {
+			const page = await api.get('/jobs', {
 				query: { type: 'import', limit: 50 }
 			});
 			const row = page.jobs.find((one) => one.id === jobId);
@@ -169,10 +167,7 @@ async function sayWhereItLanded(jobId: string, name: string, saying: Saying): Pr
 
 async function landedName(assetId: string, sent: string): Promise<string> {
 	try {
-		const file = await request<{ filename?: string | null; original_filename?: string | null }>(
-			'GET',
-			`/assets/${encodeURIComponent(assetId)}`
-		);
+		const file = await api.get(`/assets/${encodeURIComponent(assetId)}`);
 		return file?.filename || file?.original_filename || sent;
 	} catch {
 		return sent;
@@ -191,7 +186,7 @@ async function saveToLibrary(
 	if (folder) form.set('dest_folder_id', folder);
 	if (of) form.set('screenshot_of', of);
 	try {
-		const accepted = await request<{ job_id?: string | null }>('POST', '/capture/import/file', {
+		const accepted = await api.post('/capture/import/file', {
 			body: form
 		});
 		if (accepted?.job_id) void sayWhereItLanded(accepted.job_id, name, saying);

@@ -62,7 +62,7 @@ export class PickedSize {
 			let bytes = 0;
 			let counted = 0;
 			for (let start = 0; start < wanted.length; start += MOST_PER_ASK) {
-				const answer = await api.post<SizeAnswer>('/assets/sizes', {
+				const answer = await api.post('/assets/sizes', {
 					body: { asset_ids: wanted.slice(start, start + MOST_PER_ASK) },
 					signal: out.signal
 				});

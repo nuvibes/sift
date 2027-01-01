@@ -130,7 +130,7 @@ export class LiveFeed {
 
 	async #begin(): Promise<void> {
 		try {
-			this.#marker = (await api.get<LiveState>('/live')).marker;
+			this.#marker = (await api.get('/live')).marker;
 		} catch (error) {
 			if (isFull(error)) {
 				this.standing = 'full';
@@ -196,7 +196,7 @@ export class LiveFeed {
 
 	async #askWhether(): Promise<void> {
 		try {
-			await api.get<LiveState>('/live');
+			await api.get('/live');
 		} catch (error) {
 			if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
 				this.standing = 'stopped';

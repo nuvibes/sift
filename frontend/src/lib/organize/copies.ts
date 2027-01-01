@@ -8,7 +8,7 @@ export type OrganizeAsk = { id: string; read: Promise<Options | null> };
 export function askOrganize(assetId: string): OrganizeAsk {
 	const read = (async () => {
 		try {
-			return await api.get<Options>(`/assets/${assetId}/organize`);
+			return await api.get(`/assets/${assetId}/organize`);
 		} catch {
 			return null;
 		}
@@ -19,9 +19,7 @@ export function askOrganize(assetId: string): OrganizeAsk {
 export type FileCopy = components['schemas']['OrganizeCopy'];
 
 export async function copiesOf(assetId: string): Promise<FileCopy[]> {
-	const options = await api.get<components['schemas']['OrganizeOptions']>(
-		`/assets/${encodeURIComponent(assetId)}/organize`
-	);
+	const options = await api.get(`/assets/${encodeURIComponent(assetId)}/organize`);
 	return options.copies;
 }
 

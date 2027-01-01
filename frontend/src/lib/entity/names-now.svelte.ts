@@ -17,7 +17,7 @@ export async function askNames(kind: NamedKind, ids: readonly string[]): Promise
 	if (wanted.length === 0) return;
 	let answer: components['schemas']['NamesNow'];
 	try {
-		answer = await api.get<components['schemas']['NamesNow']>('/search/names-now', {
+		answer = await api.get('/search/names-now', {
 			query: { kind, id: wanted }
 		});
 	} catch {

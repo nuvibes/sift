@@ -29,7 +29,7 @@ export const GRANTED_KINDS: readonly {
 ];
 
 export function readGranted(user: string): Promise<Granted> {
-	return api.get<Granted>('/sharing/granted', { query: { user } });
+	return api.get('/sharing/granted', { query: { user } });
 }
 
 export function groupThingName(thing: { kind: ShareableType; name: string | null }): string {
@@ -112,18 +112,15 @@ export class GrantedList {
 
 	async read(at: number = this.at): Promise<void> {
 		try {
-			const page = await api.get<components['schemas']['GrantedThings']>(
-				'/sharing/granted/things',
-				{
-					query: {
-						user: this.#user,
-						kind: this.#kind,
-						effect: this.#effect,
-						offset: at,
-						limit: GRANTED_PAGE
-					}
+			const page = await api.get('/sharing/granted/things', {
+				query: {
+					user: this.#user,
+					kind: this.#kind,
+					effect: this.#effect,
+					offset: at,
+					limit: GRANTED_PAGE
 				}
-			);
+			});
 			this.things = page.items;
 			this.at = at;
 			this.loaded = true;

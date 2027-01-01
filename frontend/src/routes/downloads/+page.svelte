@@ -165,7 +165,7 @@
 
 	async function readSites() {
 		try {
-			sites = await api.get<SupportedSite[]>('/supported-sites');
+			sites = await api.get('/supported-sites');
 		} catch {}
 	}
 

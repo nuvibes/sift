@@ -1,4 +1,4 @@
-import { api, type ApiPath } from '$lib/api/client';
+import { api } from '$lib/api/client';
 import { announceRefusal, overFiles, type Files, type FilesWritten } from '$lib/library/bulk';
 import type { components } from '$lib/api/schema';
 
@@ -7,7 +7,7 @@ export type Pinnable = 'people' | 'sites' | 'collections' | 'tags' | 'photo-sets
 type SettlePin = (id: string, pinned: boolean) => void;
 
 async function setPinned(kind: Pinnable, id: string, pinned: boolean): Promise<boolean> {
-	const held = await api.put<components['schemas']['PinView']>(`/${kind}/${id}/pin` as ApiPath, {
+	const held = await api.put(`/${kind}/${id}/pin`, {
 		body: { pinned }
 	});
 	return held.pinned;
@@ -17,15 +17,13 @@ export async function setFilePinned(
 	id: string,
 	pinned: boolean
 ): Promise<components['schemas']['AssetOpinion']> {
-	return await api.put<components['schemas']['AssetOpinion']>(`/assets/${id}/pin` as ApiPath, {
+	return await api.put(`/assets/${id}/pin`, {
 		body: { pinned }
 	});
 }
 
 export async function setFilesPinned(files: Files, pinned: boolean): Promise<FilesWritten> {
-	return await overFiles(files, (asked) =>
-		api.post<FilesWritten>('/assets/pin', { body: { ...asked, pinned } })
-	);
+	return await overFiles(files, (asked) => api.post('/assets/pin', { body: { ...asked, pinned } }));
 }
 
 export async function pinAll(

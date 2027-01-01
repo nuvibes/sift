@@ -42,10 +42,8 @@ export function previewUrl(item: Pictured): string {
 	return addressed(`/api/assets/${encodeURIComponent(item.id)}/preview`, item.art);
 }
 
-type Clippable = Pick<
-	components['schemas']['AssetSummary'],
-	'media_type' | 'preview' | 'concealed'
->;
+type Clippable = Pick<components['schemas']['AssetSummary'], 'media_type' | 'concealed'> &
+	Partial<Pick<components['schemas']['AssetSummary'], 'preview'>>;
 
 export function clipWasBuilt(item: Clippable): boolean {
 	if (item.concealed) return false;

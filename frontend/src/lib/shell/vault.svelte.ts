@@ -20,7 +20,7 @@ export class Vault {
 	generation = $state(0);
 
 	async load(): Promise<void> {
-		const state = await api.get<VaultState>('/vault');
+		const state = await api.get('/vault');
 		this.#sessionLocked = false;
 		this.#adopt(state);
 		this.loaded = true;
@@ -28,7 +28,7 @@ export class Vault {
 
 	async unlock(pin: string): Promise<UnlockFailure | null> {
 		try {
-			this.#adopt(await api.post<VaultState>('/vault/unlock', { body: { pin } }));
+			this.#adopt(await api.post('/vault/unlock', { body: { pin } }));
 			if (pin.length < PIN_DIGITS) vaultPrompt.creating = 'longer';
 			return null;
 		} catch (error) {
@@ -40,7 +40,7 @@ export class Vault {
 
 	async setPin(pin: string, password: string): Promise<SetPinFailure | null> {
 		try {
-			await api.put<void>('/auth/pin', { body: { pin, current_password: password } });
+			await api.put('/auth/pin', { body: { pin, current_password: password } });
 		} catch (error) {
 			if (error instanceof ApiError && error.status === 401) return 'wrong-password';
 			if (error instanceof ApiError && error.status === 422) return 'not-a-pin';
@@ -54,7 +54,7 @@ export class Vault {
 		if (this.#sessionLocked) return true;
 		let reached = true;
 		try {
-			await api.post<void>('/vault/lock', { keepalive: options.keepalive });
+			await api.post('/vault/lock', { keepalive: options.keepalive });
 		} catch {
 			reached = false;
 		}

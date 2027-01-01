@@ -36,7 +36,7 @@ class PhotoSets {
 		try {
 			await reading.settle(
 				() =>
-					api.get<components['schemas']['PhotoSetList']>('/photo-sets', {
+					api.get('/photo-sets', {
 						query: { limit: ENOUGH_TO_CHOOSE_FROM, offset: 0 }
 					}),
 				(page) => {
@@ -53,7 +53,7 @@ class PhotoSets {
 	}
 
 	async choices(prefix = '', limit = PICK_PAGE): Promise<{ items: PhotoSet[]; total: number }> {
-		const page = await api.get<components['schemas']['PhotoSetList']>('/photo-sets', {
+		const page = await api.get('/photo-sets', {
 			query: { prefix, limit, offset: 0, sort: 'name_az' }
 		});
 		const named = page.items.filter((one) => !one.locked);
@@ -61,7 +61,7 @@ class PhotoSets {
 	}
 
 	async create(name: string): Promise<PhotoSet> {
-		const created = await api.post<PhotoSet>('/photo-sets', { body: { name } });
+		const created = await api.post('/photo-sets', { body: { name } });
 		this.#reads.wrote();
 		this.items = [...this.items, created].sort(byName);
 		return created;
@@ -69,7 +69,7 @@ class PhotoSets {
 
 	async add(id: string, files: Files): Promise<FilesWritten> {
 		const done = await overFiles(files, (asked) =>
-			api.post<FilesAdded>(`/photo-sets/${encodeURIComponent(id)}/items`, {
+			api.post(`/photo-sets/${encodeURIComponent(id)}/items`, {
 				body: asked
 			})
 		);
@@ -79,7 +79,7 @@ class PhotoSets {
 
 	async remove(id: string, files: Files): Promise<FilesWritten> {
 		const done = await overFiles(files, (asked) =>
-			api.post<FilesWritten>(`/photo-sets/${encodeURIComponent(id)}/items`, {
+			api.post(`/photo-sets/${encodeURIComponent(id)}/items`, {
 				query: { remove: true },
 				body: asked
 			})

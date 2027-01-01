@@ -75,7 +75,7 @@ class RecorderStore {
 
 	async load(): Promise<void> {
 		try {
-			this.state = await api.get<RecorderState>('/diagnosis');
+			this.state = await api.get('/diagnosis');
 			this.unread = false;
 		} catch (error) {
 			[this.unread, this.failure] = [true, error];
@@ -86,7 +86,7 @@ class RecorderStore {
 		this.busy = true;
 		this.failed = false;
 		try {
-			const started = await api.post<Started>('/diagnosis/start');
+			const started = await api.post('/diagnosis/start');
 			collector.start(started.routes);
 			this.collector = collector;
 			this.mine = started.id;
@@ -135,7 +135,7 @@ class RecorderStore {
 		this.collector = null;
 		this.mine = null;
 		try {
-			const verdict = await api.post<Recording>(`/diagnosis/${id}/stop`, { body: { browser } });
+			const verdict = await api.post(`/diagnosis/${id}/stop`, { body: { browser } });
 			this.asked += 1;
 			this.shown = verdict;
 		} catch (error) {
@@ -149,7 +149,7 @@ class RecorderStore {
 	async open(id: string): Promise<void> {
 		const ask = (this.asked += 1);
 		try {
-			const found = await api.get<Recording>(`/diagnosis/${id}`);
+			const found = await api.get(`/diagnosis/${id}`);
 			if (ask === this.asked) this.shown = found;
 		} catch {
 			if (ask === this.asked) this.unread = true;

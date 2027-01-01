@@ -441,7 +441,7 @@
 		notesLoaded = false;
 		void (async () => {
 			try {
-				const held = await api.get<components['schemas']['PersonNotes']>(`/people/${id}/notes`);
+				const held = await api.get(`/people/${id}/notes`);
 				if (notesFor !== id) return;
 				notes = held.notes ?? '';
 			} catch {

@@ -78,17 +78,6 @@ async def test_an_available_update_is_reported_with_its_notes_and_its_page(
     assert report.notes == NOTES
     assert report.release_page == page
     assert report.installed_notes == ""
-    assert set(report.as_dict()) == {
-        "current_version",
-        "latest_version",
-        "update_available",
-        "notes",
-        "installed_notes",
-        "release_page",
-        "last_checked",
-        "dismissed",
-        "last_check",
-    }
 
 
 async def test_the_same_version_is_not_an_update(settings: SettingsService) -> None:
@@ -115,7 +104,7 @@ async def test_the_newest_release_running_already_is_described_as_what_is_instal
     report = await service.report()
 
     assert report.installed_notes == NOTES
-    assert report.as_dict()["installed_notes"] == NOTES
+    assert report.installed_notes == NOTES
     assert report.release_page == page
     assert report.notes == ""
     assert report.update_available is False

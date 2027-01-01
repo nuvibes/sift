@@ -68,7 +68,7 @@ class SavedSearches {
 		try {
 			for (;;) {
 				const since = this.#writes;
-				const answer = await api.get<components['schemas']['SavedSearches']>('/search/saved');
+				const answer = await api.get('/search/saved');
 				if (since !== this.#writes) continue;
 				const items = await Promise.all(
 					answer.items.map(async (item) => ({ ...item, query: await asNamedFilters(item.query) }))

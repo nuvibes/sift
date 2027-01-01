@@ -2,7 +2,7 @@ import { coverBody, type CoverMore } from '$lib/entity/cover-frame';
 import { overChunks } from '$lib/library/bulk';
 import type { FilesAdded } from '$lib/library/files-added';
 import { libraryChanges, recorded } from '$lib/library/changes.svelte';
-import { api, type ApiPath } from '$lib/api/client';
+import { api } from '$lib/api/client';
 import { PICK_PAGE } from '$lib/search/frequent.svelte';
 import type { components } from '$lib/api/schema';
 import { asked } from '$lib/grid/anchor';
@@ -50,7 +50,7 @@ export type EntitySort = string;
 export async function peopleNamed(typed: string, limit = PICK_PAGE): Promise<Person[]> {
 	const prefix = typed.trim();
 	if (!prefix) return [];
-	const page = await api.get<PeoplePage>('/people', {
+	const page = await api.get('/people', {
 		query: { prefix, anywhere: 'true', limit: String(limit), offset: '0' }
 	});
 	return page.items;
@@ -91,8 +91,7 @@ export class People {
 			this,
 			paging,
 			JSON.stringify([sort, narrowing, prefix]),
-			(ask) =>
-				api.get<PeoplePage>('/people', { query: { ...narrowing, prefix, sort, ...asked(ask) } }),
+			(ask) => api.get('/people', { query: { ...narrowing, prefix, sort, ...asked(ask) } }),
 			(answer) => ({ rows: answer.items, total: answer.total, offset: answer.offset }),
 			reading
 		);
@@ -114,7 +113,7 @@ export class People {
 		try {
 			await reading.settle(
 				() =>
-					api.get<PeoplePage>('/people', {
+					api.get('/people', {
 						query: {
 							...narrowing,
 							prefix,
@@ -148,7 +147,7 @@ export class People {
 			links: string[];
 		}
 	): Promise<Person> {
-		const created = await api.post<Person>('/people', { body: { name, vault, ...(more ?? {}) } });
+		const created = await api.post('/people', { body: { name, vault, ...(more ?? {}) } });
 		this.#reads.wrote();
 		if (!created.vault) {
 			this.items = [...this.items, created].sort(bySeenThenName);
@@ -165,14 +164,14 @@ export class People {
 		record?: Record<string, unknown>,
 		lists?: { aliases: string[]; links: string[] }
 	): Promise<Person> {
-		const body: Record<string, unknown> = { name, vault };
-		if (notes !== undefined) body.notes = notes;
-		if (record !== undefined) body.record = record;
-		if (lists !== undefined) {
-			body.aliases = lists.aliases;
-			body.links = lists.links;
-		}
-		const updated = await api.put<Person>(`/people/${id}`, { body });
+		const body = {
+			name,
+			vault,
+			...(notes === undefined ? {} : { notes }),
+			...(record === undefined ? {} : { record }),
+			...(lists === undefined ? {} : { aliases: lists.aliases, links: lists.links })
+		};
+		const updated = await api.put(`/people/${id}`, { body });
 		this.#reads.wrote();
 		const existing = this.items.find((person) => person.id === id);
 		const merged = { ...updated, asset_count: existing?.asset_count ?? updated.asset_count };
@@ -187,15 +186,15 @@ export class People {
 	}
 
 	async setFavorite(id: string, favorite: boolean): Promise<void> {
-		await this.#state(id, `/people/${id}/favorite`, { favorite });
+		await this.#state(id, { favorite }, (body) => api.put(`/people/${id}/favorite`, { body }));
 	}
 
 	async setRating(id: string, rating: number | null): Promise<void> {
-		await this.#state(id, `/people/${id}/rating`, { rating });
+		await this.#state(id, { rating }, (body) => api.put(`/people/${id}/rating`, { body }));
 	}
 
 	async setVault(id: string, vault: boolean): Promise<void> {
-		await api.put<void>(`/people/${id}/vault`, { body: { vault } });
+		await api.put(`/people/${id}/vault`, { body: { vault } });
 		this.#reads.wrote();
 		libraryChanges.changed();
 	}
@@ -206,7 +205,7 @@ export class People {
 		atMs: number | null = null,
 		more?: CoverMore
 	): Promise<Person> {
-		const updated = await api.put<Person>(`/people/${id}/cover`, {
+		const updated = await api.put(`/people/${id}/cover`, {
 			body: coverBody(assetId, atMs, more)
 		});
 		return this.#tookACover(id, updated);
@@ -215,10 +214,7 @@ export class People {
 	async uploadCover(id: string, file: File): Promise<Person> {
 		const form = new FormData();
 		form.set('file', file);
-		return this.#tookACover(
-			id,
-			await api.post<Person>(`/people/${id}/cover-picture`, { body: form })
-		);
+		return this.#tookACover(id, await api.post(`/people/${id}/cover-picture`, { body: form }));
 	}
 
 	#tookACover(id: string, updated: Person): Person {
@@ -229,24 +225,28 @@ export class People {
 		return merged;
 	}
 
-	async #state(id: string, path: ApiPath, body: Record<string, unknown>): Promise<void> {
+	async #state<Body extends object>(
+		id: string,
+		body: Body,
+		save: (body: Body) => Promise<object>
+	): Promise<void> {
 		const before = held(this.byId(id), Object.keys(body));
 		this.#apply(id, body);
 		try {
-			this.#apply(id, await api.put<components['schemas']['EntityStateView']>(path, { body }));
+			this.#apply(id, await save(body));
 		} catch (error) {
 			this.#apply(id, before);
 			throw error;
 		}
 	}
 
-	#apply(id: string, patch: Record<string, unknown>): void {
+	#apply(id: string, patch: object): void {
 		this.#reads.wrote();
 		this.items = this.items.map((person) => (person.id === id ? { ...person, ...patch } : person));
 	}
 
 	async remove(id: string): Promise<void> {
-		await api.del<void>(`/people/${id}`);
+		await api.del(`/people/${id}`);
 		this.#reads.wrote();
 		const held = this.items.length;
 		this.items = this.items.filter((person) => person.id !== id);
@@ -263,7 +263,7 @@ export class People {
 		let faces = 0;
 		let person: PeopleAssigned['person'] | undefined;
 		const done = await overChunks(assetIds, async (chunk) => {
-			const answer = await api.post<PeopleAssigned>('/assets/people', {
+			const answer = await api.post('/assets/people', {
 				body: {
 					asset_ids: chunk,
 					person_ids: person ? [...personIds, person.id] : personIds,
@@ -285,7 +285,7 @@ export class People {
 	async filedUnder(assetIds: string[], siteIds: string[], add = true): Promise<SiteAssigned> {
 		const receipts: string[] = [];
 		const done = await overChunks(assetIds, async (chunk) => {
-			const answer = await api.post<SiteAssigned>('/assets/sites', {
+			const answer = await api.post('/assets/sites', {
 				body: { asset_ids: chunk, site_ids: siteIds, add }
 			});
 			receipts.push(...answer.decision_ids);
@@ -296,35 +296,35 @@ export class People {
 	}
 
 	async resolve(term: string): Promise<AliasMatch> {
-		return api.get<AliasMatch>('/people/resolve', { query: { term } });
+		return api.get('/people/resolve', { query: { term } });
 	}
 
 	async aliases(personId: string): Promise<Alias[]> {
-		return api.get<Alias[]>(`/people/${personId}/aliases`);
+		return api.get(`/people/${personId}/aliases`);
 	}
 
 	async addAlias(personId: string, alias: string): Promise<Alias> {
-		return api.post<Alias>(`/people/${personId}/aliases`, { body: { alias } });
+		return api.post(`/people/${personId}/aliases`, { body: { alias } });
 	}
 
 	async links(personId: string): Promise<Link[]> {
-		return api.get<Link[]>(`/people/${personId}/links`);
+		return api.get(`/people/${personId}/links`);
 	}
 
 	async addLink(personId: string, url: string): Promise<Link> {
-		return api.post<Link>(`/people/${personId}/links`, { body: { url } });
+		return api.post(`/people/${personId}/links`, { body: { url } });
 	}
 
 	async removeLink(personId: string, linkId: string): Promise<void> {
-		await api.del<void>(`/people/${personId}/links/${linkId}`);
+		await api.del(`/people/${personId}/links/${linkId}`);
 	}
 
 	async removeAlias(personId: string, aliasId: string): Promise<void> {
-		await api.del<void>(`/people/${personId}/aliases/${aliasId}`);
+		await api.del(`/people/${personId}/aliases/${aliasId}`);
 	}
 
 	async choices(prefix = '', limit = PICK_PAGE): Promise<{ items: Person[]; total: number }> {
-		const page = await api.get<PeoplePage>('/people', {
+		const page = await api.get('/people', {
 			query: { prefix, anywhere: 'true', limit, offset: 0, sort: 'name_az' }
 		});
 		const named = page.items.filter((one) => !one.locked);
@@ -332,7 +332,7 @@ export class People {
 	}
 
 	async one(id: string): Promise<Person> {
-		return api.get<Person>(`/people/${id}`);
+		return api.get(`/people/${id}`);
 	}
 
 	async several(ids: string[]): Promise<Person[]> {
@@ -354,7 +354,7 @@ export class People {
 		narrowing: Record<string, string[]> = {},
 		limit = 200
 	): Promise<Person[]> {
-		const page = await api.get<PeoplePage>('/people', {
+		const page = await api.get('/people', {
 			query: { ...narrowing, prefix: term, anywhere: 'true', limit: String(limit) }
 		});
 		return page.items;
@@ -446,7 +446,7 @@ export class Sites {
 			paging,
 			JSON.stringify([sort, narrowing, prefix]),
 			(ask) =>
-				api.get<components['schemas']['SiteList']>('/sites', {
+				api.get('/sites', {
 					query: { ...narrowing, prefix, anywhere: 'true', sort, ...asked(ask) }
 				}),
 			(answer) => ({ rows: answer.items, total: answer.total, offset: answer.offset }),
@@ -470,7 +470,7 @@ export class Sites {
 		try {
 			await reading.settle(
 				() =>
-					api.get<components['schemas']['SiteList']>('/sites', {
+					api.get('/sites', {
 						query: { ...narrowing, sort, limit, prefix, ...(from === null ? { offset } : { from }) }
 					}),
 				(page) => {
@@ -489,7 +489,7 @@ export class Sites {
 	}
 
 	async choices(prefix = '', limit = PICK_PAGE): Promise<{ items: Site[]; total: number }> {
-		const page = await api.get<components['schemas']['SiteList']>('/sites', {
+		const page = await api.get('/sites', {
 			query: { prefix, limit, offset: 0, sort: 'name_az' }
 		});
 		const named = page.items.filter((one) => !one.locked);
@@ -500,7 +500,7 @@ export class Sites {
 		name: string,
 		details?: { notes: string | null; aliases: string[]; parent: string | null; links: string[] }
 	): Promise<Site> {
-		const created = await api.post<Site>('/sites', { body: { name, ...(details ?? {}) } });
+		const created = await api.post('/sites', { body: { name, ...(details ?? {}) } });
 		this.#reads.wrote();
 		const held = this.items.length;
 		this.items = [...this.items.filter((p) => p.id !== created.id), created].sort(byName);
@@ -518,7 +518,7 @@ export class Sites {
 			links: string[];
 		}
 	): Promise<Site> {
-		const updated = await api.put<Site>(`/sites/${id}`, { body: { name, ...record } });
+		const updated = await api.put(`/sites/${id}`, { body: { name, ...record } });
 		this.#reads.wrote();
 		const existing = this.items.find((one) => one.id === id);
 		const merged = {
@@ -531,11 +531,11 @@ export class Sites {
 	}
 
 	async setFavorite(id: string, favorite: boolean): Promise<void> {
-		await this.#state(id, `/sites/${id}/favorite`, { favorite });
+		await this.#state(id, { favorite }, (body) => api.put(`/sites/${id}/favorite`, { body }));
 	}
 
 	async setRating(id: string, rating: number | null): Promise<void> {
-		await this.#state(id, `/sites/${id}/rating`, { rating });
+		await this.#state(id, { rating }, (body) => api.put(`/sites/${id}/rating`, { body }));
 	}
 
 	async setDetails(
@@ -549,7 +549,7 @@ export class Sites {
 			body.parent = record.parent;
 			if (record.links) body.links = record.links;
 		}
-		await api.put<void>(`/sites/${id}/details`, { body });
+		await api.put(`/sites/${id}/details`, { body });
 		this.#apply(id, { notes });
 	}
 
@@ -559,7 +559,7 @@ export class Sites {
 		atMs: number | null = null,
 		more?: CoverMore
 	): Promise<Site> {
-		const updated = await api.put<Site>(`/sites/${id}/cover`, {
+		const updated = await api.put(`/sites/${id}/cover`, {
 			body: coverBody(assetId, atMs, more)
 		});
 		this.#apply(id, coverOf(updated));
@@ -569,29 +569,33 @@ export class Sites {
 	async uploadCover(id: string, file: File): Promise<Site> {
 		const form = new FormData();
 		form.set('file', file);
-		const updated = await api.post<Site>(`/sites/${id}/cover-picture`, { body: form });
+		const updated = await api.post(`/sites/${id}/cover-picture`, { body: form });
 		this.#apply(id, coverOf(updated));
 		return updated;
 	}
 
-	async #state(id: string, path: ApiPath, body: Record<string, unknown>): Promise<void> {
+	async #state<Body extends object>(
+		id: string,
+		body: Body,
+		save: (body: Body) => Promise<object>
+	): Promise<void> {
 		const before = held(this.byId(id), Object.keys(body));
 		this.#apply(id, body);
 		try {
-			this.#apply(id, await api.put<components['schemas']['EntityStateView']>(path, { body }));
+			this.#apply(id, await save(body));
 		} catch (error) {
 			this.#apply(id, before);
 			throw error;
 		}
 	}
 
-	#apply(id: string, patch: Record<string, unknown>): void {
+	#apply(id: string, patch: object): void {
 		this.#reads.wrote();
 		this.items = this.items.map((one) => (one.id === id ? { ...one, ...patch } : one));
 	}
 
 	async remove(id: string): Promise<void> {
-		await api.del<void>(`/sites/${id}`);
+		await api.del(`/sites/${id}`);
 		this.#reads.wrote();
 		const held = this.items.length;
 		this.items = this.items.filter((p) => p.id !== id);
@@ -599,12 +603,12 @@ export class Sites {
 	}
 
 	async setVault(id: string, vault: boolean): Promise<void> {
-		await api.put<void>(`/sites/${id}/vault`, { body: { vault } });
+		await api.put(`/sites/${id}/vault`, { body: { vault } });
 		await this.load();
 	}
 
 	async one(id: string): Promise<Site> {
-		return api.get<Site>(`/sites/${id}`);
+		return api.get(`/sites/${id}`);
 	}
 
 	async several(ids: string[]): Promise<Site[]> {

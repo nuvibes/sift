@@ -89,7 +89,7 @@
 		busy = true;
 		try {
 			const body = codeAsked ? { username, password, code } : { username, password };
-			const viewer = await api.post<Viewer>(mode === 'setup' ? '/auth/setup' : '/auth/login', {
+			const viewer = await api.post(mode === 'setup' ? '/auth/setup' : '/auth/login', {
 				body
 			});
 			session.adopt(viewer);

@@ -15,6 +15,7 @@ from sift.kernel.access import (
     Repository,
     Viewer,
 )
+from sift.kernel.access.media_filters import Field
 from sift.kernel.audience import Audience
 from sift.kernel.changes import About, telling
 from sift.kernel.client import UNKNOWN, Client
@@ -28,7 +29,7 @@ from sift.kernel.use_history import register_clearing
 from sift.kernel.vocabulary import Subject, SubjectKind
 from sift.kernel.wire import PastThe
 from sift.kernel.wiring import Part
-from sift.slices.search.filters import Field, FilterCompiler
+from sift.slices.search.filters import FilterCompiler
 from sift.slices.search.jobs import catch_up_if_behind
 from sift.slices.search.stored import (
     Noted,

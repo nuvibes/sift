@@ -360,7 +360,7 @@
 		if (finding) return;
 		finding = true;
 		try {
-			const answer = await api.get<components['schemas']['AssetSummary']>('/assets/random', {
+			const answer = await api.get('/assets/random', {
 				query: { avoiding: id }
 			});
 			if (answer?.id)

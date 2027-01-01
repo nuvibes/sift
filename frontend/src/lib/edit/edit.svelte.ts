@@ -23,17 +23,17 @@ export type EditStarted = components['schemas']['EditStarted'];
 export type EditFrame = components['schemas']['EditFrame'];
 
 export async function frame(assetId: string): Promise<EditFrame> {
-	return api.get<EditFrame>(`/assets/${encodeURIComponent(assetId)}/edit/frame`);
+	return api.get(`/assets/${encodeURIComponent(assetId)}/edit/frame`);
 }
 
 export async function preflight(assetId: string, request: EditRequest): Promise<EditVerdict> {
-	return api.post<EditVerdict>(`/assets/${encodeURIComponent(assetId)}/edit/preflight`, {
+	return api.post(`/assets/${encodeURIComponent(assetId)}/edit/preflight`, {
 		body: request
 	});
 }
 
 export async function start(assetId: string, request: EditRequest): Promise<EditStarted> {
-	return api.post<EditStarted>(`/assets/${encodeURIComponent(assetId)}/edit`, { body: request });
+	return api.post(`/assets/${encodeURIComponent(assetId)}/edit`, { body: request });
 }
 
 export function clock(milliseconds: number): string {

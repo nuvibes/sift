@@ -71,8 +71,7 @@
 			problem = faultOr(error, COPY.cannotLoad);
 		}
 		try {
-			const hardware =
-				await api.get<components['schemas']['HardwareView']>('/performance/hardware');
+			const hardware = await api.get('/performance/hardware');
 			workers = hardware.worker_concurrency;
 		} catch {}
 	}

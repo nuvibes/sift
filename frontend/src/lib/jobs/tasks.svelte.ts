@@ -83,7 +83,7 @@ class TaskList {
 				do {
 					this.#again = false;
 					try {
-						this.view = await api.get<TasksView>(TASKS);
+						this.view = await api.get(TASKS);
 						this.failed = false;
 					} catch (error) {
 						[this.failed, this.failure] = [this.view === null, error];
@@ -114,7 +114,7 @@ class TaskList {
 	async run(id: string, at: At, only: Only = {}): Promise<TaskStarted> {
 		this.pressing = { ...this.pressing, [id]: at };
 		try {
-			const started = await api.post<TaskStarted>(`/tasks/${id}/run`, {
+			const started = await api.post(`/tasks/${id}/run`, {
 				body: { at, ...only }
 			});
 			void this.load();
@@ -127,7 +127,7 @@ class TaskList {
 	}
 
 	async runAll(tasks: readonly string[]): Promise<RanAll> {
-		const ran = await api.post<RanAll>(`${TASKS}/run-all`, { body: { tasks } });
+		const ran = await api.post(`${TASKS}/run-all`, { body: { tasks } });
 		void this.load();
 		return ran;
 	}

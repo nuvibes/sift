@@ -82,7 +82,7 @@
 	const shown = $derived<RelatedKind>(chosenTab('photo_set', asked));
 	const fileWords = new TabWords();
 
-	const subject = new EntitySubject<PhotoSet>((id) => api.get<PhotoSet>(`/photo-sets/${id}`));
+	const subject = new EntitySubject<PhotoSet>((id) => api.get(`/photo-sets/${id}`));
 	subject.follow(() => setId);
 	const set = $derived(subject.value);
 
@@ -145,11 +145,11 @@
 		const one = set;
 		const wanted = String(draft.name ?? '').trim() || one.name;
 		if (wanted !== one.name) {
-			subject.value = await api.put<PhotoSet>(`/photo-sets/${one.id}`, { body: { name: wanted } });
+			subject.value = await api.put(`/photo-sets/${one.id}`, { body: { name: wanted } });
 		}
 		const notes = String(draft.details ?? '').trim() || null;
 		if (notes !== (one.notes ?? null)) {
-			subject.value = await api.put<PhotoSet>(`/photo-sets/${one.id}/notes`, { body: { notes } });
+			subject.value = await api.put(`/photo-sets/${one.id}/notes`, { body: { notes } });
 		}
 		if (here.about(one.id)) editing = false;
 		toasts.show('Details saved', { tone: 'success' });
@@ -214,7 +214,7 @@
 		if (!set || busy) return;
 		busy = true;
 		try {
-			subject.value = await api.put<PhotoSet>(`/photo-sets/${set.id}`, {
+			subject.value = await api.put(`/photo-sets/${set.id}`, {
 				body: { name: renamed.trim() }
 			});
 			toasts.show('Photo Set renamed', { tone: 'success' });
@@ -231,7 +231,7 @@
 		busy = true;
 		try {
 			const held = noted.trim();
-			subject.value = await api.put<PhotoSet>(`/photo-sets/${set.id}/notes`, {
+			subject.value = await api.put(`/photo-sets/${set.id}/notes`, {
 				body: { notes: held || null }
 			});
 			toasts.show('Notes saved', { tone: 'success' });
@@ -244,7 +244,7 @@
 
 	const coverOf =
 		(one: string) => async (assetId: string | null, atMs: number | null, more?: CoverMore) => {
-			subject.value = await api.put<PhotoSet>(`/photo-sets/${one}/cover`, {
+			subject.value = await api.put(`/photo-sets/${one}/cover`, {
 				body: coverBody(assetId, atMs, more)
 			});
 		};
@@ -256,7 +256,7 @@
 	) {
 		if (!set) return;
 		try {
-			subject.value = await api.put<PhotoSet>(`/photo-sets/${set.id}/cover`, {
+			subject.value = await api.put(`/photo-sets/${set.id}/cover`, {
 				body: coverBody(assetId, atMs, { frame })
 			});
 			toasts.show('Cover set', { tone: 'success' });
@@ -269,7 +269,7 @@
 		if (!set) return;
 		const form = new FormData();
 		form.set('file', file);
-		subject.value = await api.post<PhotoSet>(`/photo-sets/${set.id}/cover-picture`, { body: form });
+		subject.value = await api.post(`/photo-sets/${set.id}/cover-picture`, { body: form });
 		toasts.show('Cover set', { tone: 'success' });
 	}
 

@@ -69,7 +69,7 @@ export class Tidy {
 	async survey(): Promise<void> {
 		this.problem = null;
 		try {
-			await api.post<components['schemas']['SurveyStarted']>('/tidy/survey', { body: {} });
+			await api.post('/tidy/survey', { body: {} });
 			this.surveying = true;
 		} catch (error) {
 			this.problem = refusal(error);
@@ -101,7 +101,7 @@ export class Tidy {
 		const at = this.listing;
 		if (!at || at.next === null) return [];
 		try {
-			const page = await api.get<LeftoverFiles>(`/tidy/${at.name}/files`, {
+			const page = await api.get(`/tidy/${at.name}/files`, {
 				query: at.next ? { after: at.next } : {}
 			});
 			at.next = page.next ?? null;
@@ -120,10 +120,7 @@ export class Tidy {
 	async optimize(): Promise<string | undefined> {
 		this.busy = true;
 		try {
-			const answer = await api.post<components['schemas']['OptimizeResult']>(
-				'/tidy/database/optimize',
-				{ body: {} }
-			);
+			const answer = await api.post('/tidy/database/optimize', { body: {} });
 			this.optimized = { freed: answer.freed_bytes, now: answer.now_bytes };
 			return undefined;
 		} catch (error) {
@@ -139,9 +136,7 @@ export class Tidy {
 
 	async countRebuildable(): Promise<void> {
 		try {
-			this.rebuildable = (
-				await api.get<components['schemas']['Rebuilding']>('/jobs/rebuild-thumbnails')
-			).total;
+			this.rebuildable = (await api.get('/jobs/rebuild-thumbnails')).total;
 		} catch {
 			this.rebuildable = null;
 		} finally {
@@ -153,7 +148,7 @@ export class Tidy {
 		this.busy = true;
 		try {
 			this.rebuilding = (
-				await api.post<components['schemas']['Rebuilding']>('/jobs/rebuild-thumbnails', {
+				await api.post('/jobs/rebuild-thumbnails', {
 					body: {}
 				})
 			).queued;
@@ -171,9 +166,7 @@ export class Tidy {
 
 	async countRestyleable(): Promise<void> {
 		try {
-			this.restyleable = (
-				await api.get<components['schemas']['Rebuilding']>('/jobs/rebuild-previews')
-			).total;
+			this.restyleable = (await api.get('/jobs/rebuild-previews')).total;
 		} catch {
 			this.restyleable = null;
 		} finally {
@@ -184,7 +177,7 @@ export class Tidy {
 	async rebuildPreviews(): Promise<string | undefined> {
 		this.busy = true;
 		try {
-			await api.post<components['schemas']['Rebuilding']>('/jobs/rebuild-previews', { body: {} });
+			await api.post('/jobs/rebuild-previews', { body: {} });
 			this.restyling = true;
 			return undefined;
 		} catch (error) {
@@ -198,7 +191,7 @@ export class Tidy {
 		this.loading = true;
 		this.problem = null;
 		try {
-			const answer = await api.get<components['schemas']['TidyView']>('/tidy');
+			const answer = await api.get('/tidy');
 			this.leftovers = answer.leftovers;
 			this.surveying = answer.surveying;
 			this.loaded = true;
@@ -226,7 +219,7 @@ export class Tidy {
 		for (const one of this.leftovers) {
 			if (!one.job) continue;
 			try {
-				const page = await api.get<JobsPage>('/jobs', { query: { type: one.job, limit: 50 } });
+				const page = await api.get('/jobs', { query: { type: one.job, limit: 50 } });
 				const run = this.#runOf(page.jobs, now());
 				if (run) found[one.name] = run;
 			} catch {
@@ -280,7 +273,7 @@ export class Tidy {
 		this.busy = true;
 		this.problem = null;
 		try {
-			const answer = await api.post<components['schemas']['TidyResult']>(`/tidy/${one.name}`);
+			const answer = await api.post(`/tidy/${one.name}`);
 			this.leftovers = answer.leftovers;
 			this.surveying = answer.surveying;
 			this.lastRun = answer.queued

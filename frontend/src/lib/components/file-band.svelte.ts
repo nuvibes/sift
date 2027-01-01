@@ -41,13 +41,13 @@ function coverOf(
 
 async function membershipsOf(assetId: string): Promise<Membership[]> {
 	const [held, shot, sung] = await Promise.all([
-		api.get<components['schemas']['CollectionList']>('/collections', {
+		api.get('/collections', {
 			query: { asset: assetId, limit: 50 }
 		}),
-		api.get<components['schemas']['PhotoSetList']>('/photo-sets', {
+		api.get('/photo-sets', {
 			query: { asset: assetId, limit: 50 }
 		}),
-		api.get<components['schemas']['SongList']>('/songs', {
+		api.get('/songs', {
 			query: { asset: assetId, limit: 1 }
 		})
 	]);
@@ -138,7 +138,7 @@ export class FileBand {
 			wanted === this.current() && changes === this.#changes && changes.since(mark);
 		await Promise.all([
 			api
-				.get<PersonRef[]>(`/assets/${wanted}/people`)
+				.get(`/assets/${wanted}/people`)
 				.then((inIt) => {
 					if (here() && moved(this.people, inIt)) this.people = inIt;
 				})
@@ -154,7 +154,7 @@ export class FileBand {
 					if (here() && moved(this.partOf, held)) this.partOf = held;
 				}),
 			api
-				.get<TagRef[]>(`/assets/${wanted}/tags`)
+				.get(`/assets/${wanted}/tags`)
 				.catch(() => [])
 				.then((put) => {
 					if (here() && moved(this.tags, put)) this.tags = put;

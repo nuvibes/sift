@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from sift.kernel.access.media_filters import ALIASES, Field
 from sift.slices.search.filter_compiler import (
     FilterCompiler,
     _text,
@@ -18,7 +19,6 @@ from sift.slices.search.filter_facets import (
     scalar,
 )
 from sift.slices.search.filter_fields import (
-    ALIASES,
     ENTITY_FIELDS,
     EVERYTHING,
     IMPOSSIBLE,
@@ -26,7 +26,6 @@ from sift.slices.search.filter_fields import (
     MAX_NUMBER,
     MAX_TERMS,
     MAX_VALUE,
-    Field,
     Group,
     Negated,
     Node,

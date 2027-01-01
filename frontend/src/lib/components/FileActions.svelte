@@ -98,7 +98,7 @@
 		busy = true;
 		error = undefined;
 		try {
-			const done = await api.post<Organized>(`/assets/${wanted}/rename`, {
+			const done = await api.post(`/assets/${wanted}/rename`, {
 				body: copy === null ? { name: typed } : { name: typed, location_id: copy }
 			});
 			if (wanted !== id) return;
@@ -121,7 +121,7 @@
 		const wanted = id;
 		busy = true;
 		try {
-			const done = await api.post<Organized>(`/moves/${moveId}/undo`, {});
+			const done = await api.post(`/moves/${moveId}/undo`, {});
 			if (wanted !== id) return;
 			shownName = done.filename;
 			onrenamed?.(done.filename);

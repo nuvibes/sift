@@ -28,11 +28,11 @@ function said(error: unknown): string {
 }
 
 export async function waitingFor(assetId: string, limit = PAGE): Promise<MatchPage> {
-	return await api.get<MatchPage>('/stash-boxes/matches', { query: { limit, asset: assetId } });
+	return await api.get('/stash-boxes/matches', { query: { limit, asset: assetId } });
 }
 
 export async function answeredFor(assetId: string, limit = PAGE): Promise<MatchPage> {
-	return await api.get<MatchPage>('/stash-boxes/matches', {
+	return await api.get('/stash-boxes/matches', {
 		query: { limit, asset: assetId, state: 'answered' }
 	});
 }
@@ -40,7 +40,7 @@ export async function answeredFor(assetId: string, limit = PAGE): Promise<MatchP
 export type MatchState = 'waiting' | 'answered';
 
 export async function waiting(query: PageAsk, state: MatchState = 'waiting'): Promise<MatchPage> {
-	return await api.get<MatchPage>('/stash-boxes/matches', {
+	return await api.get('/stash-boxes/matches', {
 		query: { ...asked(query), state }
 	});
 }
@@ -50,7 +50,7 @@ export async function apply(
 	create: Missing[],
 	settle: Settled[] = []
 ): Promise<Applied> {
-	return await api.post<Applied>('/stash-boxes/matches/apply', {
+	return await api.post('/stash-boxes/matches/apply', {
 		body: { matches: matches.map(one), create, settle }
 	});
 }
@@ -75,7 +75,7 @@ export function matchKey(match: Match): string {
 }
 
 export async function refuse(matches: Match[]): Promise<Applied> {
-	return await api.post<Applied>('/stash-boxes/matches/refuse', {
+	return await api.post('/stash-boxes/matches/refuse', {
 		body: { matches: matches.map(one), create: [] }
 	});
 }

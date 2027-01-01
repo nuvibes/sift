@@ -81,20 +81,7 @@ class UpdateReport:
 
     last_checked: int
     dismissed: bool
-    last_check: str | None = None
-
-    def as_dict(self) -> dict[str, object]:
-        return {
-            "current_version": self.current_version,
-            "latest_version": self.latest_version,
-            "update_available": self.update_available,
-            "notes": self.notes,
-            "installed_notes": self.installed_notes,
-            "release_page": self.release_page,
-            "last_checked": self.last_checked,
-            "dismissed": self.dismissed,
-            "last_check": self.last_check,
-        }
+    last_check: str | None
 
 
 class UpdateService:

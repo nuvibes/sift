@@ -23,7 +23,7 @@ class Session {
 
 	async load(): Promise<void> {
 		try {
-			const viewer = await api.get<Viewer>('/auth/me');
+			const viewer = await api.get('/auth/me');
 			this.#take(viewer);
 			setCsrfToken(viewer.csrf_token, viewer);
 		} catch (error) {
@@ -53,7 +53,7 @@ class Session {
 		const before = this.viewer;
 		if (!before) return;
 		try {
-			const viewer = await api.get<Viewer>('/auth/me');
+			const viewer = await api.get('/auth/me');
 			if (this.viewer?.id !== viewer.id) return;
 			if (this.viewer.secrets_locked !== viewer.secrets_locked) {
 				this.viewer.secrets_locked = viewer.secrets_locked;
@@ -97,7 +97,7 @@ export async function needsSetup(): Promise<boolean> {
 }
 
 async function askSetup(): Promise<boolean> {
-	const status = await api.get<components['schemas']['SetupStatusResponse']>('/auth/status');
+	const status = await api.get('/auth/status');
 	return status.needs_setup;
 }
 

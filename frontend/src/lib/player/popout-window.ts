@@ -97,9 +97,7 @@ async function heard(line: BroadcastChannel, data: unknown): Promise<void> {
 
 async function takeBack(asset: string, at: number, paused: boolean): Promise<void> {
 	try {
-		const file = await api.get<components['schemas']['AssetDetail']>(
-			`/assets/${encodeURIComponent(asset)}`
-		);
+		const file = await api.get(`/assets/${encodeURIComponent(asset)}`);
 		const held = heldOf(file);
 		mini.open(file.concealed ? held : { ...held, at: at > 0 ? at : undefined, paused }, {
 			width: window.innerWidth,
@@ -131,9 +129,7 @@ export async function closeWhatTheVaultHidesInTheWindow(): Promise<void> {
 	const held = shown;
 	if (held === null) return;
 	try {
-		const file = await api.get<components['schemas']['AssetDetail']>(
-			`/assets/${encodeURIComponent(held)}`
-		);
+		const file = await api.get(`/assets/${encodeURIComponent(held)}`);
 		if (file.concealed) await bridge.closePopout();
 	} catch (error) {
 		if (isMissing(error)) await bridge.closePopout();

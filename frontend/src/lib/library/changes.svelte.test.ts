@@ -10,7 +10,6 @@ vi.mock('$lib/api/client', () => ({
 		post: (...args: unknown[]) => post(...args),
 		get: (...args: unknown[]) => get(...args)
 	},
-	request: vi.fn(),
 	ApiError: class ApiError extends Error {}
 }));
 vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show: vi.fn() } }));

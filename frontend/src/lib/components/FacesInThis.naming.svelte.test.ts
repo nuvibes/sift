@@ -55,7 +55,6 @@ vi.mock('$lib/api/client', () => ({
 		put: vi.fn(async () => ({})),
 		post: vi.fn(async () => ({}))
 	},
-	request: vi.fn(async () => ({})),
 	ApiError: class extends Error {}
 }));
 

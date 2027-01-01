@@ -129,7 +129,7 @@ export class BenchmarkToasts {
 }
 
 function readRun(): Promise<FirstBenchmarkRead> {
-	return api.get<FirstBenchmarkRead>('/performance/benchmark');
+	return api.get('/performance/benchmark');
 }
 
 function showToast(toast: BenchmarkToast): number {
