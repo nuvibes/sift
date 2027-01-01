@@ -174,7 +174,7 @@ export const DRAWN_TO_SIZE = [
 	},
 	{
 		where: 'lib/components/shell/SearchBox.svelte',
-		selector: '.search :global(.scroll-root)',
+		selector: '.search.search :global(.scroll-root)',
 		sizes: ['max-block-size: 76px'],
 		why: 'how far the field grows with its filters before they scroll inside it'
 	},
@@ -294,7 +294,7 @@ export const DRAWN_TO_SIZE = [
 	},
 	{
 		where: 'lib/settings-ui/Updates.svelte',
-		selector: '.notes :global(.scroll-root)',
+		selector: '.notes.notes :global(.scroll-root)',
 		sizes: ['max-block-size: 20rem'],
 		why: 'where the notes of a release start to scroll'
 	},

@@ -445,7 +445,7 @@
 		color: var(--sift-folder);
 	}
 
-	:global(.btn.folders:hover:not(:disabled)) {
+	:global(.btn.folders.folders:hover:not(:disabled)) {
 		background: var(--sift-surface-3);
 		color: var(--sift-folder);
 	}

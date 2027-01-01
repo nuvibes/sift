@@ -158,7 +158,7 @@
 		opacity: 0.5;
 	}
 
-	.row :global(.tick) {
+	.row.row :global(.tick) {
 		display: flex;
 		align-items: center;
 		padding: var(--space-1);

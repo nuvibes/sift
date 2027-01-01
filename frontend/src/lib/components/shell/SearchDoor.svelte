@@ -32,7 +32,7 @@
 		min-inline-size: 0;
 	}
 
-	.door > :global(.btn) {
+	.door.door > :global(.btn) {
 		justify-content: flex-start;
 		padding-inline: var(--space-3);
 	}
@@ -41,7 +41,7 @@
 		color: var(--sift-ink-3);
 	}
 
-	.door > :global(.btn > .label) {
+	.door.door > :global(.btn > .label) {
 		min-inline-size: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;

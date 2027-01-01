@@ -243,7 +243,7 @@
 	}
 
 	.actions :global(button),
-	.more :global(.btn) {
+	.more :global(button.btn) {
 		display: inline-flex;
 		align-items: center;
 		gap: var(--space-2);
@@ -261,7 +261,7 @@
 	}
 
 	.actions :global(button:hover:not(:disabled)),
-	.more :global(.btn:hover:not(:disabled)) {
+	.more :global(button.btn:hover:not(:disabled)) {
 		background: var(--sift-surface-2);
 	}
 

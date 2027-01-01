@@ -561,17 +561,18 @@
 		justify-content: center;
 	}
 
-	.turbo-mode :global(.btn.ghost.rail-turbo-mode),
-	.turbo-mode :global(.btn.ghost.rail-turbo-mode:hover:not(:disabled)) {
+	.turbo-mode.turbo-mode :global(.btn.ghost.rail-turbo-mode),
+	.turbo-mode.turbo-mode :global(.btn.ghost.rail-turbo-mode:hover:not(:disabled)) {
 		color: var(--sift-ok);
 	}
 
-	.turbo-mode :global(.btn.ghost.rail-turbo-mode.dimmed .icon) {
+	.turbo-mode.turbo-mode :global(.btn.ghost.rail-turbo-mode.dimmed .icon) {
 		opacity: var(--disabled-opacity);
 	}
 
-	.turbo-mode :global(.btn.ghost.rail-turbo-mode[aria-pressed='true']),
-	.turbo-mode :global(.btn.ghost.rail-turbo-mode[aria-pressed='true']:hover:not(:disabled)) {
+	.turbo-mode.turbo-mode :global(.btn.ghost.rail-turbo-mode[aria-pressed='true']),
+	.turbo-mode.turbo-mode
+		:global(.btn.ghost.rail-turbo-mode[aria-pressed='true']:hover:not(:disabled)) {
 		--btn-ground: transparent;
 		color: var(--sift-warn);
 	}

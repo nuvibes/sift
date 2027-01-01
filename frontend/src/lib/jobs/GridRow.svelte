@@ -276,7 +276,7 @@
 			grid-template-columns: repeat(2, var(--control-height-sm));
 		}
 
-		.presses :global(.btn .label) {
+		.presses.presses :global(.btn .label) {
 			display: none;
 		}
 

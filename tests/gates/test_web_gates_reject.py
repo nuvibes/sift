@@ -493,6 +493,25 @@ def test_a_module_that_hands_components_on_is_caught(client: ClientCopy) -> None
     assert "gate-fixture-index.ts: hands on 2 component(s)" in answer.stderr
 
 
+def test_two_styles_of_one_element_with_the_same_weight_are_caught(client: ClientCopy) -> None:
+    plant = SOURCE / "lib" / "components" / "common" / "GateFixtureOrder.svelte"
+    body = (
+        "<script lang=\"ts\">\n\timport Button from './Button.svelte';\n</script>\n\n"
+        '<p class="a"><Button icon="add" /></p>\n\n'
+        "<style>\n\t.a :global({selector}) {{\n\t\tpadding-inline: var(--space-4);\n\t}}\n</style>\n"
+    )
+
+    with client.planted(plant, body.format(selector=".btn")):
+        tied = client.run("check_style_order.js")
+    with client.planted(plant, body.format(selector="button.btn")):
+        decided = client.run("check_style_order.js")
+
+    assert tied.returncode == 1, "the gate passed a padding that the load order decides"
+    assert "GateFixtureOrder.svelte  .a .btn" in tied.stderr
+    assert "Button.svelte  .btn.icon-only" in tied.stderr
+    assert decided.returncode == 0, decided.stderr
+
+
 def test_a_style_a_later_line_undoes_is_caught(client: ClientCopy) -> None:
     plant = SOURCE / "lib" / "components" / "common" / "GateFixtureStyle.svelte"
     body = (

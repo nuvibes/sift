@@ -154,7 +154,7 @@
 		box-shadow: var(--elev-2);
 	}
 
-	.picture > :global(.avatar) {
+	.picture.picture > :global(.avatar) {
 		grid-area: 1 / 1;
 		aspect-ratio: auto;
 		block-size: 100%;

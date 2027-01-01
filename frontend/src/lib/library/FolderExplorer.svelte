@@ -779,7 +779,7 @@
 		padding-block-end: 0;
 	}
 
-	.band:not(.whole) :global(.scroll-root) {
+	.band.band:not(.whole) :global(.scroll-root) {
 		max-block-size: 33vh;
 	}
 
@@ -820,8 +820,8 @@
 		align-items: stretch;
 	}
 
-	.band :global(.row),
-	.band :global(.tile) {
+	.band.band :global(.row),
+	.band.band :global(.tile) {
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);

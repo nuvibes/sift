@@ -85,7 +85,7 @@
 		width="auto"
 	>
 		{#snippet trigger({ props })}
-			{@render face(props)}
+			<span>{@render face(props)}</span>
 		{/snippet}
 		<RatingChoices
 			{rating}

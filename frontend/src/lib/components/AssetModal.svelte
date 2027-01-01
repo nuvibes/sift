@@ -363,7 +363,7 @@
 		color: var(--sift-ink-2);
 	}
 
-	.title :global(.filename) {
+	.title.title :global(.filename) {
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;

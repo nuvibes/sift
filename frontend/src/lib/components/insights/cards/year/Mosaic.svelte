@@ -61,7 +61,7 @@
 		grid-column: 1 / -1;
 	}
 
-	.tile > :global(.avatar) {
+	.tile.tile > :global(.avatar) {
 		grid-area: 1 / 1;
 		aspect-ratio: auto;
 		block-size: 100%;

@@ -135,7 +135,7 @@
 		color: var(--kept-mark);
 	}
 
-	.kept :global(button.more) {
+	.kept.kept :global(button.more) {
 		inline-size: var(--space-6);
 		block-size: var(--space-6);
 	}

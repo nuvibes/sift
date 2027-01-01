@@ -768,7 +768,7 @@
 		margin: var(--space-3) 0 var(--space-5);
 	}
 
-	.again :global(.tick) {
+	.again.again :global(.tick) {
 		display: flex;
 		align-items: center;
 		gap: var(--space-3);

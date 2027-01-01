@@ -304,7 +304,7 @@
 		font: var(--text-body-sm);
 	}
 
-	.ran > :global(.icon) {
+	.ran.ran > :global(.icon) {
 		flex: none;
 		margin-block-start: 0.125rem;
 	}

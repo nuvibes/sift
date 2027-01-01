@@ -493,7 +493,7 @@
 		margin: 0 0 var(--space-2);
 	}
 
-	.notes :global(.scroll-root) {
+	.notes.notes :global(.scroll-root) {
 		max-block-size: 20rem;
 	}
 

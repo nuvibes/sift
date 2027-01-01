@@ -51,7 +51,7 @@
 		background-color: var(--sift-surface-2);
 	}
 
-	.cell > :global(.avatar) {
+	.cell.cell > :global(.avatar) {
 		aspect-ratio: auto;
 		block-size: 100%;
 	}

@@ -857,7 +857,7 @@
 		min-width: 0;
 	}
 
-	.filters > :global(.scroll-root) {
+	.filters.filters > :global(.scroll-root) {
 		max-block-size: 33vh;
 		margin: calc(-1 * var(--space-1));
 	}

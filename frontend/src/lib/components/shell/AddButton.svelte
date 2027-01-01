@@ -245,6 +245,9 @@
 			inline-size: var(--control-height);
 			padding: 0;
 			justify-content: center;
+		}
+
+		.add.add :global(button.btn) {
 			border-radius: var(--radius-md);
 		}
 

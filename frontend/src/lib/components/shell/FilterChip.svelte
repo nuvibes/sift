@@ -108,7 +108,7 @@
 		text-decoration-thickness: 1px;
 	}
 
-	:global(.pressable.in-chip),
+	:global(.pressable.in-chip.in-chip),
 	.match {
 		display: grid;
 		place-items: center;

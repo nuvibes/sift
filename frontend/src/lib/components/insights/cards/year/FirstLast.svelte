@@ -99,7 +99,7 @@
 		box-shadow: var(--elev-2);
 	}
 
-	.cover > :global(.avatar) {
+	.cover.cover > :global(.avatar) {
 		aspect-ratio: auto;
 		block-size: 100%;
 	}

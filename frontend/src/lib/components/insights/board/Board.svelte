@@ -222,7 +222,7 @@
 				block-size: auto;
 			}
 
-			.tile[data-shape='1x1']:has(:global(.defines)) > :global(.recap-card > .inside) {
+			.tile.tile[data-shape='1x1']:has(:global(.defines)) > :global(.recap-card > .inside) {
 				padding-block-start: var(--space-10);
 			}
 		}

@@ -513,7 +513,7 @@
 			align-self: stretch;
 		}
 
-		.pane-slot > :global(.scroll-root) {
+		.pane-slot.pane-slot > :global(.scroll-root) {
 			flex: 1 1 0;
 			margin-inline: calc(-1 * (var(--space-4) + var(--safe-left)))
 				calc(-1 * (var(--space-4) + var(--safe-right)));

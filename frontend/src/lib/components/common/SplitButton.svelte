@@ -181,7 +181,7 @@
 		min-inline-size: 0;
 	}
 
-	.lead :global(.btn) {
+	.lead.lead :global(.btn) {
 		min-inline-size: 0;
 		white-space: normal;
 		border-start-end-radius: 0;
@@ -192,7 +192,7 @@
 		flex: 0 0 auto;
 	}
 
-	.trail :global(.btn) {
+	.trail.trail :global(.btn) {
 		border-start-start-radius: 0;
 		border-end-start-radius: 0;
 		border-inline-start: 1px solid color-mix(in oklab, currentColor 28%, transparent);

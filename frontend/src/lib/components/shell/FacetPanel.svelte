@@ -767,7 +767,7 @@
 		justify-content: center;
 	}
 
-	.column :global(.value) {
+	.column.column :global(.value) {
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);

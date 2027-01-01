@@ -734,7 +734,7 @@
 		color: var(--sift-ink-3);
 	}
 
-	.search :global(.scroll-root) {
+	.search.search :global(.scroll-root) {
 		max-block-size: 76px;
 	}
 

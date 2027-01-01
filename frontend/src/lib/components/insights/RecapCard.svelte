@@ -482,7 +482,7 @@
 		aspect-ratio: auto;
 	}
 
-	.fit > :global(.avatar) {
+	.fit.fit > :global(.avatar) {
 		aspect-ratio: auto;
 		block-size: 100%;
 	}

@@ -289,7 +289,7 @@
 		border-block-start: 1px solid var(--sift-line);
 	}
 
-	:global(.line:has(> .row.across, > .row-trigger > .row.across)) + .line {
+	:global(.line:has(> .row.across, > .row-trigger > .row.across)) + .line.line {
 		border-block-start: 0;
 	}
 

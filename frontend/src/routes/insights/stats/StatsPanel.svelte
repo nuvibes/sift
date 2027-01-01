@@ -327,7 +327,7 @@
 		}
 	}
 
-	.capped :global(.scroll-root) {
+	.capped.capped :global(.scroll-root) {
 		max-block-size: var(--story-height);
 	}
 

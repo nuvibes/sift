@@ -688,7 +688,7 @@
 		border-radius: var(--radius-md);
 	}
 
-	.screen :global(.player-progress) {
+	.screen.screen :global(.player-progress) {
 		position: absolute;
 		inset-block-end: 0;
 		z-index: 3;
