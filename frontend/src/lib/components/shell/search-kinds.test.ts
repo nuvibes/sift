@@ -10,7 +10,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 
 function serverFields(): string[] {
 	const source = readFileSync(
-		join(here, '../../../../../src/sift/slices/search/filter_fields.py'),
+		join(here, '../../../../../src/sift/kernel/access/media_filters.py'),
 		'utf8'
 	);
 	const body = source.slice(source.indexOf('class Field(StrEnum):'));

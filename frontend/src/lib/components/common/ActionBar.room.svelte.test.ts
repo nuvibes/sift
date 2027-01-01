@@ -194,9 +194,9 @@ describe('the bar in its stylesheet', () => {
 	});
 
 	it('dresses the door at its end as the presses beside it', () => {
-		expect(wide).toMatch(/\.actions :global\(button\),\s*\.more :global\(\.btn\) \{/);
+		expect(wide).toMatch(/\.actions :global\(button\),\s*\.more :global\(button\.btn\) \{/);
 		expect(wide).toMatch(
-			/\.actions :global\(button:hover:not\(:disabled\)\),\s*\.more :global\(\.btn:hover:not\(:disabled\)\) \{/
+			/\.actions :global\(button:hover:not\(:disabled\)\),\s*\.more :global\(button\.btn:hover:not\(:disabled\)\) \{/
 		);
 	});
 });

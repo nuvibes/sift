@@ -126,7 +126,7 @@ it('keeps only the corner whose opinion is held', () => {
 it('hides the corners at rest and shows them on hover, on keyboard focus, and where there is no hover', () => {
 	const source = readFileSync('src/lib/components/entity/EntityCard.svelte', 'utf8');
 	const style = source.slice(source.indexOf('<style>'));
-	expect(style).toMatch(/\.judge \{\s*opacity: 0;/);
+	expect(style).toMatch(/\n\t\.judge \{[^}]*\sopacity: 0;/);
 	expect(style).toMatch(
 		/\.judge\.set,\s*\.card:hover \.judge,\s*\.card:has\(:focus-visible\) \.judge \{\s*opacity: 1;/
 	);

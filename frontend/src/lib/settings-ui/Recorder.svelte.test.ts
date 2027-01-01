@@ -228,20 +228,20 @@ describe('the verdict', () => {
 
 describe('keeping a recording', () => {
 	it('saves it as a file, and says where it went', async () => {
-		const got = vi.spyOn(api, 'get').mockResolvedValue(new Blob(['{}']) as never);
+		const got = vi.spyOn(api, 'file').mockResolvedValue(new Blob(['{}']));
 		Object.assign(URL, { createObjectURL: () => 'blob:it', revokeObjectURL: () => {} });
 		open({}, recording());
 
 		button(COPY.save)!.click();
 		await vi.waitFor(() => expect(said).toHaveLength(1));
 
-		expect(got).toHaveBeenCalledWith('/diagnosis/rec1/export', { asBlob: true });
+		expect(got).toHaveBeenCalledWith('/diagnosis/rec1/export');
 		expect(downloaded).toEqual([COPY.fileName]);
 		expect(said[0]).toEqual([COPY.saved, { tone: 'success' }]);
 	});
 
 	it('says so when it could not be saved', async () => {
-		vi.spyOn(api, 'get').mockRejectedValue(new Error('no'));
+		vi.spyOn(api, 'file').mockRejectedValue(new Error('no'));
 		open({}, recording());
 		button(COPY.save)!.click();
 		await vi.waitFor(() =>

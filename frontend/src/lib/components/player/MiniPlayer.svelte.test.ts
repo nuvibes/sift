@@ -1051,7 +1051,7 @@ describe('the progress line along the bottom', () => {
 	};
 
 	it.each([
-		['the corner panel', panel, '.screen :global(.player-progress)'],
+		['the corner panel', panel, '.screen.screen :global(.player-progress)'],
 		['the full-size stage', stage, '.stage :global(.player-progress)']
 	])('%s puts the line ON the edge and leaves its ends to the line', (_name, source, selector) => {
 		const body = rule(source, selector);

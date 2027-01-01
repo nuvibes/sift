@@ -247,7 +247,9 @@ describe('the leaf and the bolt above the rule', () => {
 			flushSync();
 			expect(turboModeButton()?.className).not.toContain('dimmed');
 		}
-		const at = source.indexOf('.turbo-mode :global(.btn.ghost.rail-turbo-mode.dimmed .icon) {');
+		const at = source.indexOf(
+			'.turbo-mode.turbo-mode :global(.btn.ghost.rail-turbo-mode.dimmed .icon) {'
+		);
 		expect(source.slice(at, source.indexOf('}', at))).toContain(
 			'opacity: var(--disabled-opacity);'
 		);
@@ -255,7 +257,7 @@ describe('the leaf and the bolt above the rule', () => {
 
 	it('draws the bolt yellow on the bare ground, its circle only under the pointer', () => {
 		const at = source.indexOf(
-			".turbo-mode :global(.btn.ghost.rail-turbo-mode[aria-pressed='true']:hover:not(:disabled)) {"
+			":global(.btn.ghost.rail-turbo-mode[aria-pressed='true']:hover:not(:disabled)) {"
 		);
 		expect(at, 'the pressed rule moved').toBeGreaterThan(-1);
 		const body = source.slice(at, source.indexOf('}', at));

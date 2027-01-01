@@ -331,7 +331,7 @@ describe('a settings section on a phone', () => {
 	it('scrolls itself, under a strip holding the way back', () => {
 		const phone = phoneRules(shell);
 		expect(phone).toMatch(/\.settings \{\s*block-size: 100%;/);
-		expect(phone).toMatch(/\.pane-slot > :global\(\.scroll-root\) \{\s*flex: 1 1 0;/);
+		expect(phone).toMatch(/\.pane-slot\.pane-slot > :global\(\.scroll-root\) \{\s*flex: 1 1 0;/);
 		const strip = shell.indexOf('<div class="back-slot">');
 		const scroller = shell.indexOf('<Scroller onviewport');
 		expect(strip).toBeGreaterThan(-1);

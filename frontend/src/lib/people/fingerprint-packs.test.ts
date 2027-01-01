@@ -25,10 +25,12 @@ describe('a fingerprint pack', () => {
 
 		expect(await exportPack('Everyone')).toBe(blob);
 		expect(build).toHaveBeenCalledWith('/faces/packs/export', {
-			name: 'Everyone',
-			person_ids: [],
-			entry_ids: [],
-			include_pictures: false
+			body: {
+				name: 'Everyone',
+				person_ids: [],
+				entry_ids: [],
+				include_pictures: false
+			}
 		});
 	});
 
@@ -37,10 +39,12 @@ describe('a fingerprint pack', () => {
 
 		await exportPack('Two', { personIds: ['p1'], entryIds: ['e1'], includePictures: true });
 		expect(build).toHaveBeenCalledWith('/faces/packs/export', {
-			name: 'Two',
-			person_ids: ['p1'],
-			entry_ids: ['e1'],
-			include_pictures: true
+			body: {
+				name: 'Two',
+				person_ids: ['p1'],
+				entry_ids: ['e1'],
+				include_pictures: true
+			}
 		});
 	});
 });

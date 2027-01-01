@@ -9,6 +9,7 @@ const library = (event: string, at: string) => ({
 });
 
 const get = vi.hoisted(() => vi.fn());
+const file = vi.hoisted(() => vi.fn());
 const shellLog = vi.hoisted(() => vi.fn());
 const downloadFolder = vi.hoisted(() => vi.fn());
 const saveLogArchive = vi.hoisted(() => vi.fn());
@@ -16,7 +17,7 @@ const shellArchives = vi.hoisted(() => ({ on: false }));
 const show = vi.hoisted(() => vi.fn());
 const triggerDownload = vi.hoisted(() => vi.fn());
 
-vi.mock('$lib/api/client', () => ({ ApiError: class extends Error {}, api: { get } }));
+vi.mock('$lib/api/client', () => ({ ApiError: class extends Error {}, api: { get, file } }));
 vi.mock('$lib/bridge', () => ({
 	bridge: {
 		canReadShellLog: () => true,
@@ -44,7 +45,8 @@ const zip = new Blob(['PK'], { type: 'application/zip' });
 
 beforeEach(async () => {
 	shellArchives.on = false;
-	get.mockImplementation(async (path: string) => (path === '/logs/archive' ? zip : page()));
+	get.mockImplementation(async () => page());
+	file.mockResolvedValue(zip);
 	shellLog.mockResolvedValue({
 		lines: [
 			JSON.stringify({ event: 'drag.started', level: 'info', timestamp: '2026-10-03T06:00:02Z' })
@@ -122,7 +124,7 @@ describe('Download log', () => {
 		pressDownload();
 		await vi.waitFor(() => expect(show).toHaveBeenCalled());
 
-		expect(get).toHaveBeenCalledWith('/logs/archive', { asBlob: true });
+		expect(file).toHaveBeenCalledWith('/logs/archive');
 		expect(saved).toBe(zip);
 		expect(triggerDownload).toHaveBeenCalledWith(
 			'blob:log',
@@ -147,7 +149,7 @@ describe('Download log', () => {
 		await vi.waitFor(() => expect(show).toHaveBeenCalled());
 
 		expect(saveLogArchive).toHaveBeenCalledWith(expect.stringMatching(/^sift-log .*\.zip$/));
-		expect(get).not.toHaveBeenCalledWith('/logs/archive', expect.anything());
+		expect(file).not.toHaveBeenCalled();
 		expect(show).toHaveBeenCalledWith('Saved to C:\\Saved\\sift-log.zip', { tone: 'success' });
 	});
 
@@ -165,10 +167,7 @@ describe('Download log', () => {
 	});
 
 	it('saves nothing when the server refuses the archive', async () => {
-		get.mockImplementation(async (path: string) => {
-			if (path === '/logs/archive') throw new Error('refused');
-			return page();
-		});
+		file.mockRejectedValue(new Error('refused'));
 		pressDownload();
 		await vi.waitFor(() => expect(show).toHaveBeenCalled());
 		expect(triggerDownload).not.toHaveBeenCalled();

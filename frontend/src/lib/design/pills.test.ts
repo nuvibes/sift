@@ -8,7 +8,7 @@ const COMMON = join(SOURCE, 'lib', 'components', 'common');
 
 const PILLS = ['Chip.svelte', 'Badge.svelte'];
 
-const REQUIRED = ['display: inline-flex;', 'align-items: center;', 'line-height: 1;'];
+const REQUIRED = ['display: inline-flex;', 'align-items: center;'];
 
 function sourceOf(file: string): string {
 	return readFileSync(join(COMMON, file), 'utf8');

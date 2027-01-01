@@ -29,7 +29,7 @@ export async function fetchSettings(): Promise<SettingSection[]> {
 	const before = moved;
 	let asking = inFlight;
 	if (asking === null || asking.moved !== moved) {
-		const read = api.get('/settings').then((answer) => answer.sections);
+		const read = api.get('/settings').then((answer) => answer.sections ?? []);
 		const mine = { read, moved };
 		asking = inFlight = mine;
 		const done = () => {

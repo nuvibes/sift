@@ -257,7 +257,7 @@ describe('the narrowing a wall is asked for', () => {
 	});
 
 	it('asks for the page it was told to, so a wall past the first row is reachable', async () => {
-		await loadRelated('tag', 't1', 'loops', { limit: 20, offset: 40 });
+		await loadRelated('tag', 't1', 'people', { limit: 20, offset: 40 });
 
 		expect(mocked.get.mock.calls[0][1]?.query).toMatchObject({ limit: 20, offset: 40 });
 	});

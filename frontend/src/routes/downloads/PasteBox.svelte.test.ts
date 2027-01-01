@@ -137,7 +137,7 @@ it('gives the box and its button one height, the control height, and stretches t
 	expect(style).toMatch(
 		/\.row :global\(\.link\),\s*\.row :global\(\.send\) \{\s*min-block-size: var\(--control-height\);/
 	);
-	expect(style).toMatch(/\.row :global\(\.link\) \{\s*block-size: var\(--control-height\);/);
+	expect(style).toMatch(/\.row :global\(\.link\) \{[^}]*\sblock-size: var\(--control-height\);/);
 	expect(style).toMatch(/\.row \{[^}]*align-items: stretch;/);
 	expect(style).not.toMatch(/align-items: flex-end/);
 	draw({});

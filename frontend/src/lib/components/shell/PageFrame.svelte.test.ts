@@ -116,7 +116,7 @@ describe("every screen's first line", () => {
 	const appCss = readFileSync(resolve(HERE, '../../../app.css'), 'utf8');
 
 	it('is the inset of the page under the top bar on a desk, with a trail or without', () => {
-		const header = stylesheet.match(/\n\t\.frame-header \{\n\t\tpadding-block-start: ([^;]*);/);
+		const header = stylesheet.match(/\n\t\.frame-header \{[^}]*\n\t\tpadding: (\S+) /);
 		expect(header, 'no desk rule for the header inset in PageFrame').not.toBeNull();
 		expect(header![1]).toBe('var(--page-pad)');
 		const desk = stylesheet.slice(

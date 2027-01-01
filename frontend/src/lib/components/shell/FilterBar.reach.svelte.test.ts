@@ -145,7 +145,9 @@ it('keeps many chips to a third of the window, so the wall keeps its room', () =
 	drawn = mount(FilterBar, { target: host }) as Record<string, unknown>;
 	flushSync();
 	expect(host.querySelector('.filters > .scroll-root .narrowed .chip')).not.toBeNull();
-	expect(source).toMatch(/\.filters > :global\(\.scroll-root\) \{\s*max-block-size: 33vh;/);
+	expect(source).toMatch(
+		/\.filters\.filters > :global\(\.scroll-root\) \{\s*max-block-size: 33vh;/
+	);
 });
 
 it('says in the panel what the wall behind it says when nothing matches', () => {
