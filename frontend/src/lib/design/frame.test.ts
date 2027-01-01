@@ -66,8 +66,10 @@ function holdsAFrame(body: string): boolean {
 	return FRAMES.some((name) => markup.includes(`<${name}`));
 }
 
-/** The written judgement for a screen that fills the box WITHOUT a frame. */
-const LAYS_ITSELF_OUT = 'LAYS ITSELF OUT:';
+/** Screens that fill the box WITHOUT a frame, each with its reason. */
+const WITHOUT_A_FRAME: Record<string, string> = {
+	'/theater': 'playing cells fill exactly the height of the box, and the wall never scrolls'
+};
 
 /* The component gallery's screens belong to its own repository, nested at `routes/design/` and
  * absent from a clone. */
@@ -131,7 +133,7 @@ describe('the layout and the frames agree about which screens lay themselves out
 	function unframedOnTheList(gallery: boolean): string[] {
 		const framed = new Set(
 			routes()
-				.filter((route) => drawsAFrame(route.body) || route.body.includes(LAYS_ITSELF_OUT))
+				.filter((route) => drawsAFrame(route.body) || WITHOUT_A_FRAME[route.id])
 				.map((route) => route.id)
 		);
 		return [...declared()].filter((id) => inGallery(id) === gallery && !framed.has(id));

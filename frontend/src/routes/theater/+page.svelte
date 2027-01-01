@@ -1,5 +1,5 @@
 <script lang="ts">
-	/* LAYS ITSELF OUT: the wall is a flex column that fills the box, with no page frame and no
+	/* The wall is a flex column that fills the box, with no page frame and no
 	   padding: several videos at the same time want the whole screen, and inside the shell's
 	   scrolling region the column would have no definite height to fill. */
 

@@ -584,7 +584,7 @@ def test_the_gates_write_which_of_them_failed(tmp_path: Path) -> None:
         "red() {{ echo what it said; false; }}\n"
         'COV_LABELS=("coverage: good" "coverage: bad"); COV_FNS=(true {bad})\n'
     )
-    marker = "# A gate declared without a label"
+    marker = 'if [ "${#COV_LABELS[@]}" -ne "${#COV_FNS[@]}" ]; then'
     assert text.count(marker) == 1
     for bad, said in (("red", "coverage: bad\n"), ("true", "")):
         script = tmp_path / f"gates-{bad}.sh"

@@ -61,7 +61,7 @@ EXEMPT: tuple[tuple[str, str], ...] = (
         r"sys\.platform|platform\.(system|machine|node|processor|architecture|release|uname|version"
         r"|python_\w+|freedesktop\w*)|platformdirs|process\.platform|navigator\.platform"
         r"|^\s*import platform\b|--python-platform|PLATFORM = \"x86_64"
-        r"|setattr\(sys, \"platform\"",
+        r"|setattr\((?:\w+\.)?sys, \"platform\"",
         "the operating system",
     ),
     (
@@ -72,7 +72,7 @@ EXEMPT: tuple[tuple[str, str], ...] = (
     # --- the old word read once to be rewritten: a stored failure sentence, an old settle receipt
     (
         r"Platform Connection(?=[^\n]*\b(then try|cookies now)\b)|`platform` is read as `site`"
-        r'|said == "platform"|"subject": "platform"',
+        r'|said == "platform"|"subject": "platform"|^_THE_OLD_WORD = "platform"$',
         "the retired word, read once to be rewritten to Site",
     ),
     # --- a NAME written under the old word that something still has to find: a retired trigger, a

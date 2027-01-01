@@ -690,3 +690,5 @@ Family You
 Person Restricted
 Song Green
 Use Custom
+Photo Set Garden
+Viewed Time
