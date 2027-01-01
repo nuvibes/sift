@@ -52,7 +52,6 @@ from sift.kernel.jobs.schedules import (
     later_for,
     register_schedule,
     registered_schedules,
-    scheduled_job_types,
 )
 from sift.kernel.jobs.switchboard import JobSwitchedOff, Readiness, Switch, Switchboard
 from sift.kernel.jobs.tuning import (
@@ -181,7 +180,6 @@ __all__ = [
     "registered_schedules",
     "registered_urgency",
     "run_watchdog",
-    "scheduled_job_types",
     "schema",
     "sweep",
     "unlisted_job_types",

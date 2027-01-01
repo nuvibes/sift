@@ -150,10 +150,6 @@ def listen(handler: logging.Handler, on: bool) -> None:
         root.removeHandler(handler)
 
 
-def listening[H: logging.Handler](kind: type[H]) -> list[H]:
-    return [one for one in logging.getLogger().handlers if isinstance(one, kind)]
-
-
 _tag_requests = False
 
 

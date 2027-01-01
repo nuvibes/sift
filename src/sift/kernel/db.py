@@ -114,7 +114,6 @@ from sift.kernel.db_library import (
     library_database,
 )
 from sift.kernel.db_readers import (
-    _BARE_AGGREGATE,
     _PLACEHOLDER,
     _POINT_READS,
     _PROBE_READS,
@@ -141,7 +140,6 @@ from sift.kernel.db_readers import (
     _one_row,
     _parse_the_schema,
     _refuse_writes,
-    is_whole_library_read,
     keep_readers_in_turn,
     point_read,
     registered_point_reads,
@@ -269,7 +267,6 @@ __all__ = [
     "VERDICT_UNREADABLE",
     "_AFTER_COMMIT",
     "_ANALYZE_WHAT_MOVED",
-    "_BARE_AGGREGATE",
     "_BUDGET",
     "_EXTENSIONS",
     "_INVARIANTS",
@@ -327,7 +324,6 @@ __all__ = [
     "fetch_blocking",
     "in_clause",
     "inspect_database",
-    "is_whole_library_read",
     "keep_the_log_folded",
     "keep_the_statistics_current",
     "library_database",

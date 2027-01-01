@@ -29,7 +29,6 @@ from sift.kernel.jobs.schedules import (
     get_schedule,
     register_schedule,
     registered_schedules,
-    scheduled_job_types,
     when_key,
 )
 from sift.kernel.settings_registry import get_registered, get_removed, get_retired
@@ -304,10 +303,10 @@ def test_every_declared_task_reads_only_settings_it_has_named() -> None:
         assert task.when_key in task.keys_read()
 
 
-def test_every_timed_task_is_a_recurring_job_the_gate_knows() -> None:
+def test_every_timed_task_queues_a_job() -> None:
     for task in registered_schedules().values():
         if task.every is not None:
-            assert task.job_type in scheduled_job_types()
+            assert task.job_type
 
 
 def test_every_old_switch_reads_through_its_tasks_when() -> None:

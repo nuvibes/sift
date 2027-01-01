@@ -7,7 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from sift.kernel.db import LIBRARY_SIZED_TABLES, is_whole_library_read
+from sift.kernel.db import LIBRARY_SIZED_TABLES
+from sift.testing.whole_library_reads import is_whole_library_read
 
 pytestmark = [pytest.mark.gate, pytest.mark.unit]
 

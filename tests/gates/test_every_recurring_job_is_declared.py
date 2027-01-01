@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 import sift.main  # noqa: F401
-from sift.kernel.jobs.schedules import scheduled_job_types
+from sift.kernel.jobs.schedules import registered_schedules
 
 pytestmark = [pytest.mark.gate, pytest.mark.unit]
 
@@ -102,7 +102,7 @@ def _delayed_across_the_tree() -> tuple[dict[str, str], list[str]]:
 @pytest.mark.regression
 def test_every_delayed_job_type_is_a_declared_schedule() -> None:
     delayed, _computed = _delayed_across_the_tree()
-    declared = scheduled_job_types()
+    declared = {task.job_type for task in registered_schedules().values()}
     undeclared = sorted(
         f"{job_type}  (queued from {where})"
         for job_type, where in delayed.items()

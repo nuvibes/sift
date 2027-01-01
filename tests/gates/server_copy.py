@@ -94,18 +94,6 @@ NOT_COPY_CONSTANTS = frozenset(
 
 HELD: dict[tuple[str, str], str] = {
     (
-        "src/sift/kernel/ingress.py",
-        " : constructs IngressResult; only the ingress gate may mint one",
-    ): "a complaint the ingress gate prints in a test run",
-    (
-        "src/sift/kernel/ingress.py",
-        " : calls  () without importing verify_ingress",
-    ): "a complaint the ingress gate prints in a test run",
-    (
-        "src/sift/kernel/ingress.py",
-        " : has its own media extension list; import ALLOWED_MEDIA instead",
-    ): "a complaint the ingress gate prints in a test run",
-    (
         "src/sift/kernel/public_net.py",
         "403 Blocked by Sift: not a public address",
     ): "an HTTP status line, answered to a downloader and matched in its output",

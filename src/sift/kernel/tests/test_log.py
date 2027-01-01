@@ -1647,12 +1647,12 @@ def test_a_listener_hears_each_line_scrubbed_until_it_stops(recording_ended: Non
     log = get_logger("recorded")
 
     log_module.listen(ears, True)
-    assert log_module.listening(_Heard) == [ears]
+    assert ears in log_module.root_handlers()
     log.info("sign.in", password="hunter2")
     log_module.listen(ears, False)
     log.info("after.it")
 
-    assert log_module.listening(_Heard) == []
+    assert ears not in log_module.root_handlers()
     [line] = ears.lines
     assert "sign.in" in line and "hunter2" not in line
 

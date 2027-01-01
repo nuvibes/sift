@@ -284,7 +284,3 @@ def later_for(job_type: str, *, words: str | None, scheduled: bool = False) -> L
         return LaterFor.PUT_OFF
     timed = any(one.every is not None and one.job_type == job_type for one in _REGISTRY.values())
     return LaterFor.SCHEDULE if scheduled or timed else LaterFor.SETTLING
-
-
-def scheduled_job_types() -> frozenset[str]:
-    return frozenset(task.job_type for task in _REGISTRY.values() if task.job_type is not None)

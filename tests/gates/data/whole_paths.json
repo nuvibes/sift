@@ -151,7 +151,6 @@
     "slices/faces/service_weights.py": "a model or its runtime, in Sift's data",
     "slices/faces/store_found.py": "pictures Sift drew, in its cache",
     "slices/faces/store_pictures.py": "pictures Sift drew, in its cache",
-    "slices/faces/weights.py": "a model or its runtime, in Sift's data",
     "slices/insights/recaps_draw.py": "pictures Sift drew, in its cache",
     "slices/insights/video.py": "a scratch folder of its own",
     "slices/library_roots/quarantine.py": "Sift's quarantine folder",

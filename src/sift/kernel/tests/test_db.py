@@ -39,6 +39,7 @@ from sift.kernel.db import (
 )
 from sift.kernel.db_memory_counter import LEFT_ALONE
 from sift.testing.eventually import EVENTUALLY_SECONDS, until
+from sift.testing.whole_library_reads import is_whole_library_read
 from sift.testing.writes import most_bound_values
 
 pytestmark = pytest.mark.usefixtures("clean_registry")
@@ -1199,7 +1200,7 @@ async def test_a_sqlite_that_cannot_load_extensions_at_all_loses_all_of_them(
     ],
 )
 def test_a_read_of_the_whole_library_is_recognised(sql: str) -> None:
-    assert db_module.is_whole_library_read(sql) is True
+    assert is_whole_library_read(sql) is True
 
 
 @pytest.mark.unit
@@ -1216,7 +1217,7 @@ def test_a_read_of_the_whole_library_is_recognised(sql: str) -> None:
     ],
 )
 def test_a_read_that_is_not_the_whole_library_is_left_alone(sql: str) -> None:
-    assert db_module.is_whole_library_read(sql) is False
+    assert is_whole_library_read(sql) is False
 
 
 @pytest.mark.unit

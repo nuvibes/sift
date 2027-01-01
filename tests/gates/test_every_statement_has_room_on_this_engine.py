@@ -149,12 +149,6 @@ TOGETHER: dict[str, Callable[[], Iterator[Mapping[str, object]]]] = {
         if "<<EACH>>" in sql
         for more in (_NO_MORE, {"roots": ("a",), "among": ("a",)})
     ),
-    "_in_roots": lambda: (
-        {"statement": sql, "roots": roots}
-        for sql in _texts_of(identity_counts)
-        if "<<IN_ROOTS>>" in sql and "<<EACH>>" not in sql and _WHOLE.match(sql)
-        for roots in (None, ("a",))
-    ),
     "_walking": lambda: (
         {"term": Term(identity_counts._term(one))} for one in (_FINGERPRINT, _DERIVATIVES)
     ),

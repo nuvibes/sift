@@ -37,7 +37,7 @@ def switches() -> tuple[bool, bool]:
 
 
 def listening() -> list[Listener]:
-    return kernel_log.listening(Listener)
+    return [one for one in kernel_log.root_handlers() if isinstance(one, Listener)]
 
 
 @pytest.fixture(autouse=True)
