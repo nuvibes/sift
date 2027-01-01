@@ -11,7 +11,7 @@ export type Bell =
 	| 'settingChanges'
 	| 'screenChanges';
 
-export type Thing =
+type Thing =
 	| 'files'
 	| 'opinions'
 	| 'people'

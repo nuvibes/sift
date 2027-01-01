@@ -75,7 +75,7 @@ function flyoutSide(trigger: Element): FlyoutSide {
 	return to.left + to.width / 2 >= from.left + from.width / 2 ? 'right' : 'left';
 }
 
-export interface Resting {
+interface Resting {
 	/** Whether this row's flyout is open. */
 	open: () => boolean;
 	close: () => void;

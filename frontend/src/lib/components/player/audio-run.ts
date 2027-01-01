@@ -10,7 +10,7 @@ export const MOST_PASSED = 50;
 export type Onward = (from: string) => string | null | Promise<string | null>;
 
 /** What the walk needs of a file: its id and whether it is a clip. */
-export interface Walked {
+interface Walked {
 	id: string;
 	media_type: string;
 }

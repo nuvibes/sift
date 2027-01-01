@@ -133,7 +133,7 @@ export function stanceOf(
  * A press on a row picks it and a second press takes it off, on every wall. Refusing a value is the
  * chip's own verb; a row already refused is taken off by a press.
  */
-export function cycle(now: CheckState): CheckState {
+function cycle(now: CheckState): CheckState {
 	return now === 'off' ? 'on' : 'off';
 }
 

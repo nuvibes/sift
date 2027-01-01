@@ -119,7 +119,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
 ];
 
 /** Where an address lands: a section, and optionally the TAB on it and the ROW in it. */
-export interface SettingsAddress {
+interface SettingsAddress {
 	section: string;
 	show?: string;
 	/** The row to ring: a registry key, or the id a hand-written control carries. */
