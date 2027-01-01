@@ -165,9 +165,9 @@ test('the chips show with the panel or the pin, and the lit control stands for t
 	await expect(chips).toHaveCount(2);
 	const pin = page.getByRole('button', { name: 'Pin the filters bar' });
 	const add = page.getByRole('button', { name: 'Add to saved filters' });
-	const [above, below] = [(await pin.boundingBox())!, (await add.boundingBox())!];
-	expect(above.y + above.height).toBeLessThanOrEqual(below.y);
-	expect(above.x).toBe(below.x);
+	const [first, second] = [(await pin.boundingBox())!, (await add.boundingBox())!];
+	expect(first.x + first.width).toBeLessThanOrEqual(second.x);
+	expect(first.y).toBe(second.y);
 
 	await pin.click();
 	await page.keyboard.press('Escape');

@@ -64,6 +64,7 @@
 		stance: (facet: string, value: string) => CheckState;
 		chosen: (facet: string) => string[];
 		foot?: Snippet;
+		picks?: Snippet;
 		head?: Snippet;
 		total?: number;
 		lead?: string[];
@@ -85,6 +86,7 @@
 		stance,
 		chosen,
 		foot,
+		picks,
 		head,
 		lead = [],
 		total,
@@ -606,6 +608,9 @@
 			{#if foot}
 				<div class="foot">{@render foot()}</div>
 			{/if}
+			{#if picks}
+				<div class="picks">{@render picks()}</div>
+			{/if}
 		</BarPanel>
 	</div>
 {/if}
@@ -662,10 +667,32 @@
 		padding-inline: calc(var(--space-8) + var(--space-2));
 	}
 
+	.picks {
+		flex-basis: 100%;
+		order: 2;
+		position: sticky;
+		inset-block-end: 0;
+		z-index: 1;
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		padding-inline: calc(var(--space-8) + var(--space-2));
+		background: var(--sift-surface-2);
+	}
+
+	.says.below.kept ~ .picks {
+		position: static;
+	}
+
 	@container filters (max-width: 800px) {
 		.says,
-		.foot {
+		.foot,
+		.picks {
 			padding-inline: 0;
+		}
+
+		.says.kept ~ .picks {
+			position: static;
 		}
 
 		.says:not(.kept) {

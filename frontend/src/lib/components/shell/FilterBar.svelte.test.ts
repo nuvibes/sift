@@ -3,13 +3,24 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 import { hasCloseWatcher, pressBack } from '$lib/shell/close-watcher.fixtures';
 import codepoints from '$lib/generated/icon-codepoints.json';
 
-const held = vi.hoisted(() => ({ url: new URL('http://x/browse'), gone: [] as string[] }));
-
-vi.mock('$app/state', () => ({
-	get page() {
-		return { url: held.url };
-	}
+const held = vi.hoisted(() => ({
+	url: new URL('http://x/browse'),
+	gone: [] as string[],
+	moved: () => {}
 }));
+
+vi.mock('$app/state', async () => {
+	const { createSubscriber } = await import('svelte/reactivity');
+	const follow = createSubscriber((moved) => {
+		held.moved = moved;
+	});
+	return {
+		get page() {
+			follow();
+			return { url: held.url };
+		}
+	};
+});
 vi.mock('$app/navigation', () => ({
 	goto: vi.fn((where: URL | string) => {
 		held.gone.push(String(where));
@@ -88,8 +99,16 @@ function drawOverACardTab(at = '') {
 	flushSync();
 }
 
-function barChips(): string[] {
-	return [...(host?.querySelectorAll('.filters .chip') ?? [])].map((one) =>
+function go(at: string) {
+	held.url = new URL(`http://x/browse${at}`);
+	held.moved();
+	flushSync();
+}
+
+const barChips = () => chipsIn('.bar');
+
+function chipsIn(where: string): string[] {
+	return [...(host?.querySelectorAll(`${where} .filters .chip`) ?? [])].map((one) =>
 		(one.textContent ?? '')
 			.replace(/[^\x20-\x7E]/g, '')
 			.replace(/\s+/g, ' ')
@@ -184,7 +203,7 @@ describe('the bar while it is not pinned', () => {
 	beforeEach(() => localStorage.removeItem('sift.filters.bar.pinned'));
 
 	const named = (name: string) =>
-		host?.querySelector<HTMLButtonElement>(`.bar [aria-label="${name}"]`) ?? null;
+		host?.querySelector<HTMLButtonElement>(`:is(.bar, .picks) [aria-label="${name}"]`) ?? null;
 	const folded = () => host?.querySelector('.bar-fold')?.classList.contains('folded');
 	const shut = () => {
 		screenBar.close();
@@ -216,9 +235,9 @@ describe('the bar while it is not pinned', () => {
 		draw('?tags=beach&username=ac1');
 		await openPanel();
 
-		expect(barChips()).toEqual(['username: a username', 'tags: beach']);
+		expect(chipsIn('.picks')).toEqual(['username: a username', 'tags: beach']);
 		expect(named('Add to saved filters')).not.toBeNull();
-		const clear = [...(host?.querySelectorAll<HTMLElement>('.bar button') ?? [])].find(
+		const clear = [...(host?.querySelectorAll<HTMLElement>('.picks button') ?? [])].find(
 			(one) => one.textContent?.trim() === 'Clear all'
 		);
 		clear?.click();
@@ -482,6 +501,8 @@ describe('one chip per value', () => {
 });
 
 describe('the panel the row drops open', () => {
+	beforeEach(() => localStorage.removeItem('sift.filters.bar.pinned'));
+
 	it('is drawn once the bar says it is open', async () => {
 		draw('?tags=beach');
 		await openPanel();
@@ -489,36 +510,56 @@ describe('the panel the row drops open', () => {
 		expect(host?.querySelector('.bar-panel')).not.toBeNull();
 	});
 
-	it("holds the chips' row open while it is open, so the first pick moves nothing", async () => {
-		const row = () => [
-			host?.querySelector('.bar-fold')?.className,
-			host?.querySelector('.bar')?.className
-		];
+	const inPanel = (what: string) => [
+		...(host?.querySelectorAll<HTMLElement>(`.bar-panel .picks ${what}`) ?? [])
+	];
+
+	it('draws no row for filters while there are none, and no place kept for them', async () => {
 		draw();
 		await openPanel();
-		const before = row();
-		unmount(drawn!);
-		host?.remove();
 
-		draw('?tags=runway');
-		await openPanel();
-
-		expect(before[0]).not.toContain('folded');
-		expect(row()).toEqual(before);
+		expect(host?.querySelector('.bar-fold')?.className).toContain('folded');
+		expect(host?.querySelector('.bar-panel .picks')).toBeNull();
+		expect(host?.textContent).not.toContain('No filters selected');
 	});
 
-	it('says why it is empty while it is held open for the first pick, and only then', async () => {
-		const said = () => host?.querySelector('.filters .unfiltered')?.textContent?.trim();
-		draw();
-		expect(said(), 'the folded row says something').toBeUndefined();
-		await openPanel();
-		expect(said()).toBe('No filters selected yet.');
-		unmount(drawn!);
-		host?.remove();
-
+	it('draws the picks under everything else in it, so the first one moves no column', async () => {
 		draw('?tags=runway');
 		await openPanel();
-		expect(said(), 'beside a chip, it is no longer true').toBeUndefined();
+
+		expect(host?.querySelector('.bar-fold')?.className).toContain('folded');
+		expect(inPanel('.chip')).toHaveLength(1);
+		const picks = host!.querySelector('.bar-panel .picks')!;
+		for (const above of ['.columns', '.foot']) {
+			const where = host!.querySelector(`.bar-panel ${above}`)!.compareDocumentPosition(picks);
+			expect(where & Node.DOCUMENT_POSITION_FOLLOWING, above).toBeTruthy();
+		}
+	});
+
+	it('leaves the chips of a pinned bar on the bar while it is open', async () => {
+		localStorage.setItem('sift.filters.bar.pinned', 'yes');
+		draw('?tags=runway');
+		expect(barChips()).toEqual(['tags: runway']);
+		await openPanel();
+
+		expect(barChips()).toEqual(['tags: runway']);
+		expect(inPanel('.chip')).toHaveLength(0);
+	});
+
+	it('draws the first pick after Clear all in the panel, with the bar pinned too', async () => {
+		localStorage.setItem('sift.filters.bar.pinned', 'yes');
+		draw('?tags=runway');
+		await openPanel();
+		go('');
+		expect(host?.querySelector('.bar-fold')?.className).toContain('folded');
+		screenBar.release(owner);
+		go('?tags=beach');
+		screenBar.publish(owner, { filterable: true });
+		flushSync();
+		await openPanel();
+
+		expect(barChips()).toEqual([]);
+		expect(inPanel('.chip')).toHaveLength(1);
 	});
 });
 

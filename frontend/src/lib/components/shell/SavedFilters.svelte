@@ -167,9 +167,7 @@
 
 	{#if keptHere.length === 0}
 		<Empty scope="block">
-			No saved filters yet. Select some filters, then click Add to saved filters{phoneWidth.yes
-				? ''
-				: ' on the filters bar'}.
+			No saved filters yet. Select some filters, then click Add to saved filters.
 		</Empty>
 	{:else}
 		<ul>

@@ -7,14 +7,15 @@
 	interface Props {
 		pin: { on: boolean } | null;
 		onsave?: () => void;
+		across?: boolean;
 	}
 
-	let { pin, onsave }: Props = $props();
+	let { pin, onsave, across = false }: Props = $props();
 
 	const says = $derived(pin?.on ? 'Unpin the filters bar' : 'Pin the filters bar');
 </script>
 
-<div class="keeping" class:both={pin !== null}>
+<div class="keeping" class:both={pin !== null && !across} class:across>
 	{#if pin}
 		<Tooltip label={says}>
 			<Button
@@ -38,6 +39,10 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-half);
+	}
+
+	.across {
+		flex-direction: row;
 	}
 
 	.both {

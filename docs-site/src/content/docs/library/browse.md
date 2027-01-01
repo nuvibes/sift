@@ -50,9 +50,9 @@ Most filters are self-explanatory, such as Media type, Tags, People, Folder, Rat
 - **Career start**: the year a Person in the file started their career.
 - **PMV creator**: the creator of a PMV, a music video edited together from other videos.
 
-Each filter you select appears as a chip on the bar. Click a chip to choose how it matches: **any of**, **all of**, **none of**, **has any** or **has none**. Click the X on a chip to remove it, or **Clear all** to remove every filter.
+Each filter you select appears as a chip at the bottom of the filter panel. Click a chip to choose how it matches: **any of**, **all of**, **none of**, **has any** or **has none**. Click the X on a chip to remove it, or **Clear all** to remove every filter.
 
-The filters bar shows while the filter panel is open. Click **Pin the filters bar** to always show it. The **Filter** button changes to your accent color while you're using filters. Point at it to see how many.
+To keep the chips in view after you close the filter panel, click **Pin the filters bar** beside them. The **Filter** button changes to your accent color while you're using filters. Point at it to see how many.
 
 The **Tags**, **People**, **Sites**, **Collections**, **Photo Sets** and **Music** columns each start with two options, such as **Has Tags** and **No Tags**. Click the chip to change from one to the other. The **Tags** column works the same way on the People, Sites, Collections and Photo Sets pages.
 
@@ -61,7 +61,7 @@ The **Tags**, **People**, **Sites**, **Collections**, **Photo Sets** and **Music
 Save the filters you use often, so you can apply them again with one click:
 
 1. Select the filters you want.
-2. Click **Add to saved filters** at the end of the filters bar.
+2. Click **Add to saved filters** beside the chips.
 3. Enter a name and click **Save**.
 
 Your saved filters are at the bottom of the filter panel. Click one to apply it. The one you're using shows in your accent color. Each saved filter has a menu with **Edit**, **Rename**, **Update from current filters**, **Open this page with this filter** and **Delete**. **Update from current filters** replaces the saved filter with the filters you're using now. **Open this page with this filter** applies it automatically each time you open the page. Each page can have one of these, but a Person's or Site's own page can't. To see everything again, open the filter panel and click **Clear all**.

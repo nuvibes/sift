@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { readStored, rememberedFlag, writeStored } from '$lib/shell/remembered.svelte';
+	import { readStored, writeStored } from '$lib/shell/remembered.svelte';
 	import { page } from '$app/state';
 	import type { CheckState } from '$lib/components/common/Checkbox.svelte';
 	import { Button, Chip } from '$lib/components/common';
@@ -9,6 +9,7 @@
 	import { OpeningFilter, wallOf } from './opening-filter.svelte';
 	import KeepFilter from '$lib/components/shell/KeepFilter.svelte';
 	import KeepTheBar from './KeepTheBar.svelte';
+	import { chipsPlace } from './chips-place.svelte';
 	import BarDrawers from '$lib/components/shell/BarDrawers.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Hint from '$lib/components/common/Hint.svelte';
@@ -343,11 +344,7 @@
 		writeStored(PANEL_KEY, open ? 'open' : 'shut');
 	});
 
-	const PIN_KEY = 'sift.filters.bar.pinned';
-	const pin = rememberedFlag(PIN_KEY, false);
-
 	const reachable = $derived(ableTo(tools.filterable));
-	const drawn = $derived(anything && (pin.on || panelOpen || !reachable || phoneWidth.yes));
 
 	const panels = $derived(tools.panels ?? []);
 	const openPanel = $derived(panels.find((one) => one.id === screenBar.open) ?? null);
@@ -390,13 +387,14 @@
 
 	const menusHere = $derived(stage.filling);
 
-	const holds = $derived(drawn || trailing.length > 0 || !!tools.extra || menusHere);
-	const nothing = $derived(!holds && !panelOpen);
+	const besides = $derived(trailing.length > 0 || !!tools.extra || menusHere);
+	const chipsGo = chipsPlace(() => ({ anything, panelOpen, reachable, besides }));
+	const drawn = $derived(chipsGo.at === 'bar');
+	const nothing = $derived(!drawn && !besides);
 	$effect(() => {
 		filterStrip.row = nothing ? null : chipsRow;
 		return () => (filterStrip.row = null);
 	});
-	const unfiltered = $derived(!holds && panelOpen && !tools.narrowingName && !tools.besideTheName);
 
 	function chosenIn(facet: string): string[] {
 		const { included, excluded } = sides(facet, narrowing);
@@ -531,6 +529,7 @@
 		lead={editingFields}
 		total={tools.count}
 		foot={savedFoot}
+		picks={chipsGo.at === 'panel' ? picksRow : undefined}
 		pointing={columnsPoint}
 		within={panelWithin}
 		{carried}
@@ -659,24 +658,33 @@
 	{/if}
 {/snippet}
 
-{#snippet chipsOrNone()}
-	{#if anything}
-		<span {...chipsPoint} class="narrows">
-			{@render inForce(true)}
+{#snippet chosen()}
+	<span {...chipsPoint} class="narrows">
+		{@render inForce(true)}
 
-			{#if !phoneWidth.yes}{@render clearing()}{/if}
-		</span>
-	{:else}
-		<span class="unfiltered">No filters selected yet.</span>
-	{/if}
+		{#if !phoneWidth.yes}{@render clearing()}{/if}
+	</span>
 {/snippet}
 
 {#snippet clearing()}
 	<Button tone="quiet" onclick={clearAll}>Clear all</Button>
 {/snippet}
 
-{#snippet keeping()}
-	<KeepTheBar pin={reachable ? pin : null} onsave={anything ? () => (naming = true) : undefined} />
+{#snippet keeping(across = false)}
+	<KeepTheBar
+		pin={reachable ? chipsGo.pin : null}
+		onsave={anything ? () => (naming = true) : undefined}
+		{across}
+	/>
+{/snippet}
+
+{#snippet picksRow()}
+	<div class="filters">
+		<Scroller>
+			<div class="narrowed" class:editing={editing !== null}>{@render chosen()}</div>
+		</Scroller>
+	</div>
+	<div class="tools">{@render keeping(true)}</div>
 {/snippet}
 
 {#snippet chipsRow()}
@@ -697,7 +705,7 @@
 
 								{@render tools.besideTheName?.()}
 
-								{#if drawn || unfiltered}{@render chipsOrNone()}{/if}
+								{#if drawn}{@render chosen()}{/if}
 							</div>
 						</Scroller>
 					</div>
@@ -720,7 +728,7 @@
 
 					{#if phoneWidth.yes}
 						{#if drawn}{@render clearing()}{/if}
-					{:else if drawn || panelOpen}{@render keeping()}{/if}
+					{:else if drawn || (panelOpen && besides)}{@render keeping()}{/if}
 				</div>
 			</div>
 		</div>
@@ -859,11 +867,6 @@
 		align-items: center;
 		flex-wrap: wrap;
 		gap: var(--space-2);
-	}
-
-	.unfiltered {
-		color: var(--sift-ink-3);
-		font: var(--text-body-sm);
 	}
 
 	.tools {

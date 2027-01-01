@@ -74,9 +74,7 @@ test('a set of filters can be kept, applied, and deleted', async ({ page }) => {
 
 	await (await menuFor(page, 'Beach clips')).getByRole('menuitem', { name: 'Delete' }).click();
 	await expect(
-		page.getByText(
-			'No saved filters yet. Select some filters, then click Add to saved filters on the filters bar.'
-		)
+		page.getByText('No saved filters yet. Select some filters, then click Add to saved filters.')
 	).toBeVisible();
 });
 
@@ -396,9 +394,9 @@ test('a wall opens with the saved filter chosen for it, and no other wall does',
 	await keptList(page);
 	await expect(page).not.toHaveURL(/[?&]tags=beach/);
 
-	await page.getByRole('button', { name: 'Unpin the filters bar' }).click();
 	await page.goto('/browse');
 	await expect(page).toHaveURL(/[?&]tags=beach/);
+	await page.getByRole('button', { name: 'Unpin the filters bar' }).click();
 	await expect(filterButton(page)).toHaveAccessibleName('Filter, saved filter "Beach clips" on');
 	const kept = await keptList(page);
 	await expect(kept.getByRole('button', { name: 'Beach clips', exact: true })).toHaveAttribute(
