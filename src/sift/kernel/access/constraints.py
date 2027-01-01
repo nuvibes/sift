@@ -788,10 +788,6 @@ def title_filter(word: str) -> AssetFilter:
     return AssetFilter(where=Where("title", (like_anywhere(word.strip()),)))
 
 
-def music_filter(word: str) -> AssetFilter:
-    return AssetFilter(where=Where("music", (like_anywhere(word.strip()),)))
-
-
 def same_music_where(asset_id: str) -> Where:
     return Where("same_music", (asset_id.strip(),) * _ARITY["same_music"])
 

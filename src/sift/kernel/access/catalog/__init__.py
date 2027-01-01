@@ -68,7 +68,6 @@ from sift.kernel.access.catalog.numbers import (
 )
 from sift.kernel.access.catalog.people import (
     add_alias_on,
-    attribute_assets_on,
     attribute_assets_recording_on,
     attribute_to_person,
     clear_refusal_on,
@@ -132,7 +131,6 @@ from sift.kernel.access.catalog.take_back import (
 )
 from sift.kernel.access.catalog.unread import (
     _NAMELESS_USERNAME_FILENAMES,
-    count_unread_by_picture,
     filenames_for_nameless_usernames,
     filenames_of_unfiled_files,
     unread_by_picture,
@@ -203,7 +201,6 @@ __all__ = [
     "add_alias_on",
     "add_site_alias_on",
     "art_of_files",
-    "attribute_assets_on",
     "attribute_assets_recording_on",
     "attribute_to_person",
     "attribution_of_files",
@@ -213,7 +210,6 @@ __all__ = [
     "clear_created_by_box",
     "clear_refusal_on",
     "count_files_filed_from",
-    "count_unread_by_picture",
     "count_usernames_filed_from",
     "create_person_on",
     "decisions_for_files",

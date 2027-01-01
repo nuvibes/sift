@@ -60,10 +60,6 @@ INDEX = CLIENT_DIR / "index.html"
 _HASH = re.compile(r"'(sha(?:256|384|512)-[A-Za-z0-9+/=]+)'")
 
 
-def is_built() -> bool:
-    return INDEX.is_file()
-
-
 class _Page(NamedTuple):
     identity: tuple[str, int, int] | None
     hashes: tuple[str, ...]

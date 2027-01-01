@@ -30,7 +30,6 @@ from sift.kernel.access import (
     link_asset_to_site,
     link_username_to_asset,
     link_username_to_asset_on,
-    music_filter,
     seed_site_username,
     title_filter,
 )
@@ -276,7 +275,8 @@ async def test_a_title_pattern_holding_a_nul_is_answered_by_the_like_alone(
 
 
 def test_a_track_filter_narrows_the_music_dimension() -> None:
-    where, bound = music_filter("  plain jane  ").predicate()
+    asked = AssetFilter(where=Where("music", (like_anywhere("plain jane"),)))
+    where, bound = asked.predicate()
 
     assert "music" in where
     assert bound["p0"] == "%plain jane%"
@@ -322,9 +322,8 @@ async def test_the_same_music_leaf_is_one_hop_both_ways_and_never_through_a_hidd
     assert await group(actors.admin, world.solo) == set()
 
 
-def test_both_filters_escape_what_was_typed() -> None:
+def test_a_title_filter_escapes_what_was_typed() -> None:
     assert like_anywhere("my_clip") == "%my\\_clip%"
-    assert music_filter("my_clip").predicate()[1]["p0"] == like_anywhere("my_clip")
     bound = title_filter('my_"clip').predicate()[1]
     assert (bound["p0"], bound["p1"]) == ('"my_""clip"', like_anywhere('my_"clip'))
 

@@ -721,7 +721,7 @@ def test_every_store_naming_a_thing_by_a_kind_word_is_followed_or_says_why(
 ) -> None:
     import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 
-    from sift.kernel.access.merged import NOT_FOLLOWED, tables_that_follow
+    from sift.kernel.access.merged import FOLLOWS, NOT_FOLLOWED
 
     kind_worded = set()
     with sqlite3.connect(db_path(client)) as looking:
@@ -744,7 +744,7 @@ def test_every_store_naming_a_thing_by_a_kind_word_is_followed_or_says_why(
     assert {"enrichment_runs", "workbench_decisions", "opinions"} <= kind_worded, (
         "the walk found too little, so it proves nothing"
     )
-    decided = tables_that_follow() | set(NOT_FOLLOWED)
+    decided = {table for table, _ in FOLLOWS} | set(NOT_FOLLOWED)
     assert kind_worded <= decided, f"undecided: {sorted(kind_worded - decided)}"
 
 

@@ -13,7 +13,11 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from sift.kernel.access import Role, Viewer
-from sift.kernel.access.catalog import MADE_BY_A_PERSON, attribute_assets_on, create_person_on
+from sift.kernel.access.catalog import (
+    MADE_BY_A_PERSON,
+    attribute_assets_recording_on,
+    create_person_on,
+)
 from sift.kernel.config import get_settings
 from sift.kernel.content.duplicates import DuplicateReads
 from sift.kernel.db import Database
@@ -1379,7 +1383,7 @@ def _name_on(client: TestClient, asset_id: str) -> None:
             async with database.write() as connection:
                 person_id = await create_person_on(connection, "Ada Lumen", made=MADE_BY_A_PERSON)
                 assert person_id is not None
-                await attribute_assets_on(
+                await attribute_assets_recording_on(
                     connection, asset_ids=[asset_id], person_id=person_id, source="folder"
                 )
         finally:

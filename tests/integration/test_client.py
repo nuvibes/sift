@@ -17,7 +17,7 @@ from sift.testing.tools import POSIX_ONLY, WINDOWS_ONLY, junction
 
 pytestmark = pytest.mark.integration
 
-built = pytest.mark.skipif(not client.is_built(), reason="the browser client is not built")
+built = pytest.mark.skipif(not client.INDEX.is_file(), reason="the browser client is not built")
 
 
 def _write(page: Path, markup: str) -> None:

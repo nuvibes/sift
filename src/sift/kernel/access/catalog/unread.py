@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from sift.kernel.access.merging import staying
-from sift.kernel.db import Database, in_clause, sole_row
+from sift.kernel.db import Database, in_clause
 from sift.kernel.sql_splice import splice
 
 _NAMELESS_USERNAME_FILENAMES = splice(
@@ -47,23 +47,6 @@ SELECT a.id AS asset_id
  GROUP BY a.id
  ORDER BY a.id
  LIMIT ?
-"""
-
-_COUNT_UNREAD_BY_PICTURE = """
-SELECT COUNT(*) AS total FROM (
-SELECT a.id AS asset_id
-  FROM assets a
-  JOIN asset_locations l ON l.asset_id = a.id AND l.status = 'present'
- WHERE a.width IS NOT NULL AND a.height IS NOT NULL
-   AND (NOT EXISTS (SELECT 1 FROM watermark_scans s
-                     WHERE s.asset_id = a.id AND s.revision = ? AND s.identity = a.identity)
-        OR EXISTS (SELECT 1 FROM watermark_reads m
-                    WHERE m.asset_id = a.id AND m.matcher_version IS NOT ?))
-   AND NOT EXISTS (SELECT 1 FROM watermark_refusals r WHERE r.asset_id = a.id)
- GROUP BY a.id
- ORDER BY a.id
- LIMIT ?
-)
 """
 
 _UNREAD_BY_PICTURE_AMONG = """
@@ -112,10 +95,3 @@ async def unread_by_picture_among(
     statement, bound = in_clause(_UNREAD_BY_PICTURE_AMONG, wanted)
     rows = await db.fetch_all(statement, [*bound, revision, matcher])
     return {str(row["asset_id"]) for row in rows}
-
-
-async def count_unread_by_picture(db: Database, revision: str, *, matcher: int, limit: int) -> int:
-    if not await _picture_reader_installed(db):
-        return 0
-    row = await db.fetch_one(_COUNT_UNREAD_BY_PICTURE, (revision, matcher, limit))
-    return int(sole_row(row)["total"])

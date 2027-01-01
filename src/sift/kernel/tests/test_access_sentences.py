@@ -93,13 +93,6 @@ def test_a_finished_line_lists_the_things_it_names() -> None:
     assert Said(said("You named ", PERSON, " in a file")).names == (PERSON,)
 
 
-def test_an_edit_names_counts_or_folds_its_fields() -> None:
-    assert say.edited_fields([]) == ""
-    assert say.edited_fields(["not_a_field"]) == "1 detail"
-    assert say.edited_fields(["title", "details", "release_date", "notes"]) == "4 details"
-    assert say.edited_fields(["title"]) == "the title"
-
-
 def test_a_merge_lists_everything_it_brought_over_in_the_survivors_words() -> None:
     assert say.brought_over(
         {"usernames": 2, "aliases": 1, "links": 3, "faces": 1, "children": 2},
@@ -224,7 +217,7 @@ def test_a_cover_changed_with_no_picture_names_whose_cover_in_the_feed() -> None
     assert "the cover" in edited.what
 
 
-def test_an_edit_in_the_feed_counts_fields_it_has_no_words_for() -> None:
+def test_an_edit_in_the_feed_names_counts_or_folds_its_fields() -> None:
     def edit(fields: list[str]) -> str:
         return say._edited_line(
             "You",
@@ -239,6 +232,9 @@ def test_an_edit_in_the_feed_counts_fields_it_has_no_words_for() -> None:
     assert edit(["not_a_field"]) == "You edited 1 detail of clip.mp4"
     assert edit(["one_field", "another_field"]) == "You edited 2 details of clip.mp4"
     assert edit([]) == "You edited clip.mp4"
+    assert edit(["title"]) == "You edited the title of clip.mp4"
+    four = ["title", "details", "release_date", "notes"]
+    assert edit(four) == "You edited 4 details of clip.mp4"
 
 
 @pytest.fixture

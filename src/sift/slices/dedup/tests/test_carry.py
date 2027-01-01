@@ -12,7 +12,7 @@ from sift.kernel.access.catalog import (
     COPIED,
     MADE_BY_A_PERSON,
     Carried,
-    attribute_assets_on,
+    attribute_assets_recording_on,
     attribution_of_files,
     create_person_on,
     file_assets_under_site_on,
@@ -77,7 +77,7 @@ async def _name_somebody(db: Database, asset_id: str, name: str = "Ada Lumen") -
     async with db.write() as connection:
         person_id = await create_person_on(connection, name, made=MADE_BY_A_PERSON)
         assert person_id is not None
-        await attribute_assets_on(
+        await attribute_assets_recording_on(
             connection, asset_ids=[asset_id], person_id=person_id, source="folder"
         )
     return person_id
@@ -118,7 +118,7 @@ async def test_nothing_is_offered_where_there_is_nothing_to_carry(
 
     person_id = await _name_somebody(temp_db, group.ids[0])
     async with temp_db.write() as connection:
-        await attribute_assets_on(
+        await attribute_assets_recording_on(
             connection, asset_ids=[group.ids[1]], person_id=person_id, source="folder"
         )
     assert await _offer_on(reviewed, group) is None
@@ -208,7 +208,7 @@ async def test_a_carry_never_overwrites_what_a_file_already_says(
     offer = await _offer_on(reviewed, group)
     assert offer is not None
     async with temp_db.write() as connection:
-        await attribute_assets_on(
+        await attribute_assets_recording_on(
             connection, asset_ids=[group.ids[1]], person_id=person_id, source=None
         )
 
@@ -262,7 +262,7 @@ async def test_an_undo_leaves_a_row_that_was_not_this_carry_s(
     group = await _twins(temp_db, reviewed, managed, add_file)
     person_id = await _name_somebody(temp_db, group.ids[0])
     async with temp_db.write() as connection:
-        await attribute_assets_on(
+        await attribute_assets_recording_on(
             connection, asset_ids=[group.ids[1]], person_id=person_id, source=None
         )
 

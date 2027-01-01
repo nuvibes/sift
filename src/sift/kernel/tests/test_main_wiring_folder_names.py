@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from sift.kernel.access import Role, attribute_assets_on
+from sift.kernel.access import Role, attribute_assets_recording_on
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.jobs import JobQueue
@@ -58,7 +58,7 @@ async def library(temp_db: Database) -> tuple[str, str]:
         "INSERT INTO people (id, name, created_at) VALUES (?, 'Nadia Vance', 0)", (person_id,)
     )
     async with temp_db.write() as connection:
-        await attribute_assets_on(
+        await attribute_assets_recording_on(
             connection, asset_ids=[asset_id], person_id=person_id, source="folder"
         )
     return asset_id, person_id

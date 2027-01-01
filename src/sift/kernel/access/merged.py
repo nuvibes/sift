@@ -240,10 +240,6 @@ async def come_back_page(
     return len(acts)
 
 
-def tables_that_follow() -> frozenset[str]:
-    return frozenset(table for table, _ in FOLLOWS)
-
-
 _NOT_ITS_OWN = """{{NAME}} IS NOT NULL
    AND ({{NAME}} IS m.went_name OR NOT ({{NAME}} IS m.kept_name OR {{NAME}} IS m.name_now))"""
 _MERGED_BEFORE = splice(

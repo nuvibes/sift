@@ -373,10 +373,6 @@ def triggers() -> tuple[tuple[str, str, str], ...]:
     return _built().triggers
 
 
-def triggered_tables() -> frozenset[str]:
-    return frozenset(table for _name, table, _ddl in triggers())
-
-
 RETIRED_TRIGGERS = (
     "vis_folders_name_before",
     "vis_recompute_fold_before",

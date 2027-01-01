@@ -145,7 +145,7 @@ def test_a_missing_client_leaves_the_header_admitting_no_inline_script(
 
 def test_the_policy_names_the_inline_scripts_the_client_actually_has() -> None:
     web_client.look_again()
-    if not web_client.is_built():
+    if not web_client.INDEX.is_file():
         assert "sha256-" not in security_headers()["content-security-policy"]
         return
 

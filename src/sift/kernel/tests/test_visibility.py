@@ -322,10 +322,11 @@ _WATCHED_ELSEWHERE = {
 def test_every_table_the_verdict_reads_carries_a_trigger() -> None:
     text = visibility_verdict._VERDICT_ROWS + visibility_verdict._PLACE_ROWS
     read = set(_TABLE.findall(text)) - set(_WATCHED_ELSEWHERE) - set(_DECLARED.findall(text))
-    assert "users" in visibility.triggered_tables()
+    watched = {table for _name, table, _ddl in visibility.triggers()}
+    assert "users" in watched
     assert "up" in set(_DECLARED.findall(text))
-    assert {"sites", "usernames", "asset_usernames"} <= visibility.triggered_tables()
-    missing = sorted(read - visibility.triggered_tables())
+    assert {"sites", "usernames", "asset_usernames"} <= watched
+    missing = sorted(read - watched)
     assert not missing, f"the verdict reads {missing} and no trigger watches them"
 
 
@@ -668,7 +669,7 @@ async def test_the_declared_keys_are_the_tables_own(temp_db: Database, world: Wo
 def test_no_write_replaces_a_row_of_a_watched_table() -> None:
     from pathlib import Path
 
-    watched = "|".join(sorted(visibility.triggered_tables()))
+    watched = "|".join(sorted({table for _name, table, _ddl in visibility.triggers()}))
     replacing = re.compile(
         rf"(?:INSERT\s+OR\s+REPLACE\s+INTO|REPLACE\s+INTO)\s+(?:{watched})\b", re.I
     )

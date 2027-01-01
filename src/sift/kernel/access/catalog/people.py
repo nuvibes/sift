@@ -167,20 +167,6 @@ async def give_person_a_cover_on(connection: Connection, *, person_id: str, asse
     return bool(cursor.rowcount)
 
 
-async def attribute_assets_on(
-    connection: Connection,
-    *,
-    asset_ids: Sequence[str],
-    person_id: str,
-    source: str | None = None,
-) -> int:
-    return len(
-        await attribute_assets_recording_on(
-            connection, asset_ids=asset_ids, person_id=person_id, source=source
-        )
-    )
-
-
 async def attribute_assets_recording_on(
     connection: Connection,
     *,

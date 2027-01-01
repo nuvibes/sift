@@ -43,7 +43,7 @@ from sift.kernel.access.catalog import (
     MADE_BY_A_PERSON,
     UNATTRIBUTED,
     add_alias_on,
-    attribute_assets_on,
+    attribute_assets_recording_on,
     clear_refusal_on,
     create_person_on,
     detach_person_on,
@@ -1012,12 +1012,14 @@ async def test_the_connection_taking_writes_do_what_their_siblings_do(
         assert await create_person_on(connection, "   ", made=MADE_BY_A_PERSON) is None
         assert await people_named_on(connection, "  ") == []
 
-        written = await attribute_assets_on(
+        written = await attribute_assets_recording_on(
             connection, asset_ids=[world.solo, world.twin], person_id=person_id
         )
-        assert written == 2
-        again = await attribute_assets_on(connection, asset_ids=[world.solo], person_id=person_id)
-        assert again == 0
+        assert sorted(written) == sorted([world.solo, world.twin])
+        again = await attribute_assets_recording_on(
+            connection, asset_ids=[world.solo], person_id=person_id
+        )
+        assert len(again) == 0
 
         assert await add_alias_on(connection, person_id=person_id, alias="Nerith Reyd") is True
         assert await add_alias_on(connection, person_id=person_id, alias="nerith reyd") is False
@@ -1205,7 +1207,7 @@ async def test_the_undo_writes_take_back_exactly_what_a_decision_did(
     async with temp_db.write() as connection:
         person_id = await create_person_on(connection, "nerith", made=MADE_BY_A_PERSON)
         assert person_id is not None
-        await attribute_assets_on(
+        await attribute_assets_recording_on(
             connection, asset_ids=[world.solo, world.twin], person_id=person_id
         )
         await add_alias_on(connection, person_id=person_id, alias="Nerith Reyd")
@@ -1253,8 +1255,10 @@ async def test_a_person_somebody_has_since_used_survives_the_undo(
     async with temp_db.write() as connection:
         person_id = await create_person_on(connection, "nerith", made=MADE_BY_A_PERSON)
         assert person_id is not None
-        await attribute_assets_on(connection, asset_ids=[world.solo], person_id=person_id)
-        await attribute_assets_on(connection, asset_ids=[world.loose], person_id=person_id)
+        await attribute_assets_recording_on(connection, asset_ids=[world.solo], person_id=person_id)
+        await attribute_assets_recording_on(
+            connection, asset_ids=[world.loose], person_id=person_id
+        )
 
         await detach_person_on(connection, asset_ids=[world.solo], person_id=person_id)
 

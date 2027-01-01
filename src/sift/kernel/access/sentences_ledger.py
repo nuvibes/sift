@@ -207,18 +207,6 @@ def edited_folded(
     return f"{many(len(named))} details", tuple(one.removeprefix("the ") for one in named)
 
 
-def edited_fields(fields: Sequence[str], kind: str | None = None) -> str:
-    if not fields:
-        return ""
-    named = _edited_words(fields, kind)
-    if named is None:
-        return "1 detail" if len(fields) == 1 else f"{many(len(fields))} details"
-    folded = edited_folded(fields, kind)
-    if folded is not None:
-        return folded[0]
-    return and_then(named)
-
-
 COVER_WITHOUT_OBJECT: Mapping[str, str] = {
     "picture": "chose a new picture as the cover",
     "none": "removed the cover",

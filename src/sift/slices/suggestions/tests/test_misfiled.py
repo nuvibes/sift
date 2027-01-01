@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from sift.kernel.access import Repository, Viewer, add_alias_on, attribute_assets_on
+from sift.kernel.access import Repository, Viewer, add_alias_on, attribute_assets_recording_on
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.slices.faces import Store as FaceStore
@@ -116,7 +116,7 @@ async def face(db: Database, asset_id: str, person_id: str, attribution: str = "
 
 async def filed_by_folder(db: Database, asset_ids: list[str], person_id: str) -> None:
     async with db.write() as connection:
-        await attribute_assets_on(
+        await attribute_assets_recording_on(
             connection, asset_ids=asset_ids, person_id=person_id, source="folder"
         )
 

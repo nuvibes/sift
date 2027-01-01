@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from sift.kernel.access import Repository, Viewer, attribute_assets_on
+from sift.kernel.access import Repository, Viewer, attribute_assets_recording_on
 from sift.kernel.db import Database
 from sift.kernel.workbench import Workbench
 from sift.slices.suggestions.queue import FolderQueue
@@ -206,7 +206,7 @@ class TestUndoPutsBackOnlyWhatItWrote:
 
         person_id = await _make_person(temp_db, claim.proposed)
         async with temp_db.write() as connection:
-            await attribute_assets_on(
+            await attribute_assets_recording_on(
                 connection, asset_ids=[added[0].asset.id], person_id=person_id
             )
 
@@ -378,7 +378,7 @@ class TestUndoPutsBackOnlyWhatItWrote:
         applied = await recording.confirm(admin, claim.id)
 
         async with temp_db.write() as connection:
-            await attribute_assets_on(
+            await attribute_assets_recording_on(
                 connection, asset_ids=[elsewhere.asset.id], person_id=applied.person_id
             )
 

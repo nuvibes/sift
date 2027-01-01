@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 
 import sift.slices.workbench.schema  # noqa: F401
-from sift.kernel.access import Repository, Viewer, attribute_assets_on
+from sift.kernel.access import Repository, Viewer, attribute_assets_recording_on
 from sift.kernel.access.worded import worded_or_stored
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
@@ -302,7 +302,7 @@ async def test_a_folder_filed_without_asking_is_taken_back_whole_and_stays_taken
     nadia = await _person(temp_db, "Nadia Vance")
     clips = await _files(library, add_file, "Videos", 5)
     async with temp_db.write() as connection:
-        await attribute_assets_on(connection, asset_ids=clips[:1], person_id=nadia)
+        await attribute_assets_recording_on(connection, asset_ids=clips[:1], person_id=nadia)
     await name_folders()
     faces.looked = {"Videos": (5, 5)}
     faces.named_here = {"Videos": {nadia: 5}}
@@ -398,7 +398,7 @@ async def test_a_folder_whose_files_all_carried_her_is_recorded_and_taken_back_a
     nadia = await _person(temp_db, "Nadia Vance")
     clips = await _files(library, add_file, "Videos", 3)
     async with temp_db.write() as connection:
-        await attribute_assets_on(connection, asset_ids=clips, person_id=nadia)
+        await attribute_assets_recording_on(connection, asset_ids=clips, person_id=nadia)
     await name_folders()
     faces.looked = {"Videos": (3, 3)}
     faces.named_here = {"Videos": {nadia: 3}}
@@ -449,7 +449,7 @@ async def _filed_by_an_older_build(
     db: Database, folder: str, person_id: str, asset_ids: list[str], *, source: str = "folder"
 ) -> None:
     async with db.write() as connection:
-        await attribute_assets_on(
+        await attribute_assets_recording_on(
             connection, asset_ids=asset_ids, person_id=person_id, source=source
         )
         await connection.execute(
@@ -481,7 +481,7 @@ async def test_take_back_on_a_row_takes_back_a_folder_added_before_any_record_an
     clips = await _files(library, add_file, "Videos", 5)
     by_hand, by_swap, by_the_pass = clips[0], clips[1], clips[2:]
     async with temp_db.write() as connection:
-        await attribute_assets_on(connection, asset_ids=[by_hand], person_id=nadia)
+        await attribute_assets_recording_on(connection, asset_ids=[by_hand], person_id=nadia)
     await _filed_by_an_older_build(temp_db, "Videos", nadia, [by_swap], source="swap")
     await _filed_by_an_older_build(temp_db, "Videos", nadia, by_the_pass)
     videos = await _folder(temp_db, "Videos")
@@ -540,7 +540,7 @@ async def test_a_folder_answered_with_no_file_the_pass_filed_is_taken_back_as_th
     nadia = await _person(temp_db, "Nadia Vance")
     (clip,) = await _files(library, add_file, "Videos", 1)
     async with temp_db.write() as connection:
-        await attribute_assets_on(connection, asset_ids=[clip], person_id=nadia)
+        await attribute_assets_recording_on(connection, asset_ids=[clip], person_id=nadia)
     await _filed_by_an_older_build(temp_db, "Videos", nadia, [])
     videos = await _folder(temp_db, "Videos")
 

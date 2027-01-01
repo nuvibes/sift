@@ -261,7 +261,6 @@ _NOT_A_LINE = frozenset(
         "name_of",
         "mention",
         "edited_folded",
-        "edited_fields",
         "cover_changed",
         "brought_over",
         "counted_line",
@@ -871,9 +870,16 @@ def test_the_rewritten_lines_read_exactly(line: say.Line, said: str) -> None:
 
 
 def test_a_recolour_an_older_build_recorded_still_reads() -> None:
-    from sift.kernel.access.sentences import edited_fields
-
-    assert edited_fields(["color"], "tag") == "the color"
+    line = say._edited_line(
+        "You",
+        subjects=say.said("outdoors"),
+        object_line=(),
+        object_kind=None,
+        fields=["color"],
+        fields_kind="tag",
+        payload={},
+    )
+    assert line.what == "You edited the color of outdoors"
 
 
 @pytest.mark.parametrize(

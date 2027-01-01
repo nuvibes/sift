@@ -361,7 +361,7 @@ def test_a_checkout_with_no_client_says_so_rather_than_refusing(
 
 
 def test_a_page_address_is_answered_with_the_client(client: TestClient) -> None:
-    if not client_module.is_built():
+    if not client_module.INDEX.is_file():
         pytest.skip("no client built in this checkout")
 
     answer = client.get("/asset/01HX0000000000000000000A01")
@@ -383,7 +383,7 @@ def test_a_request_that_arrived_over_https_is_told_to_keep_using_it(client: Test
 def test_a_page_answer_carries_the_same_headers_a_route_answer_does(
     client: TestClient,
 ) -> None:
-    if not client_module.is_built():
+    if not client_module.INDEX.is_file():
         pytest.skip("no client built in this checkout")
 
     open_to_outside(client.app)
