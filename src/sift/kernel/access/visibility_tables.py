@@ -604,7 +604,10 @@ _TRIGGERS_PRESENT = (
     "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'vis_%'"
 )
 
-_DROP_EXPECTED_ROWS = "DROP TABLE IF EXISTS visibility_expected"
+_EMPTY_EXPECTED_ROWS = (
+    "CREATE TEMP TABLE IF NOT EXISTS visibility_expected (user_id, asset_id, concealed)",
+    "DELETE FROM visibility_expected",
+)
 
 _DIFFERENCES = """
 SELECT 'missing' AS what, user_id, asset_id, concealed FROM (

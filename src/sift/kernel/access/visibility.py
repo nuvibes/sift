@@ -78,13 +78,13 @@ from sift.kernel.access.visibility_tables import (
     _CREATE_VIEWER_STATS,
     _DELETE_STAGED,
     _DIFFERENCES,
-    _DROP_EXPECTED_ROWS,
     _DROP_KIND_COUNTS,
     _DROP_KIND_PAIRS,
     _DROP_USER_COUNTS,
     _DROP_USER_PAIRS,
     _DROP_USER_ROWS,
     _DROP_USER_STATS,
+    _EMPTY_EXPECTED_ROWS,
     _ENTITY_COUNT_DIFFERENCES,
     _ENTITY_COUNT_ROWS_ONE,
     _EVERY_USER_EVERY_FILE,
@@ -524,9 +524,10 @@ async def refresh_everything(connection: Connection) -> None:
     await _create_triggers(connection)
 
 
-# The expected rows go into a temporary table: as a CTE read twice it is re-run per row.
+# The expected rows go into a temporary table: as a CTE read twice it is re-run per row. It stays,
+# emptied: making or dropping one has every statement compiled again.
 _EXPECTED_ROWS = _filled(
-    "CREATE TEMP TABLE visibility_expected AS <<ROWS>>",
+    "INSERT INTO visibility_expected (user_id, asset_id, concealed) <<ROWS>>",
     ROWS=_filled(_VERDICT_ROWS, PAIRS=_EVERY_USER_EVERY_FILE),
 )
 
@@ -537,9 +538,8 @@ Difference = tuple[str, str, str | None, int | None]
 async def _compared(connection: Connection, statements: Sequence[str]) -> list[Difference]:
     """What each comparison finds against the rows the facts give, worked out here once."""
     found: list[Difference] = []
-    await connection.execute(_DROP_EXPECTED_ROWS)
-    await connection.execute(_CLEAR_PLACES)
-    await connection.execute(_FILL_EVERY_PLACE)
+    for statement in (*_EMPTY_EXPECTED_ROWS, _CLEAR_PLACES, _FILL_EVERY_PLACE):
+        await connection.execute(statement)
     try:
         await connection.execute(_EXPECTED_ROWS)
     finally:
@@ -552,7 +552,7 @@ async def _compared(connection: Connection, statements: Sequence[str]) -> list[D
                 for row in rows
             )
     finally:
-        await connection.execute(_DROP_EXPECTED_ROWS)
+        await connection.execute(_EMPTY_EXPECTED_ROWS[-1])
     return found
 
 
