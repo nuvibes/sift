@@ -4,7 +4,8 @@
 Every connection parses the whole schema before its first answer, about 50 ms, and opening a
 library opens six. Here the writer alone is opened with the file, the readers and the sweeper as
 they are wanted, and how long a read takes on this machine is measured once. One more reader is
-wanted only where none has come back in half the time it takes to open.
+wanted only where none has come back in half the time it takes to open. The first is the sweeper's
+connection, where one is open and nothing sweeps.
 
 A test also opens the library of an application it has running, to put rows in it and read them
 back, seven times a test and more. Opened beside itself so, a library is not checked again and gets
@@ -145,8 +146,22 @@ async def _kept_or_closed(self: Database) -> None:
     await _close(self)
 
 
+def _from_the_sweeper(database: Database) -> Connection | None:
+    """The sweeper's connection for a reader, where nothing sweeps or is waiting to."""
+    sweeper, lane = database._sweeper, database._sweep_lock
+    if sweeper is None or sweeper is _LATER or lane.locked() or lane._waiters:
+        return None
+    database._sweeper = _LATER
+    database._opened += 1
+    return sweeper
+
+
 @functools.wraps(_borrow)
 async def _borrowed(self: Database) -> Connection:
+    if self in STATE.open and not self._opened and self._readers:
+        swept = _from_the_sweeper(self)
+        if swept is not None:
+            return swept
     if self in STATE.open and self._read_pool.empty() and 0 < self._opened < self._readers:
         with contextlib.suppress(TimeoutError):
             return await asyncio.wait_for(self._read_pool.get(), _COMES_BACK_SECONDS)

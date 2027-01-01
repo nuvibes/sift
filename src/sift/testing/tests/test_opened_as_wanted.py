@@ -66,6 +66,39 @@ async def test_a_sweep_opens_its_own_connection_once(opened: Opened) -> None:
         assert first is second is not reader
 
 
+async def test_the_first_reader_is_the_connection_the_last_sweep_left(opened: Opened) -> None:
+    database = await opened("lent.sqlite3")
+    async with database.sweep() as sweeper:
+        pass
+    async with database.read() as reader:
+        assert reader is sweeper
+        async with database.sweep() as another:
+            assert another is not reader
+    assert database._opened == 1
+
+
+async def test_a_sweep_under_way_or_waited_for_keeps_its_connection(opened: Opened) -> None:
+    database = await opened("lane.sqlite3")
+    seen = []
+    sweeping = asyncio.Event()
+
+    async def swept() -> None:
+        async with database.sweep() as connection:
+            seen.append(connection)
+            sweeping.set()
+            await asyncio.sleep(0)
+
+    first, second = asyncio.create_task(swept()), asyncio.create_task(swept())
+    await sweeping.wait()
+    readers = []
+    while not second.done():
+        async with database.read() as reader:
+            readers.append(reader)
+    await asyncio.gather(first, second)
+    assert seen[0] is seen[1]
+    assert seen[0] not in readers
+
+
 async def test_the_next_one_opened_beside_a_library_takes_the_last_ones_connections(
     opened: Opened, tmp_path: Path
 ) -> None:

@@ -4,9 +4,8 @@
 Making the schema is most of a start's time, and the same for every test. Each test process makes
 one library with the running code's own schema steps, keeps it in memory, and writes it into a
 test's empty data folder as the application opens it. The start also hashes passwords at the floor
-cost and is told of no graphics cards, which on Windows are the ones this machine has. And the full
-collection a start makes, a sixth of such a test, is made by the first start of a process alone.
-What each route asks for is read from its function once, for every application a process makes.
+cost and is told of no graphics cards, which on Windows are the ones this machine has. What one
+start can do for every later one of its process is done once (`once_a_process`).
 
 A test about any of these is marked `starts_empty`, and gets a real first start.
 """
@@ -15,24 +14,19 @@ from __future__ import annotations
 
 import asyncio
 import functools
-import gc
-import inspect
 import os
 import sys
 import tempfile
-from collections.abc import Callable, Iterator, Sequence
-from contextlib import AsyncExitStack, contextmanager
+from collections.abc import Sequence
+from contextlib import AsyncExitStack
 from dataclasses import dataclass
 from pathlib import Path
-from types import FunctionType
-from typing import TYPE_CHECKING, Any
-from weakref import WeakKeyDictionary
+from typing import TYPE_CHECKING
 
-import fastapi.dependencies.utils
 import pytest
 from fastapi import FastAPI
 
-from sift.kernel import diagnostics, hardware
+from sift.kernel import hardware
 from sift.kernel.config import Settings
 from sift.kernel.db import (
     DATABASE_FILENAME,
@@ -42,6 +36,7 @@ from sift.kernel.db import (
     registered_components,
     registered_invariants,
 )
+from sift.testing import once_a_process
 
 if TYPE_CHECKING:
     from sift.wiring.built import Storage
@@ -101,8 +96,6 @@ class _State:
     installed: bool = False
     #: The file last put in a data folder, not opened yet: nothing in it is due.
     given_at: Path | None = None
-    #: Whether this process has set its start-up's objects aside from later collections.
-    set_aside: bool = False
 
 
 _STATE = _State()
@@ -133,7 +126,7 @@ def _give(data_dir: Path) -> None:
 
 
 def _install() -> None:
-    """Put the five answers in front of the application's start, for the life of the process."""
+    """Put the answers in front of the application's start, for the life of the process."""
     from sift.slices import auth
     from sift.wiring import lifespan
     from sift.wiring.storage import build_storage
@@ -158,41 +151,11 @@ def _install() -> None:
     async def no_adapters(adapters: Sequence[hardware.Adapter] = ()) -> list[hardware.Card]:
         return [] if _STATE.ordinary else await listed(adapters)
 
-    set_aside = diagnostics.boot_set_aside
-
-    @functools.wraps(set_aside)
-    @contextmanager
-    def set_aside_once() -> Iterator[None]:
-        if not _STATE.ordinary:
-            # Its end lets go of everything set aside, an earlier start's too.
-            _STATE.set_aside = False
-            with set_aside():
-                yield
-            return
-        if not _STATE.set_aside:
-            gc.collect()
-            gc.freeze()
-            _STATE.set_aside = True
-        yield
-
-    read = fastapi.dependencies.utils.get_typed_signature
-    signatures: WeakKeyDictionary[FunctionType, inspect.Signature] = WeakKeyDictionary()
-
-    @functools.wraps(read)
-    def read_once(call: Callable[..., Any]) -> inspect.Signature:
-        if not isinstance(call, FunctionType):
-            return read(call)
-        known = signatures.get(call)
-        if known is None:
-            known = signatures[call] = read(call)
-        return known
-
     patch = pytest.MonkeyPatch()
-    patch.setattr(fastapi.dependencies.utils, "get_typed_signature", read_once)
-    patch.setattr(lifespan, "boot_set_aside", set_aside_once)
     patch.setattr(lifespan, "build_storage", on_a_prepared_library)
     patch.setattr(auth, "resolve_argon2_params", at_the_floor)
     patch.setattr(hardware, "windows_display_adapters", no_adapters)
+    once_a_process.install(patch, lambda: _STATE.ordinary)
 
 
 @pytest.hookimpl(tryfirst=True)

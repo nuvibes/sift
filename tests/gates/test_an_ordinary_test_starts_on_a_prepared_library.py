@@ -27,7 +27,7 @@ from sift.kernel.wiring import HARDWARE, part_of_app
 from sift.main import create_app
 from sift.slices import auth
 from sift.slices.auth.crypto import resolve_argon2_params
-from sift.testing import prepared_library
+from sift.testing import once_a_process, prepared_library
 from sift.testing.prepared_library import STARTS_EMPTY, make_library, registered_now
 from sift.wiring import lifespan
 
@@ -104,6 +104,26 @@ def test_an_ordinary_start_opens_the_library_this_process_made_from_this_code(
         assert not start.listed_cards
 
 
+async def test_an_ordinary_process_asks_the_programs_once_and_a_real_start_every_time(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    asked: list[str] = []
+
+    async def heard(argv: list[str], **rest: Any) -> Any:
+        asked.append(Path(argv[0]).stem)
+        return await run_tool(argv, **rest)
+
+    monkeypatch.setattr(hardware, "run_tool", heard)
+    settings = get_settings()
+    first = await hardware._ask_the_programs(settings, (), cuda=False)
+    assert asked == ["ffmpeg"]
+    assert await hardware._ask_the_programs(settings, (), cuda=False) == first
+    assert asked == ["ffmpeg"]
+    monkeypatch.setattr(prepared_library._STATE, "ordinary", False)
+    await hardware._ask_the_programs(settings, (), cuda=False)
+    assert asked.count("ffmpeg") == 2
+
+
 def test_only_a_first_ordinary_start_collects_everything_and_a_real_one_always_does(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -122,7 +142,7 @@ def test_only_a_first_ordinary_start_collects_everything_and_a_real_one_always_d
             return len(whole) - before
 
     monkeypatch.setattr(gc, "collect", counted)
-    monkeypatch.setattr(prepared_library._STATE, "set_aside", False)
+    monkeypatch.setattr(once_a_process.STATE, "set_aside", False)
     asked = [
         start(ordinary=True),
         start(ordinary=True),
