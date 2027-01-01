@@ -12,6 +12,7 @@ OPENS, _OR, _CLOSES = "@<", "@|", "@>"
 _PART = re.compile(r"@<(\w+)(?:=([:?]\w+))?@\|(.*?)@\|(.*?)@>", re.S)
 _IS_BOUND = re.compile(r":\w+|\?\d+")
 _READ_BEFORE = re.compile(r"@\[(\w+)@\|(.*?)@\]", re.S)
+_WRITES = re.compile(r"\s*(?:INSERT|UPDATE|DELETE|REPLACE)\b", re.I)
 NOT_EMPTY = "+owed"
 
 
@@ -98,6 +99,9 @@ class Choosing(sqlite3.Connection):
             return super().execute(sql, parameters)
         _table, empty, holding = _both(sql)
         self.was_not_empty = False
+        # quirk: SQLite never waits to write on a connection that holds a read open, whatever its busy timeout
+        if _WRITES.match(empty) and self.isolation_level is not None and not self.in_transaction:
+            super().execute("BEGIN IMMEDIATE")
         asked = _ask(self, sql, parameters)
         if asked is None:
             return _run(self, empty, parameters)

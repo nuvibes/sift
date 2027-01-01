@@ -5,6 +5,7 @@ from __future__ import annotations
 import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 import subprocess
 import sys
+import threading
 from collections.abc import AsyncIterator
 from pathlib import Path
 
@@ -20,6 +21,10 @@ from sift.testing.eventually import until
 _READ = splice(
     "SELECT n FROM {{KEPT}} c",
     KEPT=two_texts("owing", "kept", "(SELECT n - (SELECT SUM(m) FROM owed) AS n FROM kept)"),
+)
+_SETTLED = splice(
+    "UPDATE kept SET n = {{LEFT}}",
+    LEFT=two_texts("owing", "n", "n - (SELECT SUM(m) FROM owed)"),
 )
 _MADE = (
     "CREATE TABLE kept (n INTEGER)",
@@ -119,6 +124,26 @@ async def test_a_write_between_the_choice_and_the_read_is_seen_by_neither(
             assert held.execute(_READ).fetchall() == [(truth,)]
     finally:
         held.close()
+
+
+async def test_a_write_waits_for_another_and_chooses_by_what_that_one_left(
+    library: Database,
+) -> None:
+    other = sqlite3.connect(library.path, isolation_level=None, check_same_thread=False)
+    held = sqlite3.connect(library.path, timeout=30, factory=Choosing)
+    try:
+        other.execute("BEGIN IMMEDIATE")
+        other.execute("INSERT INTO owed VALUES (3)")
+        other.execute("INSERT INTO owing VALUES ('one')")
+        done = threading.Timer(0.2, other.execute, ("COMMIT",))
+        done.start()
+        held.execute(_SETTLED)
+        held.commit()
+        done.join()
+        assert held.execute("SELECT n FROM kept").fetchall() == [(7,)]
+    finally:
+        held.close()
+        other.close()
 
 
 def test_a_connection_that_does_not_choose_refuses_the_statement() -> None:
