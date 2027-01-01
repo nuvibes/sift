@@ -8,6 +8,13 @@ export function markerPath(frontend) {
 	return join(frontend, '.svelte-kit', 'build-marker');
 }
 
+/** @param {string} frontend
+ * @returns {string}
+ */
+export function beganPath(frontend) {
+	return join(frontend, '.svelte-kit', 'build-began');
+}
+
 /** @param {string} path
  * @returns {Promise<{ newest: number, oldest: number, count: number }>}
  */
@@ -50,6 +57,7 @@ async function markedAt(marker) {
 
 /** @param {object} asked
  * @param {string} asked.output where the built client is
+ * @param {string} asked.began the file the build writes before it reads anything
  * @param {string} asked.marker the file the build writes when it finishes
  * @param {readonly string[]} asked.inputs everything the build reads
  * @param {(path: string) => string} [asked.name]
@@ -57,6 +65,7 @@ async function markedAt(marker) {
  */
 export async function reasonToBuild({
 	output,
+	began,
 	marker,
 	inputs,
 	name = (/** @type {string} */ path) => path
@@ -65,7 +74,8 @@ export async function reasonToBuild({
 	if (built.count === 0) return 'there is no built client';
 
 	const finished = await markedAt(marker);
-	if (finished === null) return 'no build has finished here';
+	const started = await markedAt(began);
+	if (finished === null || started === null) return 'no build has finished here';
 
 	if (built.newest > finished) return 'the built client has changed since the last finished build';
 
@@ -80,6 +90,6 @@ export async function reasonToBuild({
 	}
 	if (newestInput === 0) return 'nothing readable to build from';
 
-	if (newestInput > finished) return `${name(which)} is newer than the build`;
+	if (newestInput > started) return `${name(which)} is newer than the build`;
 	return null;
 }

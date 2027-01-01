@@ -102,7 +102,7 @@ describe('moving', () => {
 		const result = await move(current, busy);
 
 		expect(result.ok).toBe(false);
-		expect(await sizeOf(current.dataDir)).toBe(550);
+		expect(await sizeOf(current.dataDir)).toEqual({ bytes: 550, unread: 0 });
 		expect(await fs.readdir(busy)).toEqual(['theirs.txt']);
 	});
 
@@ -141,11 +141,11 @@ describe('moving', () => {
 
 describe('reading what is there', () => {
 	it('adds up a tree', async () => {
-		expect(await sizeOf(current.dataDir)).toBe(550);
+		expect(await sizeOf(current.dataDir)).toEqual({ bytes: 550, unread: 0 });
 	});
 
-	it('reports a folder that does not exist as empty rather than failing', async () => {
-		expect(await sizeOf(path.join(root, 'never'))).toBe(0);
+	it('says a folder that does not exist was not read, rather than failing', async () => {
+		expect(await sizeOf(path.join(root, 'never'))).toEqual({ bytes: 0, unread: 1 });
 	});
 
 	it('describes both folders and their sizes', async () => {

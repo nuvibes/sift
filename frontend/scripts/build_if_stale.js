@@ -1,7 +1,7 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { markerPath, reasonToBuild } from './lib/build-freshness.js';
+import { beganPath, markerPath, reasonToBuild } from './lib/build-freshness.js';
 import { spawnTool } from './spawn-tool.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -28,6 +28,7 @@ async function whyBuild() {
 	if (process.env.FORCE_WEB_BUILD === '1') return 'FORCE_WEB_BUILD=1';
 	return await reasonToBuild({
 		output: OUTPUT,
+		began: beganPath(frontend),
 		marker: markerPath(frontend),
 		inputs: INPUTS,
 		name: (path) => path.replace(repo + '/', '')

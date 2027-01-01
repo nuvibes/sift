@@ -9,6 +9,7 @@ const fake = vi.hoisted(() => ({
 	refuseWrites: false,
 	vanishing: null as string | null,
 	truncateCopyOf: null as string | null,
+	goneOnceCopied: null as string | null,
 	copied: [] as string[]
 }));
 
@@ -28,6 +29,9 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 				const error = new Error('readdir refused') as NodeJS.ErrnoException;
 				error.code = fake.readdirCode;
 				throw error;
+			}
+			if (where === fake.goneOnceCopied && fake.copied.length > 0) {
+				throw new Error('the drive was unplugged');
 			}
 			return actual.readdir(where, options as never);
 		},
@@ -66,6 +70,7 @@ beforeEach(async () => {
 	fake.readdirFailsOn = 'other-drive';
 	fake.refuseWrites = false;
 	fake.vanishing = null;
+	fake.goneOnceCopied = null;
 	fake.copied.length = 0;
 	root = await fs.mkdtemp(path.join(os.tmpdir(), 'sift-xdev-'));
 	current = {
@@ -173,7 +178,7 @@ describe('when it cannot finish', () => {
 		);
 		expect((outcome as { reason: string }).reason).toContain("You didn't lose anything.");
 		expect(await there(path.join(current.dataDir, 'sift.sqlite3'))).toBe(true);
-		expect(await sizeOf(current.dataDir)).toBe(550);
+		expect(await sizeOf(current.dataDir)).toEqual({ bytes: 550, unread: 0 });
 	});
 
 	it('does not turn a rename that failed for another reason into a copy', async () => {
@@ -212,10 +217,26 @@ describe('refusals that need the disk to be in a bad mood', () => {
 		);
 	});
 
-	it('counts a file that went between the listing and the stat as nothing rather than failing', async () => {
+	it('says a file it could not measure was not read, rather than counting it as empty', async () => {
 		fake.vanishing = 'thumb.jpg';
 
-		expect(await sizeOf(current.cacheDir)).toBe(0);
+		expect(await sizeOf(current.cacheDir)).toEqual({ bytes: 0, unread: 1 });
+	});
+});
+
+describe('a folder that stops answering once it has been copied', () => {
+	it('keeps the original, which nothing was measured against', async () => {
+		const target = await emptyFolder('other-drive');
+		fake.goneOnceCopied = current.cacheDir;
+
+		const outcome = await move(current, target);
+
+		expect(outcome).toMatchObject({ ok: false });
+		expect((outcome as { reason: string }).reason).toContain(
+			"the copy couldn't be checked against the original"
+		);
+		expect((outcome as { reason: string }).reason).toContain("You didn't lose anything.");
+		expect(await there(path.join(current.cacheDir, 'thumb.jpg'))).toBe(true);
 	});
 });
 

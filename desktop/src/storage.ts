@@ -22,22 +22,31 @@ export interface StorageReport extends DataLocations {
 export type MoveResult =
 	{ ok: true; locations: DataLocations; renamed: boolean } | { ok: false; reason: string };
 
-export async function sizeOf(dir: string): Promise<number> {
-	let total = 0;
+export interface Measured {
+	bytes: number;
+	unread: number;
+}
+
+export async function sizeOf(dir: string): Promise<Measured> {
+	const total: Measured = { bytes: 0, unread: 0 };
 	let entries: fs.Dirent[];
 	try {
 		entries = await fsp.readdir(dir, { withFileTypes: true });
 	} catch {
-		return 0;
+		return { bytes: 0, unread: 1 };
 	}
 	for (const entry of entries) {
 		const full = path.join(dir, entry.name);
 		if (entry.isDirectory()) {
-			total += await sizeOf(full);
+			const held = await sizeOf(full);
+			total.bytes += held.bytes;
+			total.unread += held.unread;
 		} else if (entry.isFile()) {
 			try {
-				total += (await fsp.stat(full)).size;
-			} catch {}
+				total.bytes += (await fsp.stat(full)).size;
+			} catch {
+				total.unread += 1;
+			}
 		}
 	}
 	return total;
@@ -216,7 +225,11 @@ async function moveOne(
 		if ((error as NodeJS.ErrnoException).code !== 'EXDEV') throw error;
 	}
 	await copyTree(from, to, seen);
-	if ((await sizeOf(to)) < (await sizeOf(from))) {
+	const [copy, original] = [await sizeOf(to), await sizeOf(from)];
+	if (copy.unread + original.unread > 0) {
+		throw new Error("the copy couldn't be checked against the original");
+	}
+	if (copy.bytes < original.bytes) {
 		throw new Error('the copy is smaller than the original');
 	}
 	await fsp.rm(from, { recursive: true, force: true });
@@ -234,8 +247,13 @@ export async function move(
 	const beside = SIBLINGS.filter((name) =>
 		fs.existsSync(path.join(path.dirname(current.dataDir), name))
 	);
-	let total = (await sizeOf(current.dataDir)) + (await sizeOf(current.cacheDir));
-	for (const name of beside) total += await sizeOf(path.join(path.dirname(current.dataDir), name));
+	const moving = [
+		current.dataDir,
+		current.cacheDir,
+		...beside.map((name) => path.join(path.dirname(current.dataDir), name))
+	];
+	let total = 0;
+	for (const one of moving) total += (await sizeOf(one)).bytes;
 	let copied = 0;
 	const seen = (bytes: number) => {
 		copied += bytes;

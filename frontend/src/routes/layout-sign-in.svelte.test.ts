@@ -51,6 +51,7 @@ const VIEWER = {
 
 let signedIn = false;
 let asked: string[] = [];
+let opened = 0;
 
 function answer(path: string): Response {
 	const json = (body: unknown, status = 200) =>
@@ -73,6 +74,7 @@ class StillSocket {
 	onmessage: ((event: MessageEvent) => void) | null = null;
 	onclose: ((event: CloseEvent) => void) | null = null;
 	constructor() {
+		opened += 1;
 		setTimeout(() => this.onopen?.(), 0);
 	}
 	close() {}
@@ -80,7 +82,9 @@ class StillSocket {
 
 beforeEach(() => {
 	signedIn = false;
+	session.viewer = undefined;
 	asked = [];
+	opened = 0;
 	vi.stubGlobal(
 		'fetch',
 		vi.fn(async (input: RequestInfo | URL) => {
@@ -134,3 +138,20 @@ it('asks the settings, the benchmark and the live mark once each after a sign-in
 	expect([...counts].filter(([, times]) => times > 1)).toEqual([]);
 	unmount(shell);
 });
+
+it.each(['/connect', '/start', '/library-location'])(
+	'asks nothing at %s, where no server is running yet',
+	async (where) => {
+		await goto(where);
+		const children = createRawSnippet(() => ({ render: () => '<p class="page">here</p>' }));
+		const shell = mount(Layout, { target: document.body, props: { children } });
+		await settle();
+		window.dispatchEvent(new Event('focus'));
+		await settle();
+
+		expect(asked).toEqual([]);
+		expect(opened).toBe(0);
+		expect(document.querySelector('.page')?.textContent).toBe('here');
+		unmount(shell);
+	}
+);

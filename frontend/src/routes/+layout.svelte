@@ -169,7 +169,7 @@
 
 	onMount(() => {
 		const recheck = () => {
-			if (document.visibilityState !== 'visible') return;
+			if (onShellScreen || document.visibilityState !== 'visible') return;
 			session.load().catch(() => {});
 		};
 		window.addEventListener('focus', recheck);
