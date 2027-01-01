@@ -13,7 +13,7 @@ import pytest
 from structlog.testing import capture_logs
 
 from sift.kernel import media_share
-from sift.kernel.access import visibility
+from sift.kernel.access import visibility, visibility_by_link
 from sift.kernel.db import (
     DEFAULT_READERS,
     Connection,
@@ -22,6 +22,7 @@ from sift.kernel.db import (
 )
 from sift.kernel.db_judged import statement_budget
 from sift.kernel.tunnels.process import TunnelProcess
+from sift.slices.media_edit import operations
 from sift.testing.prepared_steps import STATE, pytest_runtest_setup
 
 pytestmark = pytest.mark.integration
@@ -159,6 +160,27 @@ async def test_a_test_that_stands_in_for_what_no_step_reads_is_given_the_copy(
     monkeypatch.setattr(where, name, None)
     await opened("beside.sqlite3")
     assert STATE.given == before + 1
+
+
+@pytest.mark.parametrize(
+    ("held", "given"),
+    [
+        pytest.param(visibility_by_link.WAYS, 0, id="one the steps read"),
+        pytest.param(operations._STILL_NAME_BY_MIME, 1, id="one no step reads"),
+    ],
+)
+async def test_a_test_that_changes_a_dictionary_runs_the_steps_that_read_it(
+    made: None,
+    opened: Opened,
+    monkeypatch: pytest.MonkeyPatch,
+    held: dict[str, object],
+    given: int,
+) -> None:
+    before = STATE.given
+    key = next(iter(held))
+    monkeypatch.setitem(held, key, held[key])
+    await opened("changed.sqlite3")
+    assert STATE.given == before + given
 
 
 @pytest.mark.parametrize("how", ["trace", "statements", "logs"])

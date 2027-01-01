@@ -17,7 +17,7 @@ from fastapi.testclient import TestClient
 from sift.kernel.config import get_settings
 from sift.main import create_app
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.starts_empty]
 
 
 def test_a_serving_app_has_set_its_start_up_aside_and_gives_it_back(

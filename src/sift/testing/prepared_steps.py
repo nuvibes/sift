@@ -17,7 +17,9 @@ from __future__ import annotations
 
 import asyncio
 import functools
+import os
 import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
+import sys
 import tempfile
 import weakref
 from collections.abc import Callable
@@ -59,12 +61,19 @@ _GIVEN: ContextVar[bool] = ContextVar("_GIVEN", default=False)
 
 
 def _stood_in(item: pytest.Item) -> bool:
-    """Whether the test has put something in the place of a name the steps read."""
+    """Whether the test has put something in the place of a name the steps read, or changed what
+    one of their dictionaries holds."""
     patch = getattr(item, "funcargs", {}).get("monkeypatch")
+    read = STATE.read
+    changed = [
+        held
+        for held, _key, _was in getattr(patch, "_setitem", ())
+        if held is not os.environ and held is not sys.modules
+    ]
     return any(
-        owner(target).startswith("sift.") and (STATE.read is None or STATE.read.read(target, name))
+        owner(target).startswith("sift.") and (read is None or read.read(target, name))
         for target, name, _was in getattr(patch, "_setattr", ())
-    )
+    ) or any(read is None or read.read_from(held) for held in changed)
 
 
 def _sifts_own(made_of: MadeOf) -> bool:

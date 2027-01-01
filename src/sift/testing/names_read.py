@@ -42,6 +42,17 @@ class NamesRead:
             where in self._reached or where.rpartition(".")[2] in self._of_another
         )
 
+    def read_from(self, held: object) -> bool:
+        """Whether that code could have read this, a dictionary say, by a module's name for it."""
+        names = [
+            (module, name)
+            for where, module in list(sys.modules.items())
+            if where.startswith(_SIFT)
+            for name, value in list(vars(module).items())
+            if value is held
+        ]
+        return not names or any(self.read(module, name) for module, name in names)
+
     def _add(self, code: CodeType, module: str) -> None:
         self._reached.add(module)
         for one in dis.get_instructions(code):
