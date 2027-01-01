@@ -4,6 +4,7 @@ and a test marked `starts_empty` gets a real first start: every step run, at thi
 
 from __future__ import annotations
 
+import gc
 import os
 import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 import subprocess
@@ -28,6 +29,7 @@ from sift.slices import auth
 from sift.slices.auth.crypto import resolve_argon2_params
 from sift.testing import prepared_library
 from sift.testing.prepared_library import STARTS_EMPTY, make_library, registered_now
+from sift.wiring import lifespan
 
 pytestmark = pytest.mark.integration
 
@@ -100,6 +102,35 @@ def test_an_ordinary_start_opens_the_library_this_process_made_from_this_code(
         assert start.found == [library.file]
         assert _hashing_cost(start) == resolve_argon2_params(None)
         assert not start.listed_cards
+
+
+def test_only_a_first_ordinary_start_collects_everything_and_a_real_one_always_does(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    whole: list[str] = []
+    collect = gc.collect
+
+    def counted(generation: int = 2) -> int:
+        if generation == 2:
+            whole.append("collected")
+        return collect(generation)
+
+    def start(*, ordinary: bool) -> int:
+        monkeypatch.setattr(prepared_library._STATE, "ordinary", ordinary)
+        before = len(whole)
+        with lifespan.boot_set_aside():
+            return len(whole) - before
+
+    monkeypatch.setattr(gc, "collect", counted)
+    monkeypatch.setattr(prepared_library._STATE, "set_aside", False)
+    asked = [
+        start(ordinary=True),
+        start(ordinary=True),
+        start(ordinary=False),
+        start(ordinary=True),
+    ]
+    # The real start's end lets go of what the first set aside, so the next one sets it aside again.
+    assert asked == [1, 0, 1, 1]
 
 
 @pytest.mark.starts_empty
