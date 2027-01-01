@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 
+import sift.slices.settings_hub.schema
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel import device_load, lanes
 from sift.kernel.jobs import JobQueue, JobState, register_handler, registered_handlers
