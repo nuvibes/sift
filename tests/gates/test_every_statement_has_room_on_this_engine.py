@@ -31,6 +31,7 @@ from sift.kernel.content.identity_models import DerivativeKind, Lack, Within
 from sift.kernel.db import Database
 from sift.kernel.db_functions import register
 from sift.kernel.db_held import HeldRead, table_for
+from sift.kernel.db_hooks import _BEFORE_COMMIT
 from sift.slices.browse.router import MAX_FACET_COLUMNS
 
 pytestmark = pytest.mark.gate
@@ -69,6 +70,7 @@ GIVEN: dict[str, Sequence[object]] = {
     "rows": ("1", "1 = 1 AND 2 = 2"),
     "plain": (None, "name_az"),
     "sort": sorted(SORT_KEYS),
+    "questions": (tuple(dict.fromkeys(one.waits for one in _BEFORE_COMMIT)),),
     "drive": ("library", *assets._DRIVES),
     "arranged": (True, False),
     "counted": (True, False),
