@@ -48,14 +48,18 @@ let props: {
 	onchanged: ReturnType<typeof vi.fn<() => void>>;
 };
 
+const sent = api.post;
+
 beforeEach(() => {
 	vi.useFakeTimers();
 	show.mockReset();
 	check = checked('done', result('films'), result('clips'));
 	vi.spyOn(api, 'get').mockImplementation((async (path: string) =>
 		path === `${BASE}/last` ? LAST : check) as never);
-	vi.spyOn(api, 'post').mockImplementation((async (path: string) =>
-		path === `${BASE}/plan` ? { folders: [planned('films'), planned('clips')] } : check) as never);
+	vi.spyOn(api, 'post').mockImplementation((async (path: string, options: never) => {
+		if (path === BASE) return sent(BASE, options);
+		return path === `${BASE}/plan` ? { folders: [planned('films'), planned('clips')] } : check;
+	}) as never);
 	vi.spyOn(api, 'del').mockResolvedValue(undefined as never);
 	vi.stubGlobal('fetch', vi.fn());
 });
@@ -224,8 +228,8 @@ describe('the change', () => {
 		answer({ moved: [FILMS, CLIPS], notes: ['Sift is scanning them now.'] });
 		await press(COPY.change);
 		await vi.waitFor(() => expect(show).toHaveBeenCalled());
-		const sent = vi.mocked(fetch).mock.calls[0][1];
-		expect(JSON.parse(String(sent?.body))).toEqual({
+		const asked = vi.mocked(fetch).mock.calls[0][1];
+		expect(JSON.parse(String(asked?.body))).toEqual({
 			check_id: 'c1',
 			root_ids: ['films', 'clips'],
 			go_on: false
