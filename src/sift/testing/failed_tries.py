@@ -8,6 +8,7 @@ context of its own instead, which `[tool.coverage.report]` in pyproject.toml lea
 
 from __future__ import annotations
 
+import sqlite3
 from collections.abc import Generator
 from typing import Any
 
@@ -15,6 +16,9 @@ import pytest
 
 #: The context `contexts` in pyproject.toml leaves out.
 FAILED_TRY = "a failed try"
+
+#: Python's own, taken before any test can stand something in for it.
+_CONNECT = sqlite3.connect
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -39,7 +43,7 @@ class _KeepsApart:
         coverage = self._coverage()
         if coverage is not None:
             self._data = coverage.get_data()
-            coverage.switch_context("")
+            _hand_over(coverage)
         return (yield)
 
     @pytest.hookimpl(wrapper=True)
@@ -49,6 +53,16 @@ class _KeepsApart:
         if coverage is not None:
             if report.failed:
                 self._data.set_context(FAILED_TRY)
-            # Hands over what the phase reached, under the context set, and starts the next.
-            coverage.switch_context("")
+            _hand_over(coverage)
         return report
+
+
+def _hand_over(coverage: Any) -> None:
+    """Write what the phase reached, under the context set, and start the next. A test's stand-ins
+    are still in place, and coverage opens its file through the same `sqlite3.connect`."""
+    stood_in = sqlite3.connect
+    sqlite3.connect = _CONNECT
+    try:
+        coverage.switch_context("")
+    finally:
+        sqlite3.connect = stood_in

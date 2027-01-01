@@ -132,7 +132,9 @@ def test_at_home():
 def test_a_run_fails_the_tests_that_reached_out_and_no_other(tmp_path: Path, asked: bool) -> None:
     (tmp_path / "test_reaching.py").write_text(_REACHING, encoding="utf-8")
     folder = tmp_path / "record"
-    env = {key: value for key, value in os.environ.items() if key != FOLDER}
+    # The options of the run around this one would change what it prints.
+    left_out = (FOLDER, "PYTEST_ADDOPTS")
+    env = {key: value for key, value in os.environ.items() if key not in left_out}
     if asked:
         env[FOLDER] = str(folder)
 

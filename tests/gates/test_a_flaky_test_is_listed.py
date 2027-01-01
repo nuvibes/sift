@@ -320,7 +320,9 @@ def test_what_only_a_failed_try_reached_is_not_covered(tmp_path: Path) -> None:
         "def answer(first):\n    if first:\n        return 1\n    return 2\n", encoding="utf-8"
     )
     (tmp_path / "test_measured.py").write_text(
-        "import measured\n\ntries = []\n\n\ndef test_answer():\n"
+        "import sqlite3\n\nimport measured\n\ntries = []\n\n\ndef test_answer(monkeypatch):\n"
+        "    def refuse(*_args, **_named):\n        raise sqlite3.OperationalError('refused')\n\n"
+        "    monkeypatch.setattr(sqlite3, 'connect', refuse)\n"
         "    tries.append(1)\n    assert measured.answer(len(tries) == 1) == 2\n",
         encoding="utf-8",
     )

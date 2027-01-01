@@ -107,9 +107,11 @@ def test_a_runtime_that_kills_its_process_leaves_the_server_answering_in_words(
 ) -> None:
     a_runtime(tmp_path, monkeypatch, CRASH)
     started: list[int] = []
+    looked = threading.Event()
 
     def counted(settings: Settings) -> tuple[str, ...]:
         started.append(1)
+        looked.wait(20)
         return ml_child._one_shot(settings)
 
     monkeypatch.setattr(ml_child, "DEVICES", ml_child.DeviceQuestion(counted))
@@ -118,6 +120,7 @@ def test_a_runtime_that_kills_its_process_leaves_the_server_answering_in_words(
     sign_in(client, "admin")
 
     assert client.get("/api/faces/settings").json()["device_checking"] is True
+    looked.set()
     landed()
     first = client.get("/api/faces/settings")
     again = client.get("/api/faces/settings")

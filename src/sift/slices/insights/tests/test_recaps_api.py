@@ -23,7 +23,7 @@ from sift.slices.auth import csrf_protect, current_viewer
 from sift.slices.insights import recaps_router, store
 from sift.slices.insights.tests.conftest import World
 from sift.slices.insights.tests.test_api import Preferences
-from sift.slices.insights.tests.test_recaps import HER, made, reader, september
+from sift.slices.insights.tests.test_recaps import HER, OCTOBER_FIRST, made, reader, september
 
 pytestmark = pytest.mark.integration
 
@@ -33,6 +33,12 @@ NEVER_MINTED = "01HX0000000000000000000099"
 @pytest.fixture
 def preferences() -> Preferences:
     return Preferences()
+
+
+@pytest.fixture(autouse=True)
+def _october(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The day the recap is made, whatever day the test runs: a later year is said in its title."""
+    monkeypatch.setattr(store, "local_today", lambda _now=None: OCTOBER_FIRST)
 
 
 @pytest.fixture
