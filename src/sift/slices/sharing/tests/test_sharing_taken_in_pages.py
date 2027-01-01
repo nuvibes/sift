@@ -141,6 +141,19 @@ async def taking(
         (guest,),
     )
     assert row is not None
+    # The last file of the library is one of those taken: a page of every file that ends short of it
+    # would leave it shown.
+    last = new_id()
+    async with database.write() as connection:
+        await connection.execute(
+            "INSERT INTO assets (id, identity, media_type, added_at) VALUES (?, ?, 'image', 0)",
+            (last, f"digest-{last}"),
+        )
+        await connection.execute(
+            "INSERT INTO asset_locations (id, asset_id, root_id, rel_path, filename, first_seen_at,"
+            " last_seen_at) VALUES (?, ?, ?, ?, 'last.jpg', 0, 0)",
+            (new_id(), last, row["root_id"], last),
+        )
     made = Taking(
         database,
         service,

@@ -3,7 +3,8 @@
 
 Every connection parses the whole schema before its first answer, about 50 ms, and opening a
 library opens six. Here the writer alone is opened with the file, the readers and the sweeper as
-they are wanted, and how long a read takes on this machine is measured once.
+they are wanted, and how long a read takes on this machine is measured once. One more reader is
+wanted only where none has come back in half the time it takes to open.
 
 A test also opens the library of an application it has running, to put rows in it and read them
 back, seven times a test and more. Opened beside itself so, a library is not checked again and gets
@@ -15,6 +16,8 @@ counting the steps of what it opens.
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import functools
 import weakref
 from collections.abc import AsyncIterator
@@ -58,6 +61,9 @@ _connect = Database.connect
 _close = Database.close
 _sweep = Database.sweep
 _timed = db_readers.time_a_point_read
+_borrow = Database._borrow
+
+_COMES_BACK_SECONDS = 0.03
 
 
 def _beside_itself(database: Database) -> bool:
@@ -139,6 +145,14 @@ async def _kept_or_closed(self: Database) -> None:
     await _close(self)
 
 
+@functools.wraps(_borrow)
+async def _borrowed(self: Database) -> Connection:
+    if self in STATE.open and self._read_pool.empty() and 0 < self._opened < self._readers:
+        with contextlib.suppress(TimeoutError):
+            return await asyncio.wait_for(self._read_pool.get(), _COMES_BACK_SECONDS)
+    return await _borrow(self)
+
+
 @functools.wraps(_sweep)
 @asynccontextmanager
 async def _swept(self: Database, what: str = "sweep") -> AsyncIterator[Connection]:
@@ -167,6 +181,7 @@ _PATCH.setattr(db_inline_reads, "time_a_point_read", _timed_once)
 _PATCH.setattr(Database, "connect", _opened_as_wanted)
 _PATCH.setattr(Database, "close", _kept_or_closed)
 _PATCH.setattr(Database, "sweep", _swept)
+_PATCH.setattr(Database, "_borrow", _borrowed)
 
 
 @pytest.hookimpl(trylast=True)
