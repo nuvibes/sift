@@ -304,9 +304,9 @@ class ReferencesStore(StrengthStore):
     async def references_without_picture_in(self, asset_id: str) -> list[tuple[str, str, str]]:
         rows = await self._db.fetch_all(
             "SELECT r.id AS id, r.person_id AS person_id, r.track_id AS track_id "
-            "FROM face_references AS r "
-            "JOIN face_tracks AS t ON t.id = r.track_id AND t.person_id = r.person_id "
-            "WHERE r.asset_id = ? AND r.crop_path IS NULL AND r.pack_id IS NULL ORDER BY r.id",
+            "FROM face_tracks AS t "
+            "CROSS JOIN face_references AS r ON r.person_id = t.person_id AND r.track_id = t.id "
+            "WHERE t.asset_id = ? AND r.crop_path IS NULL AND r.pack_id IS NULL ORDER BY r.id",
             (asset_id,),
         )
         return [(str(row["id"]), str(row["person_id"]), str(row["track_id"])) for row in rows]

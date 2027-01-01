@@ -441,7 +441,7 @@ async def test_grouping_from_scratch_with_nobody_unnamed_leaves_no_piles(
     assert await service.regroup(full=True) == 0
 
 
-async def test_measuring_again_forgets_the_pictures_that_have_gone(
+async def test_measuring_again_lets_go_of_the_faces_nobody_named_whose_pictures_have_gone(
     service: FaceService,
     store: Store,
     temp_db: Database,
@@ -467,8 +467,11 @@ async def test_measuring_again_forgets_the_pictures_that_have_gone(
     done = await service.remeasure()
 
     assert (done.files, done.references, done.remaining) == (2, 0, 0)
-    assert await store.faces_of(named) == []
-    assert await service.references_without_pictures() == 0, "the reference was forgotten"
+    assert await store.tracks_of(other_clip.asset.id) == []
+    (kept,) = await store.tracks_of(clip.asset.id)
+    assert (kept.id, kept.person_id) == (named, person_id)
+    assert done.to_scan == (clip.asset.id,)
+    assert await service.references_without_pictures() == 1
 
 
 async def test_a_person_this_viewer_may_not_be_told_about_has_no_page_of_faces(

@@ -101,7 +101,7 @@ ON CONFLICT(folder_id, name_key) DO UPDATE
 """
 _NAMES_LEFT_OUT = (
     "SELECT name_key FROM folder_claims"
-    " WHERE folder_id = ? AND kind = 'person' AND state = 'rejected'"
+    " WHERE folder_id = ? AND kind = 'person' AND +state = 'rejected'"
 )
 _LET_NAME_IN = (
     "DELETE FROM folder_claims"

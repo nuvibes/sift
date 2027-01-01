@@ -4043,13 +4043,13 @@
    },
    "why": "grouping faces again: a page or a row at a time"
   },
-  "select:face_piles#b998a65a@pass": {
+  "select:face_piles#1e349375@pass": {
    "stage": "db.sweep",
    "steps": {
-    "20000": 48,
-    "80000": 48
+    "20000": 64,
+    "80000": 64
    },
-   "why": "grouping faces again: a page or a row at a time"
+   "why": "a group made by hand is asked once more, through the index of its faces, before it is dropped"
   },
   "select:face_piles#ce3aef0a": {
    "stage": "db.read",
