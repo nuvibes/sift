@@ -108,7 +108,11 @@ def problems(now: Mapping[str, int], listed: Mapping[str, tuple[int, str]]) -> l
                 ' (sift.testing.statement_passes, statement_ledger), or list it: --add "why"'
             )
         elif is_now < was:
-            said.append(f"{kind}: {is_now} the walk never runs, {was} listed. Run this module")
+            said.append(
+                f"{kind}: {is_now} the walk never runs, {was} listed. First run"
+                " tests/gates/test_every_statement_has_room_on_this_engine.py: a statement SQLite"
+                " refuses is not counted here. Where that passes, run this module"
+            )
     return said
 
 
@@ -170,7 +174,17 @@ def _write(why: str | None) -> int:
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         connection = _open(Path(folder), tables)
         now = not_walked(connection, everything, ledger.priced())
+        made, _ = statements.built(statements._modules())
+        said = statements.every_refusal(connection, made)
+        wrong = {at: answer for at, answer in said.items() if statements.excused(at) is None}
         connection.close()
+    if wrong:
+        for at, answer in sorted(wrong.items()):
+            # nosemgrep: sift-no-print-or-raw-logger
+            print(f"refused by SQLite: {at}: {answer}")
+        # nosemgrep: sift-no-print-or-raw-logger
+        print("Nothing is written: a statement that does not compile is no statement that went")
+        return 1
     listed = _listed()
     kept: dict[str, dict[str, int]] = defaultdict(dict)
     refused = []

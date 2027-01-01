@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
+import sqlite_vec
 
 import sift
 import sift.main
@@ -175,6 +176,34 @@ NOT_ASKED: dict[str, str] = {
 }
 
 
+MADE_AS_IT_RUNS = re.compile(r"\s*CREATE (TEMP|VIRTUAL) TABLE\b")
+IN_ANOTHER_DATABASE: dict[str, str] = {
+    "slices.stash_migration.reader": "Stash's own database",
+    "kernel.db_repair._OLD_SCHEMA": "the damaged database, attached beside the new one",
+    "slices.backup.service._INSERT_MANIFEST": "the copy a backup writes",
+    "slices.backup.service._READ_MANIFEST": "the copy a backup wrote",
+}
+ONLY_IN_AN_UPGRADE: dict[str, str] = {
+    "kernel.access.held_paths._AFTER[0]": "the table under the name the step before gave it",
+    "kernel.content.songs._NAMED_FILES": "a table of an older version, read only where it is there",
+    "kernel.presses._KEPT_BEFORE": "a table the same step takes away",
+    "slices.performance.rates._TO_VERSION_4[2]": "the table under the name the step before gave it",
+    "slices.photo_sets.schema::_keep_out_past_the_folder": (
+        "the table under the name the step before gave it"
+    ),
+    "slices.photo_sets.shoots_retired._WAITING": "a table the same step takes away",
+    "slices.search.schema._OPENS_WALL_FROM_MARK": "a column the same step takes away",
+    "slices.semantic.schema._REKEY": "the tables under the names the steps before gave them",
+    "slices.stash_migration.schema._TO_VERSION_2": (
+        "the tables under the names the steps before gave them"
+    ),
+    "slices.stash_migration.schema._TO_VERSION_4": (
+        "the tables under the names the steps before gave them"
+    ),
+    "slices.theater.schema._WITH_EXTRA_CELLS_8": "a column the same step takes away",
+}
+
+
 def _together() -> Iterator[list[tuple[str, str, str, str]]]:
     every = [(joins, value, "", "") for joins, value in FACETS.values()]
     for at in range(0, len(every), MAX_FACET_COLUMNS):
@@ -215,6 +244,34 @@ def held(modules: Mapping[str, Any]) -> dict[str, str]:
                 if _WHOLE.match(sql) and not _UNFILLED.search(sql):
                     found.setdefault(sql.replace("(?*)", "(?)"), at)
     return {at: sql for sql, at in found.items()}
+
+
+def written_inside(source: str, where: str) -> dict[str, str]:
+    tree = ast.parse(source)
+    above = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
+    found: dict[str, str] = {}
+    for one in ast.walk(tree):
+        if not isinstance(one, ast.FunctionDef | ast.AsyncFunctionDef):
+            continue
+        for node in ast.walk(one):
+            if not isinstance(node, ast.Constant) or not isinstance(node.value, str):
+                continue
+            if isinstance(above[node], ast.JoinedStr | ast.BinOp | ast.Expr):
+                continue
+            if _WHOLE.match(node.value) and not _UNFILLED.search(node.value):
+                found.setdefault(
+                    node.value.replace("(?*)", "(?)"), f"{where}::{one.name}:{node.lineno}"
+                )
+    return {at: sql for sql, at in found.items()}
+
+
+def inside_functions() -> dict[str, str]:
+    found: dict[str, str] = {}
+    for path in sorted(SOURCE.rglob("*.py")):
+        if "tests" not in path.parts and "testing" not in path.parts:
+            where = ".".join(path.relative_to(SOURCE).with_suffix("").parts)
+            found |= written_inside(path.read_text(encoding="utf-8"), where)
+    return found
 
 
 def handed(source: str) -> set[str]:
@@ -371,6 +428,56 @@ def needs(connection: sqlite3.Connection, sql: str) -> int:
     return low
 
 
+def _one_line(text: str) -> str:
+    return " ".join(text.split())
+
+
+def make_what_sift_makes_as_it_runs(
+    connection: sqlite3.Connection, modules: Mapping[str, Any]
+) -> None:
+    connection.enable_load_extension(True)
+    sqlite_vec.load(connection)
+    connection.enable_load_extension(False)
+    connection.execute("PRAGMA writable_schema = ON")
+    for module in modules.values():
+        for sql in _texts_of(module):
+            if MADE_AS_IT_RUNS.match(sql) and not _UNFILLED.search(sql) and "<<" not in sql:
+                connection.execute(sql)
+
+
+def refused(connection: sqlite3.Connection, every: Mapping[str, str]) -> dict[str, str]:
+    said: dict[str, str] = {}
+    whole = [
+        str(row[0]) for row in connection.execute("SELECT sql FROM sqlite_master WHERE sql > ''")
+    ]
+    for at, sql in every.items():
+        for text in forms(sql):
+            answer = refusal(connection, text, CEILING)
+            if answer is not None and not too_deep(answer, text):
+                said[at] = answer
+            else:
+                whole.append(text)
+    held_in = "\n".join(map(_one_line, whole))
+    return {
+        at: answer
+        for at, answer in said.items()
+        if not every[at].lstrip().startswith("UPDATE OF ")
+        and not all(_one_line(text) in held_in for text in forms(every[at]))
+    }
+
+
+def excused(at: str) -> str | None:
+    return next(
+        (one for one in (*IN_ANOTHER_DATABASE, *ONLY_IN_AN_UPGRADE) if at.startswith(one)), None
+    )
+
+
+def every_refusal(connection: sqlite3.Connection, made: Mapping[str, str]) -> dict[str, str]:
+    modules = _modules()
+    make_what_sift_makes_as_it_runs(connection, modules)
+    return refused(connection, held(modules) | dict(made) | inside_functions())
+
+
 async def _library(tmp_path: Path) -> Path:
     target = tmp_path / "new.sqlite3"
     database = Database(target)
@@ -419,6 +526,63 @@ async def test_every_statement_compiles_with_room_to_spare(tmp_path: Path) -> No
         + "\nEach use of a table its WITH names counts all of that table again: use it once, or"
         " read it in a statement of its own."
     )
+
+
+async def test_every_statement_compiles(tmp_path: Path) -> None:
+    modules = _modules()
+    written = inside_functions()
+    assert len(written) > 250, "the functions no longer write their statements where this looks"
+    made, tables = built(modules)
+    connection = sqlite3.connect(await _library(tmp_path), cached_statements=0)
+    try:
+        register(connection)
+        for one in tables.values():
+            table_for(connection, one)
+        said = every_refusal(connection, made)
+    finally:
+        connection.close()
+    wrong = [f"{at}: {answer}" for at, answer in sorted(said.items()) if excused(at) is None]
+    assert not wrong, (
+        "SQLite refuses these statements, and nobody hears it until one runs. Mend each, or say in"
+        " IN_ANOTHER_DATABASE or ONLY_IN_AN_UPGRADE which tables it reads:\n  " + "\n  ".join(wrong)
+    )
+    unused = (IN_ANOTHER_DATABASE.keys() | ONLY_IN_AN_UPGRADE.keys()) - set(map(excused, said))
+    assert not unused, "these compile, or are gone: take them off the lists"
+
+
+def test_a_statement_with_a_wrong_name_is_refused_and_a_part_of_one_is_not() -> None:
+    connection = sqlite3.connect(":memory:", cached_statements=0)
+    connection.execute("CREATE TABLE t (x)")
+    connection.execute("CREATE TABLE gone (x)")
+    connection.execute(
+        "CREATE TRIGGER follows AFTER DELETE ON t BEGIN DELETE FROM gone WHERE x = OLD.x; END"
+    )
+    found = refused(
+        connection,
+        {
+            "right": "SELECT x FROM t",
+            "a wrong column": "SELECT y FROM t",
+            "a wrong table": "SELECT x FROM u",
+            "what a trigger runs": "DELETE FROM gone\n WHERE x = OLD.x",
+            "when a trigger runs": "UPDATE OF x ON t",
+            "both are good": "WITH a AS (SELECT x FROM t) SELECT x FROM a WHERE x > 1",
+            "the end of that": "SELECT x FROM a WHERE x > 1",
+        },
+    )
+    connection.close()
+    assert found == {"a wrong column": "no such column: y", "a wrong table": "no such table: u"}
+
+
+def test_a_statement_written_inside_a_function_is_read() -> None:
+    source = (
+        "def f(d, t):\n"
+        ' """SELECT is what this does"""\n'
+        ' d.fetch_all("SELECT x "\n  "FROM t WHERE x IN (?*)")\n'
+        ' d.execute(f"DELETE FROM {t}")\n'
+        ' d.execute("SELECT " + t)\n'
+        ' d.execute("UPDATE {{T}} SET x = 1")\n'
+    )
+    assert written_inside(source, "m") == {"m::f:3": "SELECT x FROM t WHERE x IN (?)"}
 
 
 def test_every_builder_is_asked() -> None:
