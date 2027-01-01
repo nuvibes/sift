@@ -22,6 +22,12 @@ from sift.kernel.long_paths import system_tree, write_bytes
 from sift.slices.organize.service import Organizer
 from sift.testing.fixtures import FakeClock, create_user
 
+
+async def last_move(organizer: Organizer, asset_id: str) -> str | None:
+    latest = await organizer.undoable(asset_id)
+    return None if latest is None else latest[0]
+
+
 CORPUS = Path(__file__).resolve().parents[3] / "kernel" / "tests" / "fixtures" / "ingress"
 
 

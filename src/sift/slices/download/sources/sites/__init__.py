@@ -33,11 +33,6 @@ def is_site(url: str) -> bool:
     return match_site(url) is not None
 
 
-def site_site(url: str) -> str | None:
-    record = match_site(url)
-    return record.site if record is not None else None
-
-
 async def resolve_site(
     url: str,
     *,
@@ -116,4 +111,4 @@ class Answers:
         )
 
 
-__all__ = ["Answers", "SiteRecord", "is_site", "match_site", "resolve_site", "site_site"]
+__all__ = ["Answers", "SiteRecord", "is_site", "match_site", "resolve_site"]

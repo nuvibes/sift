@@ -29,7 +29,7 @@ from sift.slices.organize.rules import Rule, RuleStore, Timing
 from sift.slices.organize.service import Organizer
 from sift.testing.fixtures import FakeClock
 
-from .conftest import Library
+from .conftest import Library, last_move
 
 pytestmark = pytest.mark.anyio
 
@@ -284,7 +284,7 @@ async def test_move_now_takes_it_and_an_undo_of_that_lasts_as_well(
     await _run(mover, rule, by=admin.id)
     assert _files(managed.path) == []
 
-    move = await organizer.last_move(undone.asset.id)
+    move = await last_move(organizer, undone.asset.id)
     assert move is not None
     await organizer.undo(move, actor=admin)
 
@@ -475,7 +475,7 @@ async def test_the_last_file_out_takes_the_folder_whoever_was_first_in(
     await _run(mover, rule)
 
     for one, left in ((first, ["kept", "kept/a"]), (second, ["kept"])):
-        move = await organizer.last_move(one.asset.id)
+        move = await last_move(organizer, one.asset.id)
         assert move is not None
         await organizer.undo(move, actor=admin)
         assert _folders(second_managed.path) == left

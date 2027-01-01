@@ -194,8 +194,9 @@ async def test_the_undo_takes_back_every_file_the_swap_landed_and_nothing_else(
 
     when = int(time.time())
     said = ReceiptUndo(at=when, files=undone.files, from_disk=True, people=1, sites=1)
-    assert await receipt.mark_undone(temp_db, session.id, said)
-    assert not await receipt.mark_undone(temp_db, session.id, said)
+    async with temp_db.write() as connection:
+        assert await receipt._undone_on(connection, session.id, said)
+        assert not await receipt._undone_on(connection, session.id, said)
     kept = await receipt.read(temp_db, session.id)
     assert kept is not None and kept.undo == said
 

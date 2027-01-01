@@ -21,6 +21,7 @@ from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.kernel.ids import new_id
 from sift.kernel.jobs import WorkerPool
 from sift.main import create_app
+from sift.slices.player.policy import ClientCapabilities
 from sift.testing.auth import establish_session, hide_for_caller
 
 _EPOCH = 1_700_000_000
@@ -47,6 +48,11 @@ INSERT INTO acl_grants (id, object_type, object_id, subject_user_id, effect, cre
 VALUES (?, 'item', ?, ?, 'share', 0)
 ON CONFLICT DO NOTHING
 """
+
+
+PLAYS_NOTHING = ClientCapabilities(
+    video_codecs=frozenset(), audio_codecs=frozenset(), containers=frozenset()
+)
 
 
 def _ffmpeg(*args: str) -> None:

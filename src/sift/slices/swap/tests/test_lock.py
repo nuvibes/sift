@@ -26,6 +26,10 @@ pytestmark = [
 _KEY = b"\x11" * 32
 
 
+def _negotiated(writer: asyncio.StreamWriter) -> str:
+    return str(writer.get_extra_info("ssl_object").version())
+
+
 @asynccontextmanager
 async def _host(seconds: float = EVENTUALLY_SECONDS) -> AsyncIterator[tuple[int, list[str]]]:
     said: list[str] = []
@@ -36,7 +40,7 @@ async def _host(seconds: float = EVENTUALLY_SECONDS) -> AsyncIterator[tuple[int,
         except lock.LockFailed:
             said.append("refused")
             return
-        said.append(str(lock.negotiated(writer)))
+        said.append(_negotiated(writer))
         said.append(f"limit {getattr(reader, '_limit', None)}")
         try:
             writer.write(await reader.readexactly(4))
@@ -58,7 +62,7 @@ async def _settled(said: list[str]) -> None:
 async def test_the_right_key_locks_with_tls_1_3() -> None:
     async with _host() as (port, said):
         reader, writer = await lock.dial("127.0.0.1", port, None, lock.client_context(_KEY))
-        assert lock.negotiated(writer) == "TLSv1.3"
+        assert _negotiated(writer) == "TLSv1.3"
         assert writer.get_extra_info("ssl_object").getpeercert(binary_form=True) is None
         writer.write(b"ping")
         await writer.drain()

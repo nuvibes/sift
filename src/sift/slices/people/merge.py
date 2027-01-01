@@ -622,13 +622,3 @@ async def _keep_the_name(connection: Connection, *, name: str, on: str, of: str)
         _ADD_ALIAS,
         (new_id(), on, name, sort_key(name), int(time.time()), alias_sources.came_from(of)),
     )
-
-
-def tables_that_move() -> frozenset[str]:
-    return frozenset(
-        one.move.split("UPDATE OR IGNORE ")[-1]
-        .split("UPDATE ")[-1]
-        .split("DELETE FROM ")[-1]
-        .split()[0]
-        for one in _TABLES
-    )

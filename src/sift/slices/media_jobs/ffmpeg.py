@@ -44,7 +44,6 @@ __all__ = [
     "all_frames_args",
     "all_tiles_args",
     "choose_encoder",
-    "frame_args",
     "parse_probe",
     "preview_args",
     "probe_args",
@@ -246,22 +245,6 @@ def _seek(timestamp_ms: int) -> list[str]:
     return [] if timestamp_ms <= 0 else ["-ss", seconds(timestamp_ms)]
 
 
-def frame_args(
-    path: Path,
-    timestamp_ms: int,
-    *,
-    size: int,
-    settings: Settings,
-) -> list[str]:
-    return media.raw_frame_args(
-        path,
-        hash_frame_moment(timestamp_ms),
-        filters=hash_frame_filter(size),
-        pixel_format=HASH_PIXEL_FORMAT,
-        settings=settings,
-    )
-
-
 HASH_PIXEL_FORMAT = "gray"
 
 
@@ -271,30 +254,6 @@ def hash_frame_moment(timestamp_ms: int) -> media.Moment:
 
 def hash_frame_filter(size: int) -> str:
     return f"scale={size}:{size}:flags=bilinear"
-
-
-def stash_box_still_args(
-    path: Path,
-    at_seconds: float,
-    *,
-    width: int,
-    settings: Settings,
-) -> list[str]:
-    return [
-        settings.ffmpeg_path,
-        *background_flags(settings),
-        *stash_box_moment(at_seconds).seek,
-        "-i",
-        tool_path(path),
-        "-frames:v",
-        "1",
-        "-vf",
-        stash_box_filter(width),
-        *STASH_BOX_OUTPUT,
-        "-f",
-        "rawvideo",
-        "pipe:1",
-    ]
 
 
 STASH_BOX_OUTPUT: tuple[str, ...] = ("-c:v", "bmp")

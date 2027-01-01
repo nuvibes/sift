@@ -28,7 +28,7 @@ from sift.slices.organize.receipts import record_act
 from sift.slices.organize.rules import Rule, RuleStore, Timing
 from sift.slices.organize.service import Organized, Organizer
 
-from .conftest import Library
+from .conftest import Library, last_move
 
 pytestmark = pytest.mark.anyio
 
@@ -414,7 +414,7 @@ async def test_one_files_own_undo_brings_its_folder_back(
     rule = await _ruled(mover, library_store, managed, second_managed)
     added = await add_file(managed, "in/a/one.mp4")
     await _run(mover, rule)
-    move = await organizer.last_move(added.asset.id)
+    move = await last_move(organizer, added.asset.id)
     assert move is not None
 
     await organizer.undo(move, actor=admin)

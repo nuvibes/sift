@@ -43,7 +43,11 @@ def sentences(text: str) -> list[str]:
     return [one for one in re.split(r"(?<=[.?!])\s+", text.strip()) if one]
 
 
-@pytest.mark.parametrize(("kind", "one"), recaps_voice.every_phrasing(), ids=lambda x: str(x))
+@pytest.mark.parametrize(
+    ("kind", "one"),
+    [(kind, one) for kind, lines in LINES.items() for one in lines],
+    ids=lambda x: str(x),
+)
 def test_every_phrasing_is_short_and_in_sifts_words(kind: str, one: Phrasing) -> None:
     assert 1 <= words_of(one.headline) <= 5, one.id
     assert not one.headline.endswith("."), one.id

@@ -33,14 +33,6 @@ class Recording:
         self.asked.append(text)
         return self._answer
 
-    async def like_asset(
-        self, asset_id: str, *, limit: int = CANDIDATES
-    ) -> tuple[tuple[str, float], ...] | None:
-        return self._answer
-
-    async def can_answer(self) -> bool:
-        return True
-
 
 class Watching:
     def __init__(self) -> None:
@@ -263,14 +255,6 @@ class Ranking:
     ) -> tuple[tuple[str, float], ...] | None:
         self.asked.append(limit)
         return tuple((name, at / 1000) for at, name in enumerate(self._order[:limit]))
-
-    async def like_asset(
-        self, asset_id: str, *, limit: int = CANDIDATES
-    ) -> tuple[tuple[str, float], ...] | None:
-        return None
-
-    async def can_answer(self) -> bool:
-        return True
 
 
 def _named(node: Any) -> tuple[str, ...]:

@@ -18,11 +18,6 @@ class RenameRequest(Wire):
     location_id: str | None = None
 
 
-class MoveRequest(Wire):
-    folder_id: str
-    location_id: str | None = None
-
-
 MAX_BULK_ASSETS = 500
 
 

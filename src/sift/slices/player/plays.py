@@ -7,7 +7,7 @@ import time
 from dataclasses import dataclass
 from typing import Literal
 
-from sift.kernel.db import Connection, Database, Row, sole_row
+from sift.kernel.db import Connection, Database, Row
 from sift.kernel.ids import new_id
 from sift.kernel.use_history import register_clearing
 
@@ -145,20 +145,7 @@ _CLEAR = (
     "DELETE FROM theater_sessions WHERE user_id = ?",
 )
 
-_OF_ASSET = (
-    "SELECT COUNT(*) AS sittings, COALESCE(SUM(duration_ms), 0) AS watched_ms,"
-    " MAX(started_at) AS last_at"
-    " FROM plays WHERE asset_id = ? AND user_id = ?"
-)
-
 _MS_PER_SECOND = 1000
-
-
-@dataclass(frozen=True, slots=True)
-class Watched:
-    sittings: int
-    watched_ms: int
-    last_at: int | None
 
 
 def _heat_json(heat: dict[int, int]) -> str | None:
@@ -350,15 +337,6 @@ async def _extend(
             "magnified": _flag(inside.magnified),
             "id": so_far["id"],
         },
-    )
-
-
-async def plays_of_asset(database: Database, user_id: str, asset_id: str) -> Watched:
-    mapping = dict(sole_row(await database.fetch_one(_OF_ASSET, (asset_id, user_id))))
-    return Watched(
-        sittings=int(mapping["sittings"]),
-        watched_ms=int(mapping["watched_ms"]),
-        last_at=None if mapping["last_at"] is None else int(mapping["last_at"]),
     )
 
 

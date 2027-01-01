@@ -83,11 +83,15 @@ def _client(port: int) -> NatPmp:
     return NatPmp(port, first_wait=_QUICK, waking_tries=natpmp.TRIES)
 
 
+async def _public_address(client: NatPmp) -> str:
+    return await client._public_address(natpmp._Trace(allowed=client._waking_tries))
+
+
 async def test_the_public_address_is_read_from_the_twelve_byte_reply(
     provider: tuple[_Provider, int],
 ) -> None:
     answerer, port = provider
-    assert await _client(port).public_address() == _PUBLIC
+    assert await _public_address(_client(port)) == _PUBLIC
     assert answerer.questions == [b"\x00\x00"]
 
 
@@ -106,7 +110,7 @@ async def test_a_mapping_asks_for_the_inside_port_and_no_public_port_in_particul
 async def test_a_lost_reply_is_asked_again(provider: tuple[_Provider, int]) -> None:
     answerer, port = provider
     answerer.drop = 1
-    assert await _client(port).public_address() == _PUBLIC
+    assert await _public_address(_client(port)) == _PUBLIC
     assert len(answerer.questions) == 2
 
 
@@ -116,7 +120,7 @@ async def test_a_provider_that_never_answers_is_given_up_on_after_its_tries(
     answerer, port = provider
     answerer.silent = True
     with pytest.raises(NatPmpError, match="no answer"):
-        await _client(port).public_address()
+        await _public_address(_client(port))
     assert len(answerer.questions) == natpmp.TRIES
 
 
@@ -151,7 +155,7 @@ async def test_a_datagram_that_is_not_the_answer_is_passed_over(
 ) -> None:
     answerer, port = provider
     answerer.mumble_first = True
-    assert await _client(port).public_address() == _PUBLIC
+    assert await _public_address(_client(port)) == _PUBLIC
 
 
 async def test_nothing_but_datagrams_that_are_not_the_answer_is_no_answer(
@@ -160,7 +164,7 @@ async def test_nothing_but_datagrams_that_are_not_the_answer_is_no_answer(
     answerer, port = provider
     answerer.mumble_only = True
     with pytest.raises(NatPmpError, match="no answer"):
-        await NatPmp(port, first_wait=_QUICK, waking_tries=1).public_address()
+        await _public_address(NatPmp(port, first_wait=_QUICK, waking_tries=1))
 
 
 async def test_a_mapping_for_another_inside_port_is_not_advertised(
@@ -182,7 +186,7 @@ async def test_a_port_that_cannot_be_asked_from_is_no_port(
 
     monkeypatch.setattr(loop, "create_datagram_endpoint", refuses)
     with pytest.raises(NatPmpError, match="no port to ask"):
-        await NatPmp(5351).public_address()
+        await _public_address(NatPmp(5351))
 
 
 class _Told:
@@ -521,7 +525,7 @@ async def test_a_relay_that_binds_after_the_first_try_is_heard_on_the_next() -> 
 
     binding = asyncio.create_task(bind_late())
     try:
-        address = await NatPmp(late, first_wait=0.2).public_address()
+        address = await _public_address(NatPmp(late, first_wait=0.2))
     finally:
         await binding
         for transport in bound:

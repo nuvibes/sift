@@ -13,6 +13,7 @@ from sift.kernel.hardware import HardwareReport
 from sift.kernel.sampling import Piece
 from sift.kernel.subprocess import Priority
 from sift.slices.media_jobs import ffmpeg, tuning
+from sift.slices.media_jobs.tests.support import one_frame_args
 
 pytestmark = pytest.mark.unit
 
@@ -161,7 +162,7 @@ def test_a_note_ffmpeg_does_not_act_on_leaves_the_size_alone() -> None:
 
 
 def test_the_frame_command_seeks_before_it_opens(settings: Settings) -> None:
-    argv = ffmpeg.frame_args(SOURCE, 90_000, size=32, settings=settings)
+    argv = one_frame_args(SOURCE, 90_000, size=32, settings=settings)
     assert argv.index("-ss") < argv.index("-i")
     assert argv == [
         settings.ffmpeg_path,
@@ -249,13 +250,13 @@ def test_the_all_tiles_command_decodes_once_with_no_seek(settings: Settings) -> 
 
 
 def test_a_timestamp_is_never_written_in_scientific_notation(settings: Settings) -> None:
-    argv = ffmpeg.frame_args(SOURCE, 1, size=32, settings=settings)
+    argv = one_frame_args(SOURCE, 1, size=32, settings=settings)
     assert argv[argv.index("-ss") + 1] == "0.001"
 
 
 def test_the_beginning_is_asked_for_by_not_seeking_to_it(settings: Settings) -> None:
     for argv in (
-        ffmpeg.frame_args(SOURCE, 0, size=32, settings=settings),
+        one_frame_args(SOURCE, 0, size=32, settings=settings),
         ffmpeg.thumbnail_args(SOURCE, DESTINATION, timestamp_ms=0, settings=settings),
         ffmpeg.still_args(
             SOURCE, DESTINATION, timestamp_ms=0, height=80, quality=5, settings=settings
@@ -263,7 +264,7 @@ def test_the_beginning_is_asked_for_by_not_seeking_to_it(settings: Settings) -> 
     ):
         assert "-ss" not in argv
 
-    assert "-ss" in ffmpeg.frame_args(SOURCE, 90_000, size=32, settings=settings)
+    assert "-ss" in one_frame_args(SOURCE, 90_000, size=32, settings=settings)
     assert "-ss" in ffmpeg.still_args(
         SOURCE, DESTINATION, timestamp_ms=90_000, height=80, quality=5, settings=settings
     )
@@ -696,7 +697,7 @@ async def test_the_playback_path_is_left_at_full_speed(monkeypatch: pytest.Monke
 
 def test_every_background_command_caps_its_threads(settings: Settings) -> None:
     commands = {
-        "frame": ffmpeg.frame_args(SOURCE, 0, size=64, settings=settings),
+        "frame": one_frame_args(SOURCE, 0, size=64, settings=settings),
         "all_frames": ffmpeg.all_frames_args(SOURCE, size=64, settings=settings),
         "still": ffmpeg.still_args(
             SOURCE, DESTINATION, timestamp_ms=0, height=180, quality=4, settings=settings

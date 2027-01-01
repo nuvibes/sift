@@ -927,7 +927,6 @@ async def test_with_the_switch_off_the_index_answers_nothing_to_any_reader(
 
     assert await service.describes("clip") == []
     assert await service.describes_many(["clip"]) == {}
-    assert await service.describes_anything() is False
     assert await service.nearest([1.0] + [0.0] * (DIMENSION - 1), limit=5) == []
 
 
@@ -1016,17 +1015,6 @@ async def test_many_files_are_described_by_the_model_in_use_and_only_it(
 
     embedder.revision = "siglip2-newer"
     assert await service.describes_many(["clip"]) == {}
-
-
-async def test_an_install_says_whether_it_has_described_anything(
-    wired: Any, temp_db: Database
-) -> None:
-    service, preferences, _embedder, _reader = wired
-    preferences.values[semantic_settings.ENABLED_KEY] = True
-
-    assert await service.describes_anything() is False
-    await described(temp_db, service, "clip")
-    assert await service.describes_anything() is True
 
 
 async def test_a_machine_that_cannot_hold_the_index_still_gets_the_cheap_tier(

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import struct
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -195,6 +196,13 @@ def test_the_lengths_are_the_files_own_then_thirteen_either_side() -> None:
     assert lengths_for(10_400) == (10, 23)
 
 
+async def _kept(database: Database) -> tuple[str, tuple[int, ...]] | None:
+    row = await database.fetch_one(
+        "SELECT status, lengths_sent FROM music_lookups WHERE asset_id = 'pmv'"
+    )
+    return None if row is None else (str(row["status"]), tuple(json.loads(row["lengths_sent"])))
+
+
 @pytest.mark.asyncio
 async def test_the_switch_is_asked_when_the_task_runs_and_nothing_is_sent(tmp_path: Path) -> None:
     database = await _library(tmp_path)
@@ -203,7 +211,7 @@ async def test_the_switch_is_asked_when_the_task_runs_and_nothing_is_sent(tmp_pa
         task, _spread = await _task(database, client, {LOOKUP_KEY: False})
         await task.run(_context())
         assert client.asked == []
-        assert await NameStore(database).lookup_of("pmv") is None
+        assert await _kept(database) is None
     finally:
         await database.close()
 
@@ -252,13 +260,9 @@ async def test_the_lengths_are_tried_in_order_and_the_first_name_stops_them(tmp_
             (200, "tunnel-1"),
         ]
         assert client.asked[0][0] == "k"
-        kept = await NameStore(database).lookup_of("pmv")
-        assert kept is not None
-        assert (kept.status, kept.lengths_sent, kept.recording_id) == (
-            "named",
-            (187, 174, 200),
-            "rec-1",
-        )
+        assert await _kept(database) == ("named", (187, 174, 200))
+        answered = await database.fetch_one("SELECT recording_id FROM music_lookups")
+        assert answered is not None and answered["recording_id"] == "rec-1"
         row = await database.fetch_one("SELECT music FROM assets WHERE id = 'pmv'")
         assert row is not None and row["music"] == "Blue - Marla Quist"
         source = await database.fetch_one(
@@ -293,15 +297,13 @@ async def test_nothing_named_is_kept_as_nothing_and_a_refusal_as_a_refusal(tmp_p
     try:
         task, _spread = await _task(database, _AcoustID({}), {LOOKUP_KEY: True})
         await task.run(_context())
-        kept = await NameStore(database).lookup_of("pmv")
-        assert kept is not None and (kept.status, kept.lengths_sent) == ("nothing", (187, 174, 200))
+        assert await _kept(database) == ("nothing", (187, 174, 200))
         await database.execute("DELETE FROM music_lookups")
         refusing = _AcoustID({187: AcoustIDRefused("AcoustID refused the request: bad key.")})
         task, _spread = await _task(database, refusing, {LOOKUP_KEY: True})
         with pytest.raises(JobFailedPermanently, match="bad key"):
             await task.run(_context())
-        kept = await NameStore(database).lookup_of("pmv")
-        assert kept is not None and (kept.status, kept.lengths_sent) == ("refused", (187,))
+        assert await _kept(database) == ("refused", (187,))
         assert await NameStore(database).wants_lookup("pmv", shortest_ms=SHORTEST_MS)
     finally:
         await database.close()
@@ -548,7 +550,7 @@ async def test_a_key_that_will_not_open_sends_nothing(tmp_path: Path) -> None:
         task, _spread = await _task(database, client, {LOOKUP_KEY: True})
         await task.run(_context(master=bytes(32)))
         assert client.asked == []
-        assert await NameStore(database).lookup_of("pmv") is None
+        assert await _kept(database) is None
     finally:
         await database.close()
 
@@ -614,8 +616,8 @@ async def test_a_song_taken_off_the_file_while_acoustid_was_asked_is_not_put_bac
         task, spread = await _task(database, _RefusedMeanwhile({187: _named()}), {LOOKUP_KEY: True})
         await task.run(_context())
 
-        kept = await NameStore(database).lookup_of("pmv")
-        assert kept is not None and kept.status == "named"
+        kept = await _kept(database)
+        assert kept is not None and kept[0] == "named"
         row = await database.fetch_one("SELECT music FROM assets WHERE id = 'pmv'")
         assert row is not None and row["music"] is None
         assert spread == []
@@ -802,8 +804,8 @@ async def test_every_answer_kept_is_told_to_every_admin_on_the_works_bell(
         task, _spread = await _task(database, client, {LOOKUP_KEY: True})
         await task.run(_context())
         assert (EVERY_ADMIN, About.JOBS) in told
-        kept = await NameStore(database).lookup_of("pmv")
-        assert kept is not None and kept.status == answer
+        kept = await _kept(database)
+        assert kept is not None and kept[0] == answer
     finally:
         await database.close()
 

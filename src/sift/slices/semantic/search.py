@@ -102,12 +102,6 @@ class SemanticSearch:
                 kept.vectors.popitem(last=False)
         return vector
 
-    async def can_answer(self) -> bool:
-        readiness = await self._service.readiness()
-        if not readiness.supported:
-            return False
-        return await self._service.describes_anything()
-
     async def describe_many(self, asset_ids: Sequence[str]) -> dict[str, list[float]] | None:
         readiness = await self._service.readiness()
         if not readiness.supported:
@@ -118,19 +112,3 @@ class SemanticSearch:
         self, asset_id: str, *, limit: int = CANDIDATES, asker: Viewer | None
     ) -> tuple[tuple[str, float], ...]:
         return (await self._service.similar_to(asset_id, limit=limit, asker=asker)).neighbours
-
-    async def like_asset(
-        self, asset_id: str, *, limit: int = CANDIDATES
-    ) -> tuple[tuple[str, float], ...] | None:
-        readiness = await self._service.readiness()
-        if not readiness.supported:
-            return None
-        vector = await self._service.describes(asset_id)
-        if not vector:
-            return None
-        found = await self._service.nearest(vector, limit=limit)
-        return tuple(
-            (neighbour.asset_id, neighbour.distance)
-            for neighbour in found
-            if neighbour.asset_id != asset_id
-        )

@@ -13,6 +13,7 @@ from sift.kernel.content import ContentStore
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.ledger import Actor
+from sift.slices.people import merge
 from sift.slices.people.tests.conftest import (
     NEVER_EXISTED,
     Library,
@@ -362,16 +363,16 @@ def test_weighing_a_merge_naming_nobody_answers_with_nothing(client: TestClient)
     assert asyncio.run(run()) == (None, None, None)
 
 
-def test_the_tables_a_merge_moves_are_read_out_of_the_statements_that_move_them(
-    client: TestClient,
-) -> None:
-    from sift.slices.people.merge import tables_that_move
-
-    moved = tables_that_move()
-
-    assert "asset_people" in moved
-    assert "usernames" in moved
-    assert all(name and not name.isspace() for name in moved)
+def _tables_a_merge_moves() -> frozenset[str]:
+    moved = frozenset(
+        one.move.split("UPDATE OR IGNORE ")[-1]
+        .split("UPDATE ")[-1]
+        .split("DELETE FROM ")[-1]
+        .split()[0]
+        for one in merge._TABLES
+    )
+    assert {"asset_people", "usernames"} <= moved
+    return moved
 
 
 def _still_there(client: TestClient, person_id: str) -> bool:
@@ -588,8 +589,6 @@ def test_where_two_going_know_the_same_thing_the_first_named_fills_it_once(
 
 
 def test_every_table_naming_a_person_is_one_this_merge_touches(client: TestClient) -> None:
-    from sift.slices.people.merge import tables_that_move
-
     naming_a_person = {
         str(row["name"])
         for row in read(
@@ -600,10 +599,8 @@ def test_every_table_naming_a_person_is_one_this_merge_touches(client: TestClien
     }
 
     assert len(naming_a_person) >= 10, "the schema walk found too few tables, so it proves nothing"
-    assert naming_a_person <= tables_that_move(), (
-        f"these point at a person and the merge does not touch them: "
-        f"{sorted(naming_a_person - tables_that_move())}"
-    )
+    left = sorted(naming_a_person - _tables_a_merge_moves())
+    assert not left, f"these point at a person and the merge does not touch them: {left}"
 
 
 def test_a_merge_forgets_that_either_ones_starter_pictures_were_refused(

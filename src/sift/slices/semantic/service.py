@@ -370,12 +370,6 @@ class SemanticService:
             return {}
         return await self._store.describes_many(asset_ids, revision=revision)
 
-    async def describes_anything(self) -> bool:
-        revision = await self._reading()
-        if revision is None:
-            return False
-        return await self._records.describes_anything(revision)
-
     async def similar_to(
         self, asset_id: str, *, limit: int = CANDIDATES, asker: Viewer | None = None
     ) -> Similar:

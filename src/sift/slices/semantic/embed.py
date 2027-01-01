@@ -143,6 +143,3 @@ class Embedder:
             raise DeviceUnavailable(self._words_refused) from failure
         symbols = [*encoded[: MAX_SYMBOLS - 1], end]
         return symbols + [_PADDING] * (MAX_SYMBOLS - len(symbols))
-
-    def loaded_picture_model(self) -> Loaded:
-        return self._runner.load(weights.working_set(self._family)[0])

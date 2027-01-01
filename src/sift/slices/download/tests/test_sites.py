@@ -43,8 +43,9 @@ def test_the_registry_matches_hosts_and_names_sites() -> None:
     assert sites.is_site("https://cdn.pixeldrain.com/u/x")
     assert sites.is_site("https://fapello.su/model/1")
     assert not sites.is_site("https://example.com/x")
-    assert sites.site_site("https://pixeldrain.com/u/x") == "Pixeldrain"
-    assert sites.site_site("https://example.com/x") is None
+    record = sites.match_site("https://pixeldrain.com/u/x")
+    assert record is not None and record.site == "Pixeldrain"
+    assert sites.match_site("https://example.com/x") is None
 
 
 async def test_resolve_site_returns_direct_media(monkeypatch: pytest.MonkeyPatch) -> None:

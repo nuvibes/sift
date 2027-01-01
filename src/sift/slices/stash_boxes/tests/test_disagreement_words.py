@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from sift.kernel.access.sentences import text_of
 from sift.kernel.records import Subject, value_said
+from sift.slices.stash_boxes.match_words import _settled_line
 from sift.slices.stash_boxes.reconcile import Disagreement
 from sift.slices.stash_boxes.router import _disagreement_view
 
@@ -68,11 +70,9 @@ def test_a_name_in_capitals_is_a_name_and_a_nationality_is_its_country() -> None
 
 
 def test_a_receipt_says_a_list_value_item_by_item() -> None:
-    from sift.slices.stash_boxes.router import _settled_words
-
-    title, detail = _settled_words(
+    title, detail = _settled_line(
         _row("measurements", ["34", "24", "34"], "36-24-36"), take_theirs=False
     )
 
-    assert "34, 24, 34" in title
+    assert "34, 24, 34" in text_of(title)
     assert "stays 34, 24, 34." in detail

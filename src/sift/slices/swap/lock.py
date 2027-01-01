@@ -175,8 +175,3 @@ async def dial(
         _close(writer)
         raise LockFailed("the connection couldn't be locked")
     return reader, writer
-
-
-def negotiated(writer: asyncio.StreamWriter) -> str | None:
-    obj = writer.get_extra_info("ssl_object")
-    return None if obj is None else obj.version()

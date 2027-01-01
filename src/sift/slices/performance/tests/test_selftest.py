@@ -851,20 +851,6 @@ def test_a_level_whose_seeks_pass_the_bound_is_never_the_answer_unless_it_is_the
     assert slow_alone.best is not None and slow_alone.best.at_once == 1
 
 
-def test_the_midpoint_is_between_the_best_doubling_and_its_better_neighbour() -> None:
-    def at(*pairs: tuple[int, float]) -> list[selftest.StorageLevel]:
-        return [a_storage_level(n, rate) for n, rate in pairs]
-
-    def mid(levels: list[selftest.StorageLevel]) -> int | None:
-        return selftest.midpoint(levels, key=lambda level: level.megabytes_per_second)
-
-    assert mid(at((1, 10), (2, 18), (4, 22), (8, 20))) == 6
-    assert mid(at((1, 10), (2, 18), (4, 22), (8, 12))) == 3
-    assert mid(at((1, 10), (2, 18))) is None, "nothing whole lies between one and two"
-    assert mid(at((1, 10), (2, 18), (3, 19), (4, 22))) is None, "already tried"
-    assert mid(at((4, 10))) is None
-
-
 def test_the_spread_says_how_sure_the_number_is() -> None:
     sure = selftest.sureness(19.0, 19.8, 19.5, "MB/s")
     unsure = selftest.sureness(15.0, 21.0, 19.5, "MB/s")

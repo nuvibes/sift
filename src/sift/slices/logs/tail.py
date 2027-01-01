@@ -45,10 +45,6 @@ def capped(text: str) -> str:
     return shown
 
 
-def tail_of(path: Path, lines: int) -> list[str]:
-    return newest_matching([path], lines).lines
-
-
 @dataclass(frozen=True, slots=True)
 class Tail:
     lines: list[str]

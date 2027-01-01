@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 
-from sift.kernel.access.sentences import Line, said, text_of, thing
+from sift.kernel.access.sentences import Line, said, thing
 from sift.kernel.enrichment import (
     Decision,
     Enricher,
@@ -64,13 +64,6 @@ def _settled_line(
         ),
         f"{field[:1].upper()}{field[1:]} stays {mine}. {found.box_name} said {theirs}.",
     )
-
-
-def _settled_words(
-    found: Disagreement, *, take_theirs: bool, aside: Sequence[SetAside] = ()
-) -> tuple[str, str]:
-    line, detail = _settled_line(found, take_theirs=take_theirs, aside=aside)
-    return text_of(line), detail
 
 
 _TITLE_VALUE = 60

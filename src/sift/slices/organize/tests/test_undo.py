@@ -25,7 +25,7 @@ from sift.slices.organize.service import (
 from sift.testing.fixtures import FakeClock
 from sift.testing.library import lose_place
 
-from .conftest import Library
+from .conftest import Library, last_move
 
 pytestmark = pytest.mark.anyio
 
@@ -151,7 +151,7 @@ async def test_undoing_an_older_move_out_of_order_is_refused(
         await organizer.undo(first.move_id, actor=admin)
 
     assert (managed.path / "c.mp4").exists()
-    assert await organizer.last_move(added.asset.id) == clock_free.move_id
+    assert await last_move(organizer, added.asset.id) == clock_free.move_id
 
     await organizer.undo(clock_free.move_id, actor=admin)
     await organizer.undo(first.move_id, actor=admin)
@@ -236,17 +236,17 @@ async def test_the_latest_move_is_what_undo_would_take_back(
     clock.advance(60)
     second = await organizer.rename(added.asset.id, new_name="two.mp4", actor=admin)
 
-    assert await organizer.last_move(added.asset.id) == second.move_id
+    assert await last_move(organizer, added.asset.id) == second.move_id
 
     await organizer.undo(second.move_id, actor=admin)
-    assert await organizer.last_move(added.asset.id) == first.move_id
+    assert await last_move(organizer, added.asset.id) == first.move_id
 
 
 async def test_an_asset_that_has_never_moved_has_nothing_to_undo(
     organizer: Organizer, managed: Library, add_file: Any
 ) -> None:
     added = await add_file(managed, "clip.mp4")
-    assert await organizer.last_move(added.asset.id) is None
+    assert await last_move(organizer, added.asset.id) is None
 
 
 async def test_undo_puts_a_file_moved_into_another_library_folder_back_in_the_first(
@@ -354,7 +354,7 @@ async def test_a_record_with_no_known_source_is_undone_where_it_landed_or_refuse
         await organizer.undo(done.move_id, actor=admin)
 
     assert (second_managed.path / "clip.mp4").is_file()
-    assert await organizer.last_move(added.asset.id) == done.move_id
+    assert await last_move(organizer, added.asset.id) == done.move_id
 
 
 async def test_undo_into_a_library_folder_that_was_removed_is_refused(

@@ -27,7 +27,6 @@ from sift.slices.semantic.jobs import (
 from sift.slices.semantic.records import Records
 from sift.slices.semantic.search import SemanticSearch
 from sift.slices.semantic.service import SERVICE, Readiness, SemanticService, SmartSearchWhy
-from sift.slices.semantic.settings import describes_together
 from sift.slices.semantic.similar import SimilarFinder, Tier
 from sift.slices.semantic.store import DIMENSION, EXTENSION, STORE, Neighbour, VectorStore
 from sift.slices.semantic.whole_picture import WHOLE_PICTURE, WholePicture
@@ -84,7 +83,6 @@ __all__ = [
     "WholePicture",
     "carry_on",
     "describe_file",
-    "describes_together",
     "frame_requests",
     "register_handlers",
     "resume",

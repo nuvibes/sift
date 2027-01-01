@@ -260,8 +260,6 @@ async def test_a_fingerprint_just_read_is_paired_and_the_hook_told_once(
         assert only.ber < 0.1
         assert only.windows > 1
         assert only.matching == only.windows
-        assert await store.pairs_of("asset-1") == pairs
-        assert await store.pairs_of("asset-2") == pairs
     finally:
         await database.close()
 

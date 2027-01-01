@@ -19,9 +19,12 @@ from sift.slices.dedup.matcher import (
     NEAR_FRAME_BITS,
     NEAR_VIDEO_FRAMES,
     VIDEO_FRAMES,
+    VIDEO_HEX,
     WIDEST,
     Accuracy,
     Matcher,
+    _apart,
+    _parsed,
 )
 
 pytestmark = pytest.mark.unit
@@ -240,16 +243,22 @@ def test_a_static_video_is_not_a_duplicate_of_everything_it_shares_a_frame_with(
     assert Matcher().find([video("static", [held] * VIDEO_FRAMES), video("movie", other)]) == []
 
 
+def _frames_apart(first: str, second: str) -> int:
+    kept, words = _parsed([first, second], VIDEO_HEX)
+    assert kept.tolist() == [0, 1]
+    return _apart(words[0], words[1])
+
+
 def test_frames_pair_off_one_to_one() -> None:
     rng = fresh()
     held = a_hash(rng)
     held_throughout = [held] * VIDEO_FRAMES
     two_thirds = [held if index % 3 else a_hash(rng) for index in range(VIDEO_FRAMES)]
 
-    apart = Matcher()._frames_apart("".join(held_throughout), "".join(two_thirds))
+    apart = _frames_apart("".join(held_throughout), "".join(two_thirds))
 
     assert apart == 10, "twenty of thirty frames pair off, so ten do not"
-    assert apart is not None and apart > VIDEO_FRAMES - NEAR_VIDEO_FRAMES, (
+    assert apart > VIDEO_FRAMES - NEAR_VIDEO_FRAMES, (
         "and that is far enough apart to keep the pair out of the queue"
     )
 
@@ -260,9 +269,7 @@ def test_a_video_pair_is_compared_the_same_way_round_either_way() -> None:
     one = "".join([held] * VIDEO_FRAMES)
     two = "".join(held if index % 3 else a_hash(rng) for index in range(VIDEO_FRAMES))
 
-    matcher = Matcher()
-
-    assert matcher._frames_apart(one, two) == matcher._frames_apart(two, one)
+    assert _frames_apart(one, two) == _frames_apart(two, one)
 
 
 def test_a_pair_is_written_in_a_settled_order() -> None:
@@ -522,10 +529,7 @@ def test_two_loops_of_the_same_two_frames_in_other_measures_are_compared_and_tur
 
     assert found == []
     assert matcher.comparisons == 1
-    assert (
-        matcher._frames_apart("".join([one] * 15 + [two] * 15), "".join([one] * 25 + [two] * 5))
-        == 10
-    )
+    assert _frames_apart("".join([one] * 15 + [two] * 15), "".join([one] * 25 + [two] * 5)) == 10
 
 
 def test_the_dial_says_the_four_words_the_list_says() -> None:

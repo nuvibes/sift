@@ -56,15 +56,6 @@ class ClientCapabilities:
             return vcodec in self.video_codecs_10bit
         return True
 
-    @classmethod
-    def nothing(cls) -> ClientCapabilities:
-        return cls(
-            video_codecs=frozenset(),
-            audio_codecs=frozenset(),
-            containers=frozenset(),
-            video_codecs_10bit=frozenset(),
-        )
-
 
 @dataclass(frozen=True, slots=True)
 class Plan:

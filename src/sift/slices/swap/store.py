@@ -671,10 +671,6 @@ _COUNT_LANDED = (
     " back_files = back_files + (role = 'host') WHERE id = ?"
 )
 _PERSON_NAME = "SELECT rtrim(name) AS name FROM people WHERE id = ?"
-_PEER_BY_SHORT_ID = (
-    "SELECT peer_device FROM swap_sessions WHERE substr(id, -8) = ? AND peer_device IS NOT NULL"
-    " ORDER BY id DESC LIMIT 2"
-)
 
 
 async def count_landed_on(connection: Connection, session_id: str) -> None:
@@ -684,11 +680,6 @@ async def count_landed_on(connection: Connection, session_id: str) -> None:
 async def person_name_on(connection: Connection, person_id: str) -> str | None:
     rows = list(await connection.execute_fetchall(_PERSON_NAME, (person_id,)))
     return str(rows[0]["name"]) if rows else None
-
-
-async def peer_of(database: Database, short_id: str) -> str | None:
-    rows = await database.fetch_all(_PEER_BY_SHORT_ID, (short_id,))
-    return str(rows[0]["peer_device"]) if len(rows) == 1 else None
 
 
 _ALIASES_OF_PEOPLE = splice(

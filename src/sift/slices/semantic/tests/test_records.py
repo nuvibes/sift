@@ -10,6 +10,7 @@ from sift.kernel.access.viewer import Role
 from sift.kernel.content import ContentStore
 from sift.kernel.db import Database
 from sift.slices.semantic.records import Records
+from sift.slices.semantic.tests.conftest import settled_ids
 from sift.testing.fixtures import create_user
 
 pytestmark = pytest.mark.integration
@@ -47,7 +48,7 @@ async def test_a_file_nothing_has_described_is_not_settled(
 ) -> None:
     await seed(temp_db, "a", "b")
 
-    assert await records.settled_ids(NEW) == set()
+    assert await settled_ids(temp_db, NEW) == set()
 
 
 async def test_a_described_file_is_settled(temp_db: Database, records: Records) -> None:
@@ -55,7 +56,7 @@ async def test_a_described_file_is_settled(temp_db: Database, records: Records) 
 
     await records.mark("a", revision=NEW, frames=3, at_ms=1)
 
-    assert await records.settled_ids(NEW) == {"a"}
+    assert await settled_ids(temp_db, NEW) == {"a"}
 
 
 async def test_which_of_these_files_the_model_has_not_described(
@@ -87,8 +88,8 @@ async def test_a_file_described_by_an_older_model_is_not_settled(
     await seed(temp_db, "a")
     await records.mark("a", revision=OLD, frames=3, at_ms=1)
 
-    assert await records.settled_ids(NEW) == set()
-    assert await records.settled_ids(OLD) == {"a"}
+    assert await settled_ids(temp_db, NEW) == set()
+    assert await settled_ids(temp_db, OLD) == {"a"}
 
 
 async def test_how_many_files_another_model_described(temp_db: Database, records: Records) -> None:
@@ -213,7 +214,7 @@ async def test_forgetting_one_file_puts_it_back_on_the_list(
 
     await records.forget("a")
 
-    assert await records.settled_ids(NEW) == set()
+    assert await settled_ids(temp_db, NEW) == set()
 
 
 async def test_forgetting_everything_puts_the_whole_library_back(
@@ -225,7 +226,7 @@ async def test_forgetting_everything_puts_the_whole_library_back(
 
     await records.forget_all()
 
-    assert await records.settled_ids(NEW) == set()
+    assert await settled_ids(temp_db, NEW) == set()
 
 
 async def test_removing_the_index_is_written_down_once_with_who_did_it(temp_db: Database) -> None:
@@ -250,20 +251,6 @@ async def test_removing_the_index_is_written_down_once_with_who_did_it(temp_db: 
     assert [tuple(row) for row in rows] == [
         ("forgot", "setting", "semantic.enabled", "Smart Search")
     ]
-
-
-async def test_nothing_described_by_this_model_is_nothing_to_compare_against(
-    temp_db: Database, records: Records
-) -> None:
-    await seed(temp_db, "a")
-    await records.mark("a", revision=OLD, frames=3, at_ms=1)
-
-    assert await records.describes_anything(OLD) is True
-    assert await records.describes_anything(NEW) is False
-
-
-async def test_an_empty_work_list_has_described_nothing(records: Records) -> None:
-    assert await records.describes_anything(NEW) is False
 
 
 async def test_a_locked_viewers_count_leaves_out_the_hidden_files_described(

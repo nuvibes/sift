@@ -143,12 +143,6 @@ class Matcher:
         self.comparisons += compared
         return first, second, apart
 
-    def _frames_apart(self, first: str, second: str) -> int | None:
-        kept, words = _parsed([first, second], VIDEO_HEX)
-        if len(kept) != 2:
-            return None
-        return _apart(words[0], words[1])
-
 
 @cache
 def _hex_digits() -> np.ndarray:

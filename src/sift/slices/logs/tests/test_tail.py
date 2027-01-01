@@ -9,7 +9,11 @@ from unittest.mock import patch
 
 import pytest
 
-from sift.slices.logs.tail import LINE_CAP, MOST_LINES, newest_matching, tail_of
+from sift.slices.logs.tail import LINE_CAP, MOST_LINES, newest_matching
+
+
+def tail_of(path: Path, lines: int) -> list[str]:
+    return newest_matching([path], lines).lines
 
 
 def test_the_last_few_lines_come_back_oldest_first(tmp_path: Path) -> None:

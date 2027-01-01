@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import contextlib
 import os
 import re
@@ -42,9 +41,6 @@ WORKING_SUFFIX = ".sift"
 _WORKING = re.compile(r"\.[0-9A-Z]{8}\.sift|\..+\.sift-part", re.DOTALL)
 
 CHUNK = 4 * 1024 * 1024
-
-SETTLE_EVERY = 300.0
-
 
 Carried = Callable[[str, str, str, str], Awaitable[None]]
 
@@ -506,15 +502,6 @@ class Transferer:
                 settled = False
             left += 0 if settled else 1
         return left
-
-    async def keep_settling(self, stop: asyncio.Event, *, every: float = SETTLE_EVERY) -> None:
-        while not stop.is_set():
-            try:
-                await self.recover()
-            except Exception:
-                log.exception("organize.transfer_settling_failed")
-            with contextlib.suppress(TimeoutError):
-                await asyncio.wait_for(stop.wait(), every)
 
     async def _settle(self, transfer: Transfer) -> bool:
         if transfer.step is Step.REPOINTED:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -11,13 +12,14 @@ from fastapi.testclient import TestClient
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel import media
 from sift.kernel import subprocess as kernel_subprocess
+from sift.kernel.config import Settings
 from sift.kernel.ids import new_id
 from sift.kernel.jobs import (
     JobContext,
     JobQueue,
 )
 from sift.kernel.ml import steps
-from sift.slices.media_jobs import jobs, probing
+from sift.slices.media_jobs import ffmpeg, jobs, probing
 from sift.testing.eventually import until_here
 
 Context = Callable[[str, dict[str, object]], Awaitable[JobContext]]
@@ -92,3 +94,13 @@ def watch_launches(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
     monkeypatch.setattr(media, "run", counted_run)
     monkeypatch.setattr(kernel_subprocess, "capture", counted_capture)
     return seen
+
+
+def one_frame_args(path: Path, timestamp_ms: int, *, size: int, settings: Settings) -> list[str]:
+    return media.raw_frame_args(
+        path,
+        ffmpeg.hash_frame_moment(timestamp_ms),
+        filters=ffmpeg.hash_frame_filter(size),
+        pixel_format=ffmpeg.HASH_PIXEL_FORMAT,
+        settings=settings,
+    )

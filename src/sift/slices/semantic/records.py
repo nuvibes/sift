@@ -48,8 +48,6 @@ _COUNT_DESCRIBED_HIDDEN = splice(
     HIDDEN=HIDDEN_FILES,
 )
 
-_ANY_DESCRIBED = "SELECT 1 AS found FROM semantic_indexed WHERE revision = ? LIMIT 1"
-
 _COUNT_BY_OTHERS = (
     "SELECT COALESCE(SUM(files), 0) AS total FROM semantic_counts"
     " WHERE revision <> ? AND revision <> ?"
@@ -61,8 +59,6 @@ _ANY_BY_OTHERS = (
 )
 
 _REVISIONS = "SELECT revision FROM semantic_counts WHERE files > 0 OR frames > 0"
-
-_SETTLED = "SELECT asset_id FROM semantic_indexed WHERE revision = ?"
 
 _SET = "SELECT reading, beside FROM semantic_set WHERE id = 1"
 _BEGIN = "UPDATE semantic_set SET beside = ? WHERE id = 1 AND beside IS NULL AND reading <> ?"
@@ -174,9 +170,6 @@ class Records:
         rows = await self._database.fetch_all(sql, params)
         return {str(row["asset_id"]): int(row["indexed_at"]) for row in rows}
 
-    async def describes_anything(self, revision: str) -> bool:
-        return await self._database.fetch_one(_ANY_DESCRIBED, (revision,)) is not None
-
     async def described_count(self, revision: str) -> int:
         row = await self._database.fetch_one(_COUNT_DESCRIBED, (revision,))
         return int(row["total"]) if row is not None else 0
@@ -239,10 +232,6 @@ class Records:
 
     def never(self) -> Lack:
         return Lack(_NEVER_DESCRIBED)
-
-    async def settled_ids(self, revision: str) -> set[str]:
-        rows = await self._database.fetch_all(_SETTLED, (revision,))
-        return {str(row["asset_id"]) for row in rows}
 
 
 def _two(kept: Sequence[str]) -> tuple[str, str]:

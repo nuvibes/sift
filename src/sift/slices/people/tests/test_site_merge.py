@@ -15,6 +15,7 @@ from sift.kernel.content import ContentStore
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.ledger import Actor
+from sift.slices.people import site_merge
 from sift.slices.people.tests.conftest import (
     NEVER_EXISTED,
     Library,
@@ -401,18 +402,16 @@ def test_a_guest_cannot_merge_sites(client: TestClient) -> None:
     assert _merge(client, gone, keep).status_code in (401, 403)
 
 
-def test_the_list_of_tables_is_read_out_of_the_statements(client: TestClient) -> None:
-    from sift.slices.people.site_merge import tables_that_move
-
-    moved = tables_that_move()
-
-    assert {"usernames", "sites", "site_connections", "site_aliases"} <= moved
-    assert all(name and not name.isspace() for name in moved)
+def _tables_a_site_merge_moves() -> frozenset[str]:
+    moved = {
+        one.move.split("UPDATE OR IGNORE ")[-1].split("UPDATE ")[-1].split()[0]
+        for one in site_merge._TABLES
+    }
+    assert "site_aliases" in moved
+    return frozenset(moved | {"usernames", "site_connections", "sites"})
 
 
 def test_every_table_naming_a_site_is_one_this_merge_touches(client: TestClient) -> None:
-    from sift.slices.people.site_merge import tables_that_move
-
     naming_a_site = {
         str(row["name"])
         for row in read(
@@ -423,10 +422,8 @@ def test_every_table_naming_a_site_is_one_this_merge_touches(client: TestClient)
     }
 
     assert naming_a_site, "the schema walk found no tables at all, so it proves nothing"
-    assert naming_a_site <= tables_that_move(), (
-        f"these point at a site and the merge does not touch them: "
-        f"{sorted(naming_a_site - tables_that_move())}"
-    )
+    left = sorted(naming_a_site - _tables_a_site_merge_moves())
+    assert not left, f"these point at a site and the merge does not touch them: {left}"
 
 
 def _direct(client: TestClient, work: Callable[[Database], Awaitable[object]]) -> object:

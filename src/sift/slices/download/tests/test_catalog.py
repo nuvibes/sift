@@ -65,7 +65,6 @@ def test_a_host_reachable_by_one_path_is_known_to_the_other(record: catalog.Site
         assert registry.classify(url).site == record.site
         if record.extract is not None:
             assert sites.match_site(url) is record, f"{host} has no extractor path"
-            assert sites.site_site(url) == record.site
 
 
 @pytest.mark.parametrize("record", catalog.SITES, ids=lambda record: record.key)

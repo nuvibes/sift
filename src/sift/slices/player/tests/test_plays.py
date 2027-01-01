@@ -9,7 +9,7 @@ import pytest
 
 from sift.kernel.access import Repository
 from sift.kernel.db import Database
-from sift.slices.player.plays import Place, plays_of_asset, record_play
+from sift.slices.player.plays import Place, record_play
 from sift.testing.fixtures import Actors, World
 
 pytestmark = pytest.mark.unit
@@ -108,7 +108,7 @@ async def test_the_second_piece_of_a_sitting_counts_back_over_the_whole_of_it(
     assert first["duration_ms"] == 30_000 and second["duration_ms"] == 20_000
 
 
-async def test_what_a_file_has_been_watched_is_three_numbers(
+async def test_every_sitting_is_kept_under_the_user_it_was(
     temp_db: Database, access: Repository, world: World, actors: Actors
 ) -> None:
     for milliseconds in (10_000, 5_000):
@@ -131,19 +131,10 @@ async def test_what_a_file_has_been_watched_is_three_numbers(
         heat={},
     )
 
-    watched = await plays_of_asset(temp_db, actors.admin.id, world.solo)
+    mine = [one for one in await _rows(temp_db) if one["user_id"] == actors.admin.id]
 
-    assert watched.sittings == 2
-    assert watched.watched_ms == 15_000
-    assert watched.last_at is not None
-
-
-async def test_a_file_nobody_has_watched_answers_nothing_rather_than_no_row(
-    temp_db: Database, access: Repository, world: World, actors: Actors
-) -> None:
-    watched = await plays_of_asset(temp_db, actors.admin.id, world.twin)
-
-    assert watched == type(watched)(sittings=0, watched_ms=0, last_at=None)
+    assert [one["duration_ms"] for one in mine] == [10_000, 5_000]
+    assert all(one["started_at"] is not None for one in mine)
 
 
 async def test_a_sitting_outlives_the_file_it_measured(
@@ -241,8 +232,6 @@ async def test_a_picture_is_one_sitting_and_not_two(
 
     (row,) = await _rows(temp_db)
     assert row["duration_ms"] == 4_000
-    watched = await plays_of_asset(temp_db, actors.admin.id, world.solo)
-    assert watched.sittings == 1 and watched.watched_ms == 4_000
 
 
 async def test_two_sittings_with_one_file_stay_two_rows(

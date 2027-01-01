@@ -19,7 +19,14 @@ from sift.kernel.wiring import QUEUE, part_of_app
 from sift.slices.player import policy, tuning
 from sift.slices.player.cache import SegmentCache
 from sift.slices.player.service import PlayerService, SegmentUnavailable
-from sift.slices.player.tests.conftest import ANCIENT, REFUSED, Library, sign_in, write
+from sift.slices.player.tests.conftest import (
+    ANCIENT,
+    PLAYS_NOTHING,
+    REFUSED,
+    Library,
+    sign_in,
+    write,
+)
 from sift.slices.player.tests.conftest import asset as an_asset
 from sift.slices.player.tests.conftest import db_path as _db_path
 from sift.slices.player.transcode import render
@@ -294,7 +301,7 @@ def test_a_sensible_height_in_the_query_is_honoured(client: TestClient, library:
 def test_a_file_already_below_the_ceiling_that_still_cannot_keep_up_is_not_scaled() -> None:
     plan = policy.decide(
         replace(an_asset(vcodec="av1", width=1280, height=720, fps=240.0), acodec=None),
-        policy.ClientCapabilities.nothing(),
+        PLAYS_NOTHING,
         max_height=1080,
         cpu_count=1,
     )

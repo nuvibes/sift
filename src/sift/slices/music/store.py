@@ -121,13 +121,6 @@ ON CONFLICT(a_id, b_id) DO UPDATE SET ber = excluded.ber,
 
 _STAMP_INDEXED = "UPDATE audio_fingerprints SET indexed_scheme = ? WHERE asset_id = ?"
 
-_PAIRS_OF = """
-SELECT a_id, b_id, ber, offset_s, windows, matching, computed_at FROM music_pairs WHERE a_id = ?
-UNION ALL
-SELECT a_id, b_id, ber, offset_s, windows, matching, computed_at FROM music_pairs WHERE b_id = ?
- ORDER BY ber, a_id, b_id
-"""
-
 GROUP_LIMIT = 500
 
 _GROUP = """
@@ -343,21 +336,6 @@ class MusicStore:
     async def settle(self, asset_id: str) -> None:
         await self._db.execute(_STAMP_INDEXED, (KEY_SCHEME, asset_id))
 
-    async def pairs_of(self, asset_id: str) -> list[Pair]:
-        rows = await self._db.fetch_all(_PAIRS_OF, (asset_id, asset_id))
-        return [
-            Pair(
-                a_id=str(row["a_id"]),
-                b_id=str(row["b_id"]),
-                ber=float(row["ber"]),
-                offset_s=float(row["offset_s"]),
-                windows=int(row["windows"]),
-                matching=int(row["matching"]),
-                computed_at=int(row["computed_at"]),
-            )
-            for row in rows
-        ]
-
     async def music_group(self, asset_id: str) -> list[str]:
         return await self._group(asset_id, user_id=None, reveal=False)
 
@@ -440,11 +418,6 @@ ON CONFLICT(asset_id) DO UPDATE SET looked_up_at = excluded.looked_up_at,
   recording_id = excluded.recording_id, title = excluded.title, artists = excluded.artists,
   score = excluded.score
 """
-
-_LOOKUP_OF = (
-    "SELECT status, lengths_sent, recording_id, title, artists, score FROM music_lookups"
-    " WHERE asset_id = ?"
-)
 
 _ANY_AGE = 2**62
 
@@ -565,19 +538,6 @@ class NameStore:
     @staticmethod
     async def keep_lookup_on(connection: Connection, asset_id: str, kept: LookupKept) -> None:
         await connection.execute(_KEEP_LOOKUP, _lookup_row(asset_id, kept))
-
-    async def lookup_of(self, asset_id: str) -> LookupKept | None:
-        row = await self._db.fetch_one(_LOOKUP_OF, (asset_id,))
-        if row is None:
-            return None
-        return LookupKept(
-            status=str(row["status"]),
-            lengths_sent=tuple(int(one) for one in json.loads(str(row["lengths_sent"]))),
-            recording_id=row["recording_id"],
-            title=row["title"],
-            artists=row["artists"],
-            score=None if row["score"] is None else float(row["score"]),
-        )
 
     async def key_id(self) -> str | None:
         row = await self._db.fetch_one(_KEY_ID)

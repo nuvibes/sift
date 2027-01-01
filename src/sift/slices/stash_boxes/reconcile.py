@@ -166,10 +166,6 @@ class Reconciler:
             found = [one for one in found if one.key in COLUMNS]
         return found
 
-    async def disagreement_count(self, viewer: Viewer, subject: str, local_id: str) -> int | None:
-        waiting = await self.for_subject(viewer, subject, local_id)
-        return None if waiting is None else len(waiting)
-
     async def disagreement_mark(
         self, viewer: Viewer, subject: str, local_id: str
     ) -> tuple[int | None, list[str]]:

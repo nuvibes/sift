@@ -310,17 +310,6 @@ async def test_a_reading_while_other_programs_were_busy_is_taken_again_and_marke
     ]
 
 
-async def test_steady_takes_a_level_once_and_marks_it_busy() -> None:
-    taken: list[int] = []
-
-    async def take() -> int:
-        taken.append(1)
-        return len(taken)
-
-    assert await selftest.steady(take, lambda n: -n, lambda: False) == 1
-    assert await selftest.steady(take, lambda n: -n, lambda: True) == -2
-
-
 def test_the_device_load_reader_says_whether_others_are_busy(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

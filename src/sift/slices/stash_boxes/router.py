@@ -12,7 +12,6 @@ from sift.slices.stash_boxes import (
     router_reconcile,
     router_scan,
 )
-from sift.slices.stash_boxes.match_words import _settled_words as _settled_words
 from sift.slices.stash_boxes.router_base import _pack_slug as _pack_slug
 from sift.slices.stash_boxes.router_links import _still_given as _still_given
 from sift.slices.stash_boxes.router_matches import TAGGER as TAGGER

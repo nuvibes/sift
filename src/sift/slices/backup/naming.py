@@ -35,10 +35,6 @@ def moment_in_name(name: str) -> float | None:
     return taken.timestamp()
 
 
-def _by_age(entry: Path) -> tuple[float, str]:
-    return (moment_in_name(entry.name) or 0.0, entry.name)
-
-
 def _taken_at(entry: Path) -> float:
     found = moment_in_name(entry.name)
     return os.stat(system_path(entry)).st_mtime if found is None else found

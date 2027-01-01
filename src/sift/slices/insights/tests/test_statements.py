@@ -431,7 +431,6 @@ def test_a_period_is_this_devices_calendar() -> None:
     assert (THIS_MONTH.start, THIS_MONTH.end) == (date(2026, 9, 1), date(2026, 9, 30))
     assert (EVER.start, EVER.end) == (date(2026, 3, 3), TODAY)
     assert THIS_MONTH.previous() == AUGUST
-    assert THIS_MONTH.days_so_far == 25 and AUGUST.days_so_far == 31
     assert st.when(LAST_WEEK) == "last week" and st.when(AUGUST) == "in August"
 
 

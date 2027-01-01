@@ -75,11 +75,6 @@ class Period:
     def is_open(self) -> bool:
         return self.start <= self.today <= self.end
 
-    @property
-    def days_so_far(self) -> int:
-        last = min(self.end, self.today)
-        return max((last - self.start).days + 1, 0)
-
     def previous(self) -> Period | None:
         if self.span == "all":
             return None

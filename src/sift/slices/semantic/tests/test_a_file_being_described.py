@@ -12,9 +12,9 @@ from sift.kernel.content import ContentStore
 from sift.kernel.db import Database
 from sift.slices.semantic import settings as semantic_settings
 from sift.slices.semantic import writing
-from sift.slices.semantic.records import Records
 from sift.slices.semantic.store import DIMENSION
 from sift.slices.semantic.tests import test_service as served
+from sift.slices.semantic.tests.conftest import settled_ids
 from sift.slices.semantic.tests.test_service import REVISION, _an_asset, picture
 
 pytestmark = pytest.mark.integration
@@ -41,7 +41,7 @@ async def test_a_file_described_is_on_record_in_the_same_write(
     assert await service.indexed_frames() == 0
 
     assert await service.describe_frames(asset_id, [(0, picture())]) == 1
-    assert await Records(temp_db).settled_ids(REVISION) == {asset_id}
+    assert await settled_ids(temp_db, REVISION) == {asset_id}
     assert await service.prune_index() == 0
 
     found = await service.nearest([1.0] + [0.0] * (DIMENSION - 1), limit=5)

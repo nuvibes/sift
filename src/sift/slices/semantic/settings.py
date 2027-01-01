@@ -24,12 +24,6 @@ MODEL_KEY = "semantic.model"
 DEVICE_KEY = "semantic.device"
 
 
-def describes_together(*, workers: int, faces_together: int, faces_running: bool) -> int:
-    if not faces_running:
-        return max(1, workers)
-    return max(1, workers - faces_together)
-
-
 def register() -> None:
     register_setting(
         key=ENABLED_KEY,

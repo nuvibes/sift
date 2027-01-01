@@ -11,7 +11,7 @@ import pytest
 
 from sift.kernel.content import Asset
 from sift.slices.player import policy, tuning
-from sift.slices.player.tests.conftest import asset
+from sift.slices.player.tests.conftest import PLAYS_NOTHING, asset
 
 pytestmark = pytest.mark.unit
 
@@ -173,7 +173,7 @@ def test_a_silent_file_is_not_treated_as_having_unsupported_audio() -> None:
 def test_a_still_image_is_served_as_itself() -> None:
     plan = policy.decide(
         asset(media_type="image", vcodec="", acodec=None),
-        policy.ClientCapabilities.nothing(),
+        PLAYS_NOTHING,
         max_height=1080,
         cpu_count=4,
     )
@@ -181,7 +181,7 @@ def test_a_still_image_is_served_as_itself() -> None:
 
 
 def test_a_client_that_reported_nothing_gets_a_transcode() -> None:
-    plan = policy.decide(asset(), policy.ClientCapabilities.nothing(), max_height=1080, cpu_count=4)
+    plan = policy.decide(asset(), PLAYS_NOTHING, max_height=1080, cpu_count=4)
     assert plan.route is policy.Route.TRANSCODE
 
 

@@ -381,30 +381,6 @@ async def test_a_session_moves_only_between_live_states_and_ends_only_in_a_final
 
 
 @pytest.mark.integration
-async def test_a_history_line_names_the_other_device_only_when_one_session_answers(
-    tmp_path: Path,
-) -> None:
-    from sift.slices.swap.store import peer_of
-
-    database = await _database(tmp_path)
-    try:
-        store = SessionStore(database)
-        who = await create_user(database, Role.ADMIN)
-        await store.create(
-            "01HOLDSESSION000000000004",
-            role="guest",
-            started_at=_NOW,
-            started_by=who.id,
-            peer_device=_HOST,
-        )
-
-        assert await peer_of(database, "00000004") == _HOST
-        assert await peer_of(database, "99999999") is None
-    finally:
-        await database.close()
-
-
-@pytest.mark.integration
 async def test_asking_about_nobody_reads_nothing(tmp_path: Path) -> None:
     from sift.slices.swap.store import aliases_of_people, box_ids_of_people, people_by_box
 

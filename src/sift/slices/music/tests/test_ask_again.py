@@ -29,6 +29,7 @@ from sift.slices.music.tests.test_lookup import (
     _MASTER,
     _AcoustID,
     _context,
+    _kept,
     _library,
     _Settings,
     _task,
@@ -161,8 +162,8 @@ async def test_a_file_named_while_its_ask_again_waited_is_not_asked(tmp_path: Pa
         context.payload["again"] = True
         await task.run(context)
         assert silent.asked == []
-        kept = await names.lookup_of("pmv")
-        assert kept is not None and kept.status == "nothing"
+        kept = await _kept(database)
+        assert kept is not None and kept[0] == "nothing"
     finally:
         await database.close()
 
@@ -182,8 +183,8 @@ async def test_a_file_asked_again_keeps_its_answer_until_the_new_one_lands(
         context = _context()
         context.payload["again"] = True
         await task.run(context)
-        kept = await names.lookup_of("pmv")
-        assert kept is not None and kept.status == "nothing" and len(silent.asked) == 3
+        kept = await _kept(database)
+        assert kept is not None and kept[0] == "nothing" and len(silent.asked) == 3
         row = await database.fetch_one("SELECT looked_up_at FROM music_lookups")
         assert row is not None and int(row["looked_up_at"]) != _NOW - 40 * _DAY
         recording = Recording(
@@ -192,8 +193,8 @@ async def test_a_file_asked_again_keeps_its_answer_until_the_new_one_lands(
         answer = LookupAnswer(results=(Result(id="r", score=0.9, recordings=(recording,)),))
         task, _spread = await _task(database, _AcoustID({187: answer}), {LOOKUP_KEY: True})
         await task.run(context)
-        kept = await names.lookup_of("pmv")
-        assert kept is not None and kept.status == "named"
+        kept = await _kept(database)
+        assert kept is not None and kept[0] == "named"
         credited = await database.fetch_all(
             "SELECT a.name, sa.source FROM song_artists sa JOIN artists a ON a.id = sa.artist_id"
             " ORDER BY sa.position"

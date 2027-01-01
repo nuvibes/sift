@@ -127,9 +127,6 @@ class NatPmp:
         self._waking_tries = waking_tries
         self._tunnel = tunnel
 
-    async def public_address(self) -> str:
-        return await self._public_address(_Trace(allowed=self._waking_tries))
-
     async def _public_address(self, trace: _Trace) -> str:
         reply = await self._ask(
             struct.pack("!BB", _VERSION, _OP_PUBLIC_ADDRESS),

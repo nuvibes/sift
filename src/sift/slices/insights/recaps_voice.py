@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 import zlib
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
 from fractions import Fraction
@@ -293,7 +293,3 @@ def spoken_by(
     return Voice(
         render(chosen.headline, facts.slots), render(chosen.context, facts.slots), chosen.id
     )
-
-
-def every_phrasing() -> Sequence[tuple[str, Phrasing]]:
-    return [(kind, one) for kind, lines in LINES.items() for one in lines]

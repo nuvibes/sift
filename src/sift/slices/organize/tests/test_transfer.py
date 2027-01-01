@@ -506,58 +506,6 @@ async def test_a_first_copy_whose_library_folder_was_removed_is_left_alone(
     assert (managed.path / "clip.mp4").is_file()
 
 
-async def test_settling_runs_until_it_is_stopped(
-    organizer: Organizer,
-    library_store: LibraryStore,
-    temp_db: Database,
-    managed: Library,
-    second_managed: Library,
-    add_file: Any,
-    admin: Viewer,
-) -> None:
-    import asyncio
-
-    added = await add_file(managed, "clip.mp4")
-    await _stopped_at(organizer, library_store, added, second_managed, admin, "_repoint")
-    stop = asyncio.Event()
-    left: list[int] = []
-    real = Transferer.recover
-
-    async def twice(self: Transferer) -> int:
-        left.append(await real(self))
-        if len(left) == 2:
-            stop.set()
-        return left[-1]
-
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(Transferer, "recover", twice)
-        await organizer._transfers.keep_settling(stop, every=0.01)
-
-    assert left == [0, 0]
-    assert _copies(managed.path, second_managed.path) == [second_managed.path / "clip.mp4"]
-    assert await TransferStore(temp_db).open() == []
-
-
-async def test_settling_goes_on_after_a_round_that_failed(organizer: Organizer) -> None:
-    import asyncio
-
-    stop = asyncio.Event()
-    rounds: list[int] = []
-
-    async def fails_once(self: Transferer) -> int:
-        rounds.append(1)
-        if len(rounds) == 2:
-            stop.set()
-            return 0
-        raise RuntimeError("the database went away")
-
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(Transferer, "recover", fails_once)
-        await organizer._transfers.keep_settling(stop, every=0.01)
-
-    assert len(rounds) == 2
-
-
 async def test_a_disk_that_fails_while_settling_leaves_the_move_for_later(
     organizer: Organizer,
     library_store: LibraryStore,
@@ -608,12 +556,3 @@ async def test_the_organizer_refuses_a_name_taken_on_the_other_disk_before_copyi
 
     assert (second_managed.path / "clip.mp4").read_bytes() == b"somebody else's file"
     assert (managed.path / "clip.mp4").is_file()
-
-
-async def test_the_organizer_settles_until_it_is_stopped(organizer: Organizer) -> None:
-    import asyncio
-
-    stop = asyncio.Event()
-    stop.set()
-
-    await organizer.keep_settling(stop)

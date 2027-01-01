@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 
+from sift.kernel.db import Database
 from sift.slices.swap import receipt
 from sift.slices.swap.models import ReceiptUndo
 from sift.slices.swap.router import _directions, _rate
@@ -186,6 +187,11 @@ def test_a_receipt_with_files_in_use_offers_the_undo_again() -> None:
     ).can_undo
 
 
+async def _undone(database: Database, session_id: str, undo: ReceiptUndo) -> bool:
+    async with database.write() as connection:
+        return await receipt._undone_on(connection, session_id, undo)
+
+
 @pytest.mark.integration
 async def test_a_second_undo_is_written_only_over_one_that_left_files_in_use(
     tmp_path: Path,
@@ -196,12 +202,12 @@ async def test_a_second_undo_is_written_only_over_one_that_left_files_in_use(
         store = SessionStore(database)
         await store.create(session_id, role="guest", started_at=1, started_by=VIEWER)
         held = ReceiptUndo(at=5, files=30, from_disk=True, in_use=11, kept=1)
-        assert await receipt.mark_undone(database, session_id, held)
+        assert await _undone(database, session_id, held)
         kept = await receipt.read(database, session_id)
         assert kept is not None and kept.undo == held
         whole = ReceiptUndo(at=9, files=41, from_disk=True, kept=1)
-        assert await receipt.mark_undone(database, session_id, whole)
-        assert not await receipt.mark_undone(database, session_id, whole)
+        assert await _undone(database, session_id, whole)
+        assert not await _undone(database, session_id, whole)
         kept = await receipt.read(database, session_id)
         assert kept is not None and kept.undo == whole
     finally:

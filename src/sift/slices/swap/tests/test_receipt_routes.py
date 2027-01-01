@@ -324,9 +324,7 @@ async def test_past_swaps_are_listed_newest_first_a_page_at_a_time(world: Any) -
             session_id, state="done" if reason == "done" else "failed", reason=reason, now=20 + n
         )
     await store.create("01HPASTSWAPSLIVE000000000", role="guest", started_at=99, started_by=VIEWER)
-    await receipt.mark_undone(
-        store.database, "01HPASTSWAPS0000000000000", ReceiptUndo(at=30, files=1)
-    )
+    await receipt.finish(store.database, "01HPASTSWAPS0000000000000", ReceiptUndo(at=30, files=1))
 
     first = await client.get("/api/swap/past?limit=2")
     assert first.status_code == 200, first.text

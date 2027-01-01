@@ -15,6 +15,7 @@ from blake3 import blake3
 from sift.kernel.config import Settings
 from sift.kernel.hardware import HardwareReport
 from sift.kernel.ml import tuned
+from sift.slices.semantic import weights
 from sift.slices.semantic import weights as semantic_weights
 from sift.slices.semantic.embed import (
     FRAME_SIZE,
@@ -213,7 +214,8 @@ async def test_a_picture_is_described_from_the_pooled_output(
     described = await embedder.describe_pictures([picture()])
 
     assert described == [pytest.approx([0.6, 0.8])]
-    assert embedder.loaded_picture_model().session.asked == [["pooler_output"]]
+    loaded = embedder._runner.load(weights.working_set(embedder._family)[0])
+    assert loaded.session.asked == [["pooler_output"]]
 
 
 async def test_each_picture_is_one_ask_of_the_step_and_nothing_is_prepared_here(

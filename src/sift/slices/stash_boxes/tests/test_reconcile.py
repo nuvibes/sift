@@ -628,7 +628,7 @@ async def test_one_record_is_asked_about_on_its_own(temp_db: Database) -> None:
     assert [(one.local_id, one.key, one.theirs) for one in mine] == [
         ("p1", "birth_date", "1991-02-02")
     ]
-    assert await reconciler.disagreement_count(ADMIN, "person", "p1") == 1
+    assert (await reconciler.disagreement_mark(ADMIN, "person", "p1"))[0] == 1
 
 
 async def test_the_mark_names_each_box_that_disagrees_once(temp_db: Database) -> None:
@@ -674,7 +674,7 @@ async def test_a_record_nothing_is_linked_to_has_nothing_waiting(temp_db: Databa
     reconciler = _reconciler(service, _Writer())
 
     assert await reconciler.for_subject(ADMIN, "person", "p9") == []
-    assert await reconciler.disagreement_count(ADMIN, "person", "p9") == 0
+    assert await reconciler.disagreement_mark(ADMIN, "person", "p9") == (0, [])
 
 
 async def test_a_field_already_settled_is_not_counted_again(temp_db: Database) -> None:
@@ -687,7 +687,7 @@ async def test_a_field_already_settled_is_not_counted_again(temp_db: Database) -
 
     assert await reconciler.settle(ADMIN, waiting[0], take_theirs=False) is True
 
-    assert await reconciler.disagreement_count(ADMIN, "person", "p1") == 0
+    assert (await reconciler.disagreement_mark(ADMIN, "person", "p1"))[0] == 0
 
 
 async def test_a_whole_wall_can_be_asked_which_of_its_records_disagree(temp_db: Database) -> None:
@@ -729,7 +729,8 @@ async def test_there_is_no_question_to_ask_about_some_things(temp_db: Database) 
     assert await _reconciler(service, writer, hidden).for_subject(ADMIN, "person", "p1") is None
     guest = Viewer(id="guest", role=Role.GUEST)
     assert await _reconciler(service, writer).for_subject(guest, "person", "p1") is None
-    assert await _reconciler(service, writer).disagreement_count(guest, "person", "p1") is None
+    nothing = await _reconciler(service, writer).disagreement_mark(guest, "person", "p1")
+    assert nothing == (None, [])
 
 
 class _FileWriter(_Writer):

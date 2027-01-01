@@ -40,10 +40,6 @@ class SemanticSeam(Protocol):
         self, text: str, *, limit: int, asker: Viewer | None
     ) -> tuple[tuple[str, float], ...] | None: ...
 
-    async def like_asset(
-        self, asset_id: str, *, limit: int
-    ) -> tuple[tuple[str, float], ...] | None: ...
-
     async def lookalikes(
         self, asset_id: str, *, limit: int, asker: Viewer | None
     ) -> tuple[tuple[str, float], ...]: ...
@@ -51,8 +47,6 @@ class SemanticSeam(Protocol):
     async def describe_many(
         self, asset_ids: Sequence[str]
     ) -> Mapping[str, Sequence[float]] | None: ...
-
-    async def can_answer(self) -> bool: ...
 
 
 @runtime_checkable
@@ -259,10 +253,6 @@ class RemovedMembersSeam(Protocol):
 
 @runtime_checkable
 class DisagreementSeam(Protocol):
-    async def disagreement_count(
-        self, viewer: Viewer, subject: str, local_id: str
-    ) -> int | None: ...
-
     async def disagreement_mark(
         self, viewer: Viewer, subject: str, local_id: str
     ) -> tuple[int | None, list[str]]: ...

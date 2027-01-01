@@ -15,8 +15,8 @@ from sift.kernel.db_judged import in_one_trip
 from sift.kernel.db_writer import PagePacer
 from sift.kernel.log import JobCost, costing
 from sift.slices.semantic import writing
-from sift.slices.semantic.records import Records
 from sift.slices.semantic.store import VectorStore
+from sift.slices.semantic.tests.conftest import settled_ids
 from sift.slices.semantic.tests.test_kept_files import unit
 from sift.slices.semantic.writing import DescriptionWriter
 from sift.testing.eventually import until
@@ -62,7 +62,7 @@ async def queued(writer: DescriptionWriter, files: int) -> None:
 
 async def held(database: Database) -> tuple[set[str], set[str]]:
     numbers = await database.fetch_all("SELECT DISTINCT asset_id FROM semantic_frame_keys")
-    return {str(one["asset_id"]) for one in numbers}, await Records(database).settled_ids(REVISION)
+    return {str(one["asset_id"]) for one in numbers}, await settled_ids(database, REVISION)
 
 
 async def test_files_that_waited_for_the_writer_go_in_one_write(

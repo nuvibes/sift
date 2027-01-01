@@ -32,6 +32,7 @@ from sift.kernel.jobs import (
 )
 from sift.kernel.jobs.frames_read import frames_read
 from sift.kernel.jobs.tuning import BACKGROUND_PRIORITY
+from sift.kernel.long_paths import tool_path
 from sift.kernel.media import Source
 from sift.slices.media_jobs import (
     ffmpeg,
@@ -40,7 +41,12 @@ from sift.slices.media_jobs import (
     tuning,
 )
 from sift.slices.media_jobs.tests.conftest import VIDEO_SECONDS, draw, take_in
-from sift.slices.media_jobs.tests.support import Context, probe_and_fingerprint, watch_launches
+from sift.slices.media_jobs.tests.support import (
+    Context,
+    one_frame_args,
+    probe_and_fingerprint,
+    watch_launches,
+)
 from sift.testing.fixtures import LibraryRoot
 
 pytestmark = [pytest.mark.integration]
@@ -809,13 +815,31 @@ async def test_the_batched_hash_frames_are_the_bytes_the_one_frame_command_gives
     batched = await fingerprints._grey_frames(video, timestamps, settings=settings)
     singly = [
         await media.run(
-            ffmpeg.frame_args(video, at, size=perceptual.HASH_FRAME_SIZE, settings=settings),
+            one_frame_args(video, at, size=perceptual.HASH_FRAME_SIZE, settings=settings),
             time_limit=60,
             capture=True,
         )
         for at in timestamps
     ]
     assert batched == singly
+
+
+def _one_still_args(path: Path, at: float, *, width: int, settings: Settings) -> list[str]:
+    return [
+        settings.ffmpeg_path,
+        *media.background_flags(settings),
+        *ffmpeg.stash_box_moment(at).seek,
+        "-i",
+        tool_path(path),
+        "-frames:v",
+        "1",
+        "-vf",
+        ffmpeg.stash_box_filter(width),
+        *ffmpeg.STASH_BOX_OUTPUT,
+        "-f",
+        "rawvideo",
+        "pipe:1",
+    ]
 
 
 async def test_the_stash_box_stills_come_from_one_process_and_are_the_same_bytes(
@@ -835,9 +859,7 @@ async def test_the_stash_box_stills_come_from_one_process_and_are_the_same_bytes
     assert len(stills) == 1 and stills[0].count("-i") == perceptual.SCENE_FRAMES
     shots = [
         await media.run(
-            ffmpeg.stash_box_still_args(
-                video, at, width=perceptual.SCENE_SHOT_WIDTH, settings=settings
-            ),
+            _one_still_args(video, at, width=perceptual.SCENE_SHOT_WIDTH, settings=settings),
             time_limit=60,
             capture=True,
         )

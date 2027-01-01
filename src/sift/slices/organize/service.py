@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import contextlib
 import os
 import time
@@ -544,10 +543,6 @@ class Organizer:
         except StoppedAnswering:
             return NOT_ANSWERING
 
-    async def last_move(self, asset_id: str) -> str | None:
-        latest = await self.undoable(asset_id)
-        return None if latest is None else latest[0]
-
     async def copies(self, asset_id: str, *, actor: Viewer) -> list[tuple[Location, str | None]]:
         if not actor.is_admin or await self._access.open_asset(actor, asset_id) is None:
             return []
@@ -760,9 +755,6 @@ class Organizer:
 
     async def settle_moves(self) -> int:
         return await self._transfers.recover()
-
-    async def keep_settling(self, stop: asyncio.Event) -> None:
-        await self._transfers.keep_settling(stop)
 
     async def _record(
         self,

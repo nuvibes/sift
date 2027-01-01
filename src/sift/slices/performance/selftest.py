@@ -76,9 +76,7 @@ from sift.slices.performance.selftest_figures import StorageCurve as StorageCurv
 from sift.slices.performance.selftest_figures import StorageLevel as StorageLevel
 from sift.slices.performance.selftest_figures import how_sure as how_sure
 from sift.slices.performance.selftest_figures import middle_by as middle_by
-from sift.slices.performance.selftest_figures import midpoint as midpoint
 from sift.slices.performance.selftest_figures import near_best as near_best
-from sift.slices.performance.selftest_figures import steady as steady
 from sift.slices.performance.selftest_figures import storage_name as storage_name
 from sift.slices.performance.selftest_figures import sureness as sureness
 from sift.slices.performance.selftest_photos import photos_measured, small_read

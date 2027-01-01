@@ -326,13 +326,12 @@ async def test_releasing_from_one_of_several_redundant_assets_finds_the_right_on
 
 
 def test_a_video_fingerprint_of_the_wrong_width_is_not_comparable() -> None:
-    matcher = Matcher()
     full = "ab" * (VIDEO_HEX // 2)
     short = "ab" * ((VIDEO_HEX - 16) // 2)
 
-    assert matcher._frames_apart(short, full) is None
-    assert matcher._frames_apart(full, short) is None
-    assert matcher._frames_apart(full, full) == 0
+    assert _parsed([short, full], VIDEO_HEX)[0].tolist() == [1]
+    assert _parsed([full, short], VIDEO_HEX)[0].tolist() == [0]
+    assert _parsed([full, full], VIDEO_HEX)[0].tolist() == [0, 1]
 
 
 def test_two_videos_sharing_one_frame_are_looked_at_and_turned_down() -> None:
@@ -385,8 +384,7 @@ def test_two_fingerprints_that_cannot_be_compared_do_not_agree() -> None:
     kept, words = _parsed([a_frame, a_video, "", None, "0123456789abcdeg", a_frame.upper()], 16)
     assert kept.tolist() == [0, 5], "only the frames of the right width that are hex are compared"
     assert words[:, 0].tolist() == [0x0123456789ABCDEF, 0x0123456789ABCDEF]
-    assert Matcher()._frames_apart(a_frame, a_video) is None
-    assert Matcher()._frames_apart(a_video, a_video) == 0
+    assert _parsed([a_frame, a_video], VIDEO_HEX)[0].tolist() == [1]
 
 
 def test_two_videos_with_the_same_digest_never_become_a_pair() -> None:

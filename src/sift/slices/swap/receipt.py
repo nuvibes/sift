@@ -104,11 +104,6 @@ async def keep(database: Database, session_id: str, body: Mapping[str, Any], now
         await connection.execute(_KEEP, (session_id, json.dumps(body), now))
 
 
-async def mark_undone(database: Database, session_id: str, undo: ReceiptUndo) -> bool:
-    async with telling(database, EVERY_ADMIN, About.JOBS) as connection:
-        return await _undone_on(connection, session_id, undo)
-
-
 async def _undone_on(connection: Connection, session_id: str, undo: ReceiptUndo) -> bool:
     said = undo.model_dump(exclude={"at"}) | await receipt_lists.finished_on(connection, session_id)
     cursor = await connection.execute(_UNDONE, (session_id, undo.at, undo.at, json.dumps(said)))

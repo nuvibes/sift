@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -16,13 +16,6 @@ KEEPS_PACE = 0.75
 TOO_BUSY_SECONDS = 0.25
 
 BUSY = f"measured while {choosing.DISTURBED}"
-
-
-async def steady[T](
-    take: Callable[[], Awaitable[T]], mark: Callable[[T], T], busy: Callable[[], bool]
-) -> T:
-    level = await take()
-    return mark(level) if busy() else level
 
 
 def middle_by[T](runs: Sequence[T], *, key: Callable[[T], float]) -> T:
@@ -40,17 +33,6 @@ def near_best[T: _Rung](levels: Sequence[T], *, key: Callable[[T], float]) -> T 
         return None
     top = max(key(one) for one in levels)
     return next(one for one in levels if key(one) >= top * NEAR_BEST)
-
-
-def midpoint[T: _Rung](levels: Sequence[T], *, key: Callable[[T], float]) -> int | None:
-    if len(levels) < 2:
-        return None
-    best = max(range(len(levels)), key=lambda at: key(levels[at]))
-    other = max((levels[at] for at in (best - 1, best + 1) if 0 <= at < len(levels)), key=key)
-    total = levels[best].at_once + other.at_once
-    if total % 2 or total // 2 in {one.at_once for one in levels}:
-        return None
-    return total // 2
 
 
 def sureness(low: float | None, high: float | None, figure: float, unit: str) -> str:

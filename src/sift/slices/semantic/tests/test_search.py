@@ -26,16 +26,13 @@ class Service:
         supported: bool = True,
         describes: list[float] | None = None,
         found: list[Neighbour] | None = None,
-        anything: bool = True,
     ) -> None:
         self._query_vector = query_vector
         self._supported = supported
         self._describes = describes if describes is not None else []
         self._found = found if found is not None else []
-        self._anything = anything
         self.asked_for: list[int] = []
         self.askers: list[Viewer | None] = []
-        self.asked_anything = 0
         self.asked_many: list[list[str]] = []
 
     async def describe_query(self, text: str) -> list[float] | None:
@@ -44,19 +41,12 @@ class Service:
     async def readiness(self) -> Any:
         return type("Readiness", (), {"supported": self._supported})()
 
-    async def describes(self, asset_id: str) -> list[float]:
-        return self._describes
-
     async def nearest(
         self, vector: list[float], *, limit: int, asker: Viewer | None = None
     ) -> list[Neighbour]:
         self.asked_for.append(limit)
         self.askers.append(asker)
         return self._found
-
-    async def describes_anything(self) -> bool:
-        self.asked_anything += 1
-        return self._anything
 
     async def describes_many(self, asset_ids: list[str]) -> dict[str, list[float]]:
         self.asked_many.append(list(asset_ids))
@@ -105,27 +95,6 @@ async def test_a_question_that_matched_nothing_is_an_empty_answer() -> None:
     finder, _service = search(query_vector=[1.0], found=[])
 
     assert await finder.neighbours("anything", asker=None) == ()
-
-
-async def test_a_file_comes_back_with_what_looks_like_it() -> None:
-    finder, _service = search(
-        describes=[1.0],
-        found=[Neighbour("mine", 0, 0.0), Neighbour("other", 0, 0.2)],
-    )
-
-    assert await finder.like_asset("mine") == (("other", 0.2),)
-
-
-async def test_a_machine_that_cannot_hold_the_index_answers_none() -> None:
-    finder, _service = search(supported=False, describes=[1.0])
-
-    assert await finder.like_asset("mine") is None
-
-
-async def test_a_file_the_pass_has_not_reached_answers_none() -> None:
-    finder, _service = search(describes=[])
-
-    assert await finder.like_asset("mine") is None
 
 
 async def test_more_candidates_are_asked_for_than_a_page_holds() -> None:
@@ -308,26 +277,6 @@ async def test_a_kept_ranking_never_outlives_what_the_asker_may_see(
     await finder.neighbours("red bikini", asker=replace(GUEST, **changed))
 
     assert service.askers == [GUEST, replace(GUEST, **changed)]
-
-
-async def test_an_install_with_descriptions_can_answer() -> None:
-    finder, service = search(anything=True)
-
-    assert await finder.can_answer() is True
-    assert service.asked_anything == 1, "one read, not one per file"
-
-
-async def test_an_install_that_has_described_nothing_cannot_answer() -> None:
-    finder, _service = search(anything=False)
-
-    assert await finder.can_answer() is False
-
-
-async def test_a_machine_that_cannot_hold_the_index_cannot_answer() -> None:
-    finder, service = search(supported=False, anything=True)
-
-    assert await finder.can_answer() is False
-    assert service.asked_anything == 0
 
 
 async def test_many_files_are_described_in_one_ask() -> None:

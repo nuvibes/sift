@@ -474,7 +474,7 @@ def test_rotation_orders_by_the_moment_not_the_spelling(
     first = Path(f"sift-backup-{_MINE}-20261101-013000-0400-0.1.211.zip")
     second = Path(f"sift-backup-{_MINE}-20261101-011000-0500-0.1.211.zip")
     assert sorted([second, first]) == [second, first]
-    assert sorted([second, first], key=naming._by_age) == [first, second]
+    assert sorted([second, first], key=naming._taken_at) == [first, second]
 
 
 def test_the_name_sorts_by_age() -> None:
