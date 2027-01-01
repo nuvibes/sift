@@ -251,6 +251,19 @@ async def test_a_file_is_held_by_the_folder_of_each_of_its_copies(
     assert await tree.folders_holding([]) == {}
 
 
+async def test_the_files_first_seen_in_a_folder_since_a_moment_are_its_own_and_no_older(
+    tree: TreeReads, temp_db: Database
+) -> None:
+    await temp_db.execute(
+        "UPDATE asset_locations SET first_seen_at = ? WHERE asset_id = 'a2'", (_EPOCH + 60,)
+    )
+
+    assert await tree.files_first_seen_in("f-shoot", since=_EPOCH) == {"a1", "a2"}
+    assert await tree.files_first_seen_in("f-shoot", since=_EPOCH + 1) == {"a2"}
+    assert await tree.files_first_seen_in("f-shoot", since=_EPOCH + 60) == {"a2"}
+    assert await tree.files_first_seen_in("f-shoot", since=_EPOCH + 61) == set()
+
+
 async def test_the_names_on_a_folders_path_are_its_own_and_every_one_above(tree: TreeReads) -> None:
     assert set(await tree.names_on_the_path("f-cuts")) == {"one", "shoot", "outtakes"}
     assert await tree.names_on_the_path("f-gone") == []

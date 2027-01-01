@@ -86,6 +86,19 @@ async def test_a_group_given_a_thing_gives_it_to_every_guest_in_it(
     assert len(await _rows(temp_db, _GRANTS)) == 2
 
 
+async def test_what_was_given_to_a_guest_or_a_group_is_told_from_what_was_given_to_nobody(
+    access: Repository, world: World, guests: tuple[str, str, str]
+) -> None:
+    empty = await access.create_group("Nobody yet")
+    await access.give_group(empty.id, ObjectType.FOLDER, world.leaf, SHARE)
+    await access.grant(ObjectType.FOLDER, world.mid, guests[0], RESTRICT)
+    await access.grant(ObjectType.TAG, world.tag, guests[0], SHARE)
+    asked = [world.leaf, world.mid, world.other, world.tag]
+    assert await access.granted_among(ObjectType.FOLDER, asked) == {world.leaf, world.mid}
+    assert await access.granted_among(ObjectType.FOLDER, [world.other]) == set()
+    assert await access.granted_among(ObjectType.FOLDER, []) == set()
+
+
 async def test_a_guest_added_to_a_group_is_given_everything_it_holds(
     temp_db: Database, access: Repository, world: World, guests: tuple[str, str, str]
 ) -> None:
