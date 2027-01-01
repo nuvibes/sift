@@ -62,6 +62,10 @@ _GRANT = (
 _IN_ROOT = (
     "SELECT DISTINCT asset_id FROM asset_locations WHERE root_id = ? ORDER BY asset_id LIMIT ?"
 )
+_USERNAME_ON_FILES_IN_ROOT = (
+    "INSERT OR IGNORE INTO asset_usernames (username_id, asset_id)"  # noqa: S608 (the statement above)
+    f" SELECT ?, asset_id FROM ({_IN_ROOT})"
+)
 _COLUMNS = ("tags", "people", "sites", "collections", "photo_sets", "songs")
 
 
@@ -418,13 +422,20 @@ async def test_a_folders_name_is_owed_the_same_whichever_way_it_is_added_up(
 async def test_a_username_moved_while_its_files_are_owed_reads_exact(library: Library) -> None:
     """The Site's files are owed and wait on the move: each is given back as the counts hold it."""
     lib, database, root = library
-    await database.execute(*hidden_row("root", root, lib.admin))
     username = await database.fetch_one(
         "SELECT aa.username_id AS id, u.site_id FROM asset_usernames aa"
         " JOIN usernames u ON u.id = aa.username_id GROUP BY aa.username_id"
         " ORDER BY COUNT(*) DESC LIMIT 1"
     )
     assert username is not None
+    # More files than a move decides in its own write.
+    await database.execute(
+        # nosemgrep: sift-no-string-built-sql (this file's own statement)
+        _USERNAME_ON_FILES_IN_ROOT,
+        (username["id"], root, visibility_settled.LEFT_FROM + 50),
+    )
+    await _paged(database)
+    await database.execute(*hidden_row("root", root, lib.admin))
     there = await database.fetch_one(
         "SELECT id FROM sites WHERE id <> ? ORDER BY id DESC LIMIT 1", (username["site_id"],)
     )

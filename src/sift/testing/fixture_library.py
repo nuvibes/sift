@@ -76,7 +76,7 @@ SONGS = 99
 GUESTS = 5
 #: What each guest is shared, as a share of the library's files.
 GUEST_SHARE = 0.2
-#: The library folder that holds `one_root` of the files: every guest but the last is shared it.
+#: The library folder that holds `one_root` of the files. No guest is shared it.
 ONE_ROOT = 3
 
 #: Every row is dated from this moment, so the same seed gives the same rows.
@@ -646,6 +646,8 @@ def _grants(
         seen = 0
         order = roots[g:] + roots[:g]
         for root in order:
+            if build.one_root and root == roots[ONE_ROOT]:
+                continue
             if seen >= min(GUEST_SHARE * build.viewer_rows, 1) * len(locations):
                 break
             grants.append((new(), "root", root, guest, "share", EPOCH))

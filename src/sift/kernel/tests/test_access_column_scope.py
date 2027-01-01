@@ -22,7 +22,7 @@ from sift.kernel.access import (
 )
 from sift.kernel.access.repository.asset_facets import ADMIN_FACETS, FACETS
 from sift.kernel.access.repository.read_files import FileReads
-from sift.kernel.db import Database
+from sift.kernel.db import Connection, Database
 from sift.kernel.ids import new_id
 from sift.kernel.tests.access_helpers import _EPOCH
 from sift.testing.fixtures import Actors, hide
@@ -57,7 +57,7 @@ _MARKED = (
 )
 
 
-async def _file(db: Database, root: str, kind: str = "video") -> str:
+async def _file(db: Database | Connection, root: str, kind: str = "video") -> str:
     asset_id = new_id()
     await db.execute(
         "INSERT INTO assets (id, identity, media_type, added_at) VALUES (?, ?, ?, ?)",
@@ -72,58 +72,77 @@ async def _file(db: Database, root: str, kind: str = "video") -> str:
     return asset_id
 
 
+async def _files(db: Database, root: str, count: int, kind: str = "video") -> list[str]:
+    """`count` more files, in one write."""
+    async with db.write() as write:
+        return [await _file(write, root, kind) for _ in range(count)]
+
+
 async def _carry(db: Database, files: list[str], word: str, by: str, site: str = "") -> str:
     """Every file of `files` given one of each thing a column reads, named by `word`, its
-    Username on `site` or on a Site made here. Returns the Site."""
-    made = {kind: new_id() for kind in ("person", "tag", "username", "collection")}
-    made |= {kind: new_id() for kind in ("photo_set", "song", "artist")}
-    made["site"] = site or new_id()
-    spoken = (word, word, word, word, word[:2], word, 205, "1912-06-01", 1871, 1, 1)
-    await db.execute(_PERSON, (made["person"], word, *spoken))
-    if not site:
-        await db.execute(
-            "INSERT INTO sites (id, name, created_at, parent_id) VALUES (?, ?, 0, 'over')",
-            (made["site"], word),
+    Username on `site` or on a Site made here, all in one write. Returns the Site."""
+    async with db.write() as write:
+        made = {kind: new_id() for kind in ("person", "tag", "username", "collection")}
+        made |= {kind: new_id() for kind in ("photo_set", "song", "artist")}
+        made["site"] = site or new_id()
+        spoken = (word, word, word, word, word[:2], word, 205, "1912-06-01", 1871, 1, 1)
+        await write.execute(_PERSON, (made["person"], word, *spoken))
+        if not site:
+            await write.execute(
+                "INSERT INTO sites (id, name, created_at, parent_id) VALUES (?, ?, 0, 'over')",
+                (made["site"], word),
+            )
+        for kind in ("tag", "collection", "photo_set", "song", "artist"):
+            await write.execute(
+                # The table is one of the five named above; every value is bound.
+                # nosemgrep: sift-no-string-built-sql
+                f"INSERT INTO {kind}s (id, name, created_at) VALUES (?, ?, ?)",  # noqa: S608
+                (made[kind], word, _EPOCH),
+            )
+        await write.execute(
+            "INSERT INTO usernames (id, site_id, name, created_at) VALUES (?, ?, ?, ?)",
+            (made["username"], made["site"], word, _EPOCH),
         )
-    for kind in ("tag", "collection", "photo_set", "song", "artist"):
-        await db.execute(
-            # The table is one of the five named above; every value is bound.
-            # nosemgrep: sift-no-string-built-sql
-            f"INSERT INTO {kind}s (id, name, created_at) VALUES (?, ?, ?)",  # noqa: S608
-            (made[kind], word, _EPOCH),
+        await write.execute(
+            "INSERT INTO song_artists (song_id, artist_id, position) VALUES (?, ?, 0)",
+            (made["song"], made["artist"]),
         )
-    await db.execute(
-        "INSERT INTO usernames (id, site_id, name, created_at) VALUES (?, ?, ?, ?)",
-        (made["username"], made["site"], word, _EPOCH),
-    )
-    await db.execute(
-        "INSERT INTO song_artists (song_id, artist_id, position) VALUES (?, ?, 0)",
-        (made["song"], made["artist"]),
-    )
-    links = {
-        "asset_people (asset_id, person_id, source, decided_at)": (made["person"], "folder", 0),
-        "asset_tags (asset_id, tag_id, source, decided_at)": (made["tag"], "folder", 0),
-        "asset_usernames (asset_id, username_id, source, decided_at)": (
-            made["username"],
-            "watermark",
-            0,
-        ),
-        "collection_items (asset_id, collection_id, added_at)": (made["collection"], 0),
-        "photo_set_items (asset_id, photo_set_id, added_at)": (made["photo_set"], 0),
-        "song_files (asset_id, song_id, source, added_at)": (made["song"], "acoustid", 0),
-        "file_verdicts (asset_id, product, code, reason, transient, at)": ("faces", "x", "x", 0, 0),
-        "stash_box_scans (asset_id, box_id, scanned_at, found, id)": ("box", 0, 1, None),
-        "loops (asset_id, start_ms, end_ms, created_by, created_at, id)": (0, 1000, by, 0, None),
-    }
-    row = ("mp4", word, word, word, "1871-01-01", 7777, 3333, 99999999, 1 << 36, 1)
-    for asset_id in files:
-        for into, link in links.items():
-            filled = tuple(new_id() if value is None else value for value in link)
-            marks = ", ".join("?" * (len(link) + 1))
-            # The table and columns are the keys of `links` above; every value is bound.
-            # nosemgrep: sift-no-string-built-sql
-            await db.execute(f"INSERT INTO {into} VALUES ({marks})", (asset_id, *filled))  # noqa: S608
-        await db.execute(_OWN_ROW, (*row, asset_id))
+        links = {
+            "asset_people (asset_id, person_id, source, decided_at)": (made["person"], "folder", 0),
+            "asset_tags (asset_id, tag_id, source, decided_at)": (made["tag"], "folder", 0),
+            "asset_usernames (asset_id, username_id, source, decided_at)": (
+                made["username"],
+                "watermark",
+                0,
+            ),
+            "collection_items (asset_id, collection_id, added_at)": (made["collection"], 0),
+            "photo_set_items (asset_id, photo_set_id, added_at)": (made["photo_set"], 0),
+            "song_files (asset_id, song_id, source, added_at)": (made["song"], "acoustid", 0),
+            "file_verdicts (asset_id, product, code, reason, transient, at)": (
+                "faces",
+                "x",
+                "x",
+                0,
+                0,
+            ),
+            "stash_box_scans (asset_id, box_id, scanned_at, found, id)": ("box", 0, 1, None),
+            "loops (asset_id, start_ms, end_ms, created_by, created_at, id)": (
+                0,
+                1000,
+                by,
+                0,
+                None,
+            ),
+        }
+        row = ("mp4", word, word, word, "1871-01-01", 7777, 3333, 99999999, 1 << 36, 1)
+        for asset_id in files:
+            for into, link in links.items():
+                filled = tuple(new_id() if value is None else value for value in link)
+                marks = ", ".join("?" * (len(link) + 1))
+                # The table and columns are the keys of `links` above; every value is bound.
+                # nosemgrep: sift-no-string-built-sql
+                await write.execute(f"INSERT INTO {into} VALUES ({marks})", (asset_id, *filled))  # noqa: S608
+            await write.execute(_OWN_ROW, (*row, asset_id))
     return made["site"]
 
 
@@ -135,19 +154,20 @@ async def library(access: Repository, actors: Actors, temp_db: Database) -> dict
     made last, carries its own from the start: a read of a file's links then ends on a row
     whatever the sixty come to carry, never once on the end of the table."""
     root = new_id()
-    await temp_db.execute(
-        "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES (?, ?, ?, ?)",
-        (root, "root", "/library", _EPOCH),
-    )
-    await temp_db.execute("INSERT INTO sites (id, name, created_at) VALUES ('over', 'over', 0)")
-    await temp_db.execute(
-        "INSERT INTO stash_boxes (id, name, endpoint, slug, created_at)"
-        " VALUES ('box', 'box', 'https://box.invalid/graphql', 'box', 0)"
-    )
-    shown = [await _file(temp_db, root) for _ in range(_SHOWN)]
-    bare = [await _file(temp_db, root) for _ in range(5)]
-    kept = [await _file(temp_db, root, "image") for _ in range(_KEPT)]
-    last = [await _file(temp_db, root)]
+    async with temp_db.write() as write:
+        await write.execute(
+            "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES (?, ?, ?, ?)",
+            (root, "root", "/library", _EPOCH),
+        )
+        await write.execute("INSERT INTO sites (id, name, created_at) VALUES ('over', 'over', 0)")
+        await write.execute(
+            "INSERT INTO stash_boxes (id, name, endpoint, slug, created_at)"
+            " VALUES ('box', 'box', 'https://box.invalid/graphql', 'box', 0)"
+        )
+        shown = [await _file(write, root) for _ in range(_SHOWN)]
+        bare = [await _file(write, root) for _ in range(5)]
+        kept = [await _file(write, root, "image") for _ in range(_KEPT)]
+        last = [await _file(write, root)]
     site = await _carry(temp_db, shown, "seen", actors.admin.id)
     await _carry(temp_db, last, "last", actors.admin.id, site)
     for n, asset_id in enumerate(shown + bare):
@@ -289,8 +309,9 @@ async def test_a_guests_columns_count_their_own_files_as_an_admins_count_them(
     access: Repository, actors: Actors, library: dict[str, Any], temp_db: Database
 ) -> None:
     """The same values and counts an admin reads over the same files."""
-    for asset_id in library["kept"]:
-        await temp_db.execute("DELETE FROM assets WHERE id = ?", (asset_id,))
+    async with temp_db.write() as write:
+        for asset_id in library["kept"]:
+            await write.execute("DELETE FROM assets WHERE id = ?", (asset_id,))
     await temp_db.execute("DELETE FROM asset_user_state")
     for column in _COLUMNS:
         theirs = await access.facet_counts(actors.guest, column, limit=200)
@@ -305,8 +326,9 @@ async def test_a_site_hidden_or_kept_local_from_above_reads_for_a_guest_as_for_a
 ) -> None:
     """The Site over the files' own is hidden by each of the two and kept local: behind
     placeholders both are told the same names, and both read the files as kept local."""
-    for asset_id in library["kept"]:
-        await temp_db.execute("DELETE FROM assets WHERE id = ?", (asset_id,))
+    async with temp_db.write() as write:
+        for asset_id in library["kept"]:
+            await write.execute("DELETE FROM assets WHERE id = ?", (asset_id,))
     await temp_db.execute("DELETE FROM asset_user_state")
     await temp_db.execute("UPDATE people SET keep_local = 0")
     await temp_db.execute("UPDATE assets SET keep_local = 0")
@@ -341,8 +363,9 @@ async def test_a_network_is_the_top_of_a_sites_chain_for_a_guest_as_for_an_admin
     access: Repository, actors: Actors, library: dict[str, Any], temp_db: Database
 ) -> None:
     """A Site two below the top counts under the top, and a Site alone is no network."""
-    for asset_id in library["kept"]:
-        await temp_db.execute("DELETE FROM assets WHERE id = ?", (asset_id,))
+    async with temp_db.write() as write:
+        for asset_id in library["kept"]:
+            await write.execute("DELETE FROM assets WHERE id = ?", (asset_id,))
     bare = [str(row[0]) for row in await temp_db.fetch_all(_BARE, (actors.guest.id,))]
     await temp_db.execute(
         "INSERT INTO sites (id, name, created_at, parent_id) VALUES ('deep', 'deep', 0, ?)",

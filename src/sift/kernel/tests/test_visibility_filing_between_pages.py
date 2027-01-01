@@ -106,8 +106,7 @@ async def test_a_filing_on_both_sides_of_the_page_reached_shows_each_file_to_who
     library: Library, behind: str
 ) -> None:
     lib, database = library
-    # The one guest the large folder is not shared with.
-    guest = lib.guests[-1]
+    guest = lib.guests[0]
     at = await (_half_owed if behind == "owed" else _half_refilled)(lib, database)
     theirs_of = {"guest": guest, "admin": lib.admin}
     theirs = [str(row["id"]) for row in await database.fetch_all(_NOT_THE_GUESTS, theirs_of)]

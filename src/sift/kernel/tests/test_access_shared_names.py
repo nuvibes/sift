@@ -27,7 +27,7 @@ from sift.kernel.access.repository.their_facets import counts_first
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.tests.access_helpers import _EPOCH
-from sift.kernel.tests.test_access_column_scope import _STATISTICS, _file, _told
+from sift.kernel.tests.test_access_column_scope import _STATISTICS, _file, _files, _told
 from sift.testing.fixtures import Actors, hide
 from sift.testing.steps import Counted
 
@@ -89,8 +89,8 @@ async def files(
         "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES (?, 'root', '/library', ?)",
         (root, _EPOCH),
     )
-    shown = [await _file(temp_db, root) for _ in range(24)]
-    kept = [await _file(temp_db, root) for _ in range(60)]
+    shown = await _files(temp_db, root, 24)
+    kept = await _files(temp_db, root, 60)
     last = await _file(temp_db, root)
     await _share(access, actors, shown)
     return _Files(root, shown, kept, last)
@@ -269,7 +269,7 @@ async def test_a_guests_cost_never_multiplies_their_files_by_the_names_shared(
     one_name = await steps()
     await _pairs(temp_db, column, "bcdefghijkl", files.shown[2:])
     twelve_names = await steps()
-    bare = [await _file(temp_db, files.root) for _ in range(48)]
+    bare = await _files(temp_db, files.root, 48)
     await _share(access, actors, bare)
     twelve_over_more = await steps()
     added = f"DELETE FROM {column} WHERE name > 'a'"  # noqa: S608 (one of the four keys above)

@@ -21,7 +21,7 @@ from sift.kernel.access.repository.read_files import FileReads
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.tests.access_helpers import _EPOCH
-from sift.kernel.tests.test_access_column_scope import _file
+from sift.kernel.tests.test_access_column_scope import _files
 from sift.testing.fixtures import Actors
 from sift.testing.steps import Counted
 
@@ -41,8 +41,8 @@ async def library(access: Repository, actors: Actors, temp_db: Database) -> dict
         "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES (?, ?, ?, ?)",
         (root, "root", "/library", _EPOCH),
     )
-    stays = [await _file(temp_db, root) for _ in range(12)]
-    leaves = [await _file(temp_db, root) for _ in range(8)]
+    stays = await _files(temp_db, root, 12)
+    leaves = await _files(temp_db, root, 8)
     for asset_id in stays + leaves:
         await access.grant(ObjectType.ITEM, asset_id, actors.guest.id, Effect.SHARE)
     for asset_id in stays[:6]:

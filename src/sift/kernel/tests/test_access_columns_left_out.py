@@ -37,7 +37,7 @@ from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
-from sift.kernel.tests.test_access_column_scope import _carry, _file
+from sift.kernel.tests.test_access_column_scope import _carry, _file, _files
 from sift.kernel.tests.test_visibility_owed_counts import _GRANT, Library, _owing, _paged, _pressed
 from sift.kernel.tests.test_visibility_owed_counts import library as owed_library
 from sift.testing.fixtures import Actors, hide
@@ -67,8 +67,8 @@ async def _library(db: Database, access: Repository, actors: Actors) -> dict[str
         "INSERT INTO stash_boxes (id, name, endpoint, slug, created_at)"
         " VALUES ('box', 'box', 'https://box.invalid/graphql', 'box', 0)"
     )
-    images = [await _file(db, root, "image") for _ in range(20)]
-    videos = [await _file(db, root) for _ in range(6)]
+    images = await _files(db, root, 20, "image")
+    videos = await _files(db, root, 6)
     await _file(db, root, "gif")
     await _carry(db, images[:4] + videos[:2], "wren", actors.admin.id)
     await _carry(db, images[4:8] + videos[2:4], "lark", actors.admin.id)
@@ -224,8 +224,7 @@ async def test_a_panel_is_exact_while_a_guest_is_owed_a_loss(
     lib, database, root = owed_library
     settings = Settings(data_dir=tmp_path / "data", cache_dir=tmp_path / "cache")
     access = Repository(database, ContentStore(database, settings))
-    # The one guest it is not shared with already.
-    guest = Viewer(id=lib.guests[-1], role=Role.GUEST)
+    guest = Viewer(id=lib.guests[0], role=Role.GUEST)
     facets = ("orientation", "photo_sets", "songs", "enriched", "created", "fav", "usernames")
     # Fewer than half are of any one kind here: two together leave the third out.
     asked = (Where("media_type", ("image", "video")), *_NONE_OF[:2])
@@ -284,13 +283,11 @@ async def test_a_panel_costs_the_files_left_out(
     await _library(temp_db, access, actors)
     root = str((await temp_db.fetch_all("SELECT id FROM library_roots WHERE name = 'r'"))[0]["id"])
     asked, facets = _FLAT[wall]
-    for _ in range(100):
-        await _file(temp_db, root, "image")
+    await _files(temp_db, root, 100, "image")
     await temp_db.execute("ANALYZE")
     question = (temp_db.path, replace(actors.admin, concealment=hidden), facets, asked)
     small = await asyncio.to_thread(_panel_steps, *question)
-    for _ in range(300):
-        await _file(temp_db, root, "image")
+    await _files(temp_db, root, 300, "image")
     large = await asyncio.to_thread(_panel_steps, *question)
     assert large <= small + 300, f"{small} steps, {large} with 300 more files"
 
@@ -305,13 +302,13 @@ async def test_the_ways_a_file_was_enriched_are_read_from_the_files_kept(
     for viewer in (actors.admin, actors.guest):
         asked = AllOf((Where("orientation", ("landscape",)), _ALWAYS))
         question = (temp_db.path, viewer, ("enriched",), asked)
-        others = [await _file(temp_db, root) for _ in range(200)]
+        others = await _files(temp_db, root, 200)
         small = await asyncio.to_thread(_panel_steps, *question)
-        for asset_id in others:
-            await temp_db.execute(
+        async with temp_db.write() as write:
+            await write.executemany(
                 "INSERT INTO asset_people (asset_id, person_id, source, decided_at)"
                 " VALUES (?, ?, 'folder', 0)",
-                (asset_id, person),
+                [(asset_id, person) for asset_id in others],
             )
         large = await asyncio.to_thread(_panel_steps, *question)
         assert large <= small + 100, (viewer.role, small, large)
@@ -323,12 +320,10 @@ async def test_a_column_few_links_give_a_value_costs_the_links(
     """Under most kinds, where fewer files carry a value than are left out, those are read."""
     await _library(temp_db, access, actors)
     root = str((await temp_db.fetch_all("SELECT id FROM library_roots WHERE name = 'r'"))[0]["id"])
-    for _ in range(100):
-        await _file(temp_db, root, "image")
+    await _files(temp_db, root, 100, "image")
     await temp_db.execute("ANALYZE")
     question = (temp_db.path, actors.admin, ("nationality", "usernames"), _KINDS[0])
     small = await asyncio.to_thread(_panel_steps, *question)
-    for _ in range(60):
-        await _file(temp_db, root)
+    await _files(temp_db, root, 60)
     large = await asyncio.to_thread(_panel_steps, *question)
     assert large <= small + 60, (small, large)
