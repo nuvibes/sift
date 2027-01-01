@@ -14,6 +14,7 @@ from sift.kernel.access.repository.grants import (
     _GRANT_SOURCES_FOR_ASSET,
     _GRANT_SOURCES_FOR_FOLDER,
     _GRANT_SOURCES_FOR_OBJECT,
+    _GRANTED_AMONG,
     _GRANTEE,
     _GRANTS_ON_OBJECT,
     _VAULT_SOURCES_FOR_ASSET,
@@ -89,6 +90,11 @@ class GrantReads(RepositoryCore):
         self._check_object(object_type, object_id)
         rows = await self._db.fetch_all(_GRANTS_ON_OBJECT, (object_type.value, object_id))
         return [_grant_from_row(row) for row in rows]
+
+    async def granted_among(self, object_type: ObjectType, object_ids: Sequence[str]) -> set[str]:
+        asked = {"type": object_type.value, "ids": json.dumps(list(object_ids))}
+        rows = await self._db.fetch_all(_GRANTED_AMONG, asked)
+        return {str(row["id"]) for row in rows}
 
     async def _grant_marks(
         self, object_type: ObjectType, object_ids: Sequence[str]

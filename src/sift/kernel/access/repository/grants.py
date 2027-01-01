@@ -54,6 +54,14 @@ SELECT * FROM acl_grants
  ORDER BY id
 """
 
+_GRANTED_AMONG = """
+SELECT DISTINCT asked.value AS id FROM json_each(:ids) asked
+ WHERE EXISTS (SELECT 1 FROM acl_grants g
+                WHERE g.object_type = :type AND g.object_id = asked.value)
+    OR EXISTS (SELECT 1 FROM acl_group_grants gg
+                WHERE gg.object_type = :type AND gg.object_id = asked.value)
+"""
+
 _GRANT_MARKS = """
 SELECT g.object_id,
        MAX(g.effect = 'share')    AS shared,

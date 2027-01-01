@@ -43,7 +43,7 @@ async def dissolve_under_floor(context: JobContext, *, service: PhotoSetService)
 
 def _dissolved(deleted: Sequence[str]) -> list[Run]:
     if not deleted:
-        return [f"No Photo Set Sift created has fewer than {MIN_PICTURES} photos."]
+        return ["There are no Photo Sets to delete."]
     one = len(deleted) == 1
     sets: Run = (
         Kept("photo_set", deleted[0], "1 Photo Set") if one else f"{len(deleted):,} Photo Sets"

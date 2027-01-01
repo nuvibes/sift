@@ -132,7 +132,7 @@ def test_a_library_at_the_floor_is_left_alone(client: TestClient, shoot: Shoot) 
     context = _run(client)
 
     assert _ids(client) == {kept}
-    assert context.note == f"No Photo Set Sift created has fewer than {MIN_PICTURES} photos."
+    assert context.note == "There are no Photo Sets to delete."
 
 
 def test_a_long_dissolve_says_how_far_it_has_got_as_it_goes(

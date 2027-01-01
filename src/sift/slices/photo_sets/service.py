@@ -176,6 +176,17 @@ _UNDER_FLOOR = (
     "SELECT ps.id AS id FROM photo_sets ps WHERE ps.origin != 'manual'"
     " AND ps.created_by_kind IS NOT 'user'"
     " AND (SELECT COUNT(*) FROM photo_set_items psi WHERE psi.photo_set_id = ps.id) < ?"
+    " AND COALESCE(ps.notes, '') = ''"
+    " AND ps.cover_upload_id IS NULL AND ps.cover_cleared_at IS NULL"
+    " AND (ps.cover_asset_id IS NULL OR ps.cover_by_default IS ps.cover_asset_id)"
+    " AND NOT EXISTS (SELECT 1 FROM photo_set_tags t WHERE t.photo_set_id = ps.id)"
+    " AND NOT EXISTS (SELECT 1 FROM photo_set_user_state s WHERE s.photo_set_id = ps.id"
+    "  AND (s.favorite = 1 OR s.pinned = 1 OR s.hidden = 1 OR s.rating IS NOT NULL))"
+    " AND NOT EXISTS (SELECT 1 FROM workbench_decisions d WHERE d.object_kind = 'photo_set'"
+    "  AND d.object_id = ps.id AND d.actor_kind = 'user')"
+    " AND NOT EXISTS (SELECT 1 FROM workbench_decision_subjects w"
+    "  JOIN workbench_decisions d ON d.id = w.decision_id"
+    "  WHERE w.kind = 'photo_set' AND w.subject_id = ps.id AND d.actor_kind = 'user')"
     " ORDER BY ps.id"
 )
 
@@ -550,7 +561,9 @@ class PhotoSetService(OpinionsMixin, DeletingMixin):
 
     async def under_floor(self, floor: int) -> list[str]:
         rows = await self._db.fetch_all(_UNDER_FLOOR, (floor,))
-        return [str(row["id"]) for row in rows]
+        small = [str(row["id"]) for row in rows]
+        shared = await self._access.granted_among(ObjectType.PHOTO_SET, small)
+        return [one for one in small if one not in shared]
 
     async def add(
         self,
