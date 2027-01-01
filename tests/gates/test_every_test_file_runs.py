@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import ast
 import importlib.util
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -132,3 +134,27 @@ def test_the_suite_runs_the_gates_the_rest_and_the_file_kept_alone() -> None:
     assert 'mapfile -t files < "$RUNNER_TEMP/ungated.txt"' in rest and '"${files[@]}"' in rest
     assert "coverage_gates.sh --shard" in scripts["coverage"]
     assert "shard_tests.py --alone" in scripts["authz"], "nothing runs the file kept alone"
+
+
+DENIES = re.compile(r"""["']/deny["']""")
+
+
+def test_every_test_that_denies_a_folder_runs_first_in_the_first_windows_job() -> None:
+    jobs: dict[str, Any] = yaml.safe_load(SUITE.read_text(encoding="utf-8"))["jobs"]
+    runs = [str(step.get("run", "")) for step in jobs["authz"]["steps"]]
+    early = next(at for at, run in enumerate(runs) if "kernel/tests/test_paths.py" in run)
+    assert early < next(at for at, run in enumerate(runs) if "shard_tests.py --alone" in run)
+    named = {
+        path: test
+        for path, _, test in (one.partition("::") for one in re.findall(r"src/\S+", runs[early]))
+    }
+    denying = {
+        path.relative_to(REPO).as_posix(): text
+        for path in sorted((REPO / "src" / "sift").rglob("test_*.py"))
+        if DENIES.search(text := path.read_text(encoding="utf-8"))
+    }
+    assert named.keys() == denying.keys(), "the step and the tests that deny a folder differ"
+    for path, test in named.items():
+        for one in ast.parse(denying[path]).body if test else ():
+            if DENIES.search(ast.get_source_segment(denying[path], one) or ""):
+                assert getattr(one, "name", "") == test, f"{path} denies a folder outside {test}"

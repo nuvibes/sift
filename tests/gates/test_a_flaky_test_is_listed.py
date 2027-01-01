@@ -279,10 +279,10 @@ def test_the_hunt_runs_what_the_suite_runs_with_no_second_try() -> None:
         assert hunt[name]["runs-on"] == suite[name]["runs-on"], name
         assert uses(hunt[name], "./.github/actions/prepare-suite"), name
     for name in ("tests", "authz"):
-        strict = re.search(r"uv run pytest .*", scripts(hunt[name]))
-        retried = re.search(r"uv run pytest .*", scripts(suite[name]))
+        strict = re.findall(r"uv run pytest .*", scripts(hunt[name]))
+        retried = re.findall(r"uv run pytest .*", scripts(suite[name]))
         assert strict and retried, name
-        assert strict.group() == retried.group().replace(" --reruns 2 -rR", ""), name
+        assert strict[-1] == retried[-1].replace(" --reruns 2 -rR", ""), name
     assert "npm run test:e2e" in scripts(hunt["e2e"]) and "npm run test:e2e" in scripts(
         suite["e2e"]
     )
