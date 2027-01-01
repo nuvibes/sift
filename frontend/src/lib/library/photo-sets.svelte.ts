@@ -1,6 +1,7 @@
 import { recorded } from '$lib/library/changes.svelte';
 import { overFiles, type Files, type FilesWritten } from '$lib/library/bulk';
 import type { FilesAdded } from '$lib/library/files-added';
+import { Reads } from '$lib/grid/reads';
 import { api } from '$lib/api/client';
 import { PICK_PAGE } from '$lib/search/frequent.svelte';
 import type { components } from '$lib/api/schema';
@@ -19,30 +20,35 @@ class PhotoSets {
 	failed = $state(false);
 	loaded = $state(false);
 
-	#generation = 0;
+	#reads = new Reads();
 
 	forget(): void {
 		this.items = [];
 		this.loaded = false;
-		this.#generation += 1;
+		this.loading = false;
+		this.#reads.begin();
 	}
 
 	async load(): Promise<void> {
-		const generation = ++this.#generation;
+		const reading = this.#reads.begin();
 		this.loading = true;
 		this.failed = false;
 		try {
-			const page = await api.get<components['schemas']['PhotoSetList']>('/photo-sets', {
-				query: { limit: ENOUGH_TO_CHOOSE_FROM, offset: 0 }
-			});
-			if (generation !== this.#generation) return;
-			this.items = [...page.items].sort(byName);
-			this.loaded = true;
+			await reading.settle(
+				() =>
+					api.get<components['schemas']['PhotoSetList']>('/photo-sets', {
+						query: { limit: ENOUGH_TO_CHOOSE_FROM, offset: 0 }
+					}),
+				(page) => {
+					this.items = [...page.items].sort(byName);
+					this.loaded = true;
+				}
+			);
 		} catch {
-			if (generation !== this.#generation) return;
+			if (!reading.latest()) return;
 			this.failed = true;
 		} finally {
-			if (generation === this.#generation) this.loading = false;
+			if (reading.latest()) this.loading = false;
 		}
 	}
 
@@ -56,7 +62,7 @@ class PhotoSets {
 
 	async create(name: string): Promise<PhotoSet> {
 		const created = await api.post<PhotoSet>('/photo-sets', { body: { name } });
-		this.#generation += 1;
+		this.#reads.wrote();
 		this.items = [...this.items, created].sort(byName);
 		return created;
 	}

@@ -8,6 +8,7 @@ import type { components } from '$lib/api/schema';
 import { ENTITY_OPINION_SORTS, UNIVERSAL_SORTS } from '$lib/grid/sort-state.svelte';
 import { asked } from '$lib/grid/anchor';
 import { fillHeld, type CardPaging } from '$lib/grid/cards.svelte';
+import { Reads } from '$lib/grid/reads';
 import { pageByCategory, type ListedTag } from './tags-by-category';
 
 export type Tag = components['schemas']['TagView'];
@@ -62,11 +63,7 @@ export class Tags {
 		this.loaded = false;
 	}
 
-	#generation = 0;
-
-	#settled(): void {
-		this.#generation += 1;
-	}
+	#reads = new Reads();
 
 	total = $state(0);
 	sort = $state<string>('largest');
@@ -82,7 +79,7 @@ export class Tags {
 		prefix = '',
 		grouped = false
 	): Promise<void> {
-		const generation = ++this.#generation;
+		const reading = this.#reads.begin();
 		this.sort = sort;
 		this.narrowing = narrowing;
 		await fillHeld(
@@ -97,7 +94,7 @@ export class Tags {
 				});
 			},
 			(answer) => ({ rows: answer.items, total: answer.total, offset: answer.offset }),
-			() => generation === this.#generation
+			reading
 		);
 	}
 
@@ -109,25 +106,29 @@ export class Tags {
 		narrowing: Record<string, string[]> = this.narrowing,
 		from: string | null = null
 	): Promise<void> {
-		const generation = ++this.#generation;
+		const reading = this.#reads.begin();
 		this.loading = true;
 		this.failed = false;
 		this.sort = sort;
 		this.narrowing = narrowing;
 		try {
-			const page = await api.get<components['schemas']['TagList']>('/tags', {
-				query: { ...narrowing, prefix, limit, sort, ...(from === null ? { offset } : { from }) }
-			});
-			if (generation !== this.#generation) return;
-			this.items = page.items;
-			this.total = page.total;
-			this.at = page.offset;
-			this.loaded = true;
+			await reading.settle(
+				() =>
+					api.get<components['schemas']['TagList']>('/tags', {
+						query: { ...narrowing, prefix, limit, sort, ...(from === null ? { offset } : { from }) }
+					}),
+				(page) => {
+					this.items = page.items;
+					this.total = page.total;
+					this.at = page.offset;
+					this.loaded = true;
+				}
+			);
 		} catch (error) {
-			if (generation !== this.#generation) return;
+			if (!reading.latest()) return;
 			[this.failed, this.failure] = [true, error];
 		} finally {
-			if (generation === this.#generation) this.loading = false;
+			if (reading.latest()) this.loading = false;
 		}
 	}
 
@@ -144,7 +145,7 @@ export class Tags {
 
 	async create(name: string): Promise<Tag> {
 		const created = await api.post<Tag>('/tags', { body: { name } });
-		this.#settled();
+		this.#reads.wrote();
 		this.items = [...this.items, created].sort(byUseThenName);
 		this.total += 1;
 		return created;
@@ -160,7 +161,7 @@ export class Tags {
 		let updated: Tag;
 		try {
 			updated = await api.put<Tag>(`/tags/${id}`, { body: { name } });
-			this.#settled();
+			this.#reads.wrote();
 		} catch (error) {
 			if (existing) named(existing.name);
 			throw error;
@@ -181,7 +182,7 @@ export class Tags {
 		}
 	): Promise<Tag> {
 		const updated = await api.put<Tag>(`/tags/${id}`, { body: record });
-		this.#settled();
+		this.#reads.wrote();
 		const existing = this.items.find((tag) => tag.id === id);
 		const merged = { ...updated, asset_count: existing?.asset_count ?? updated.asset_count };
 		this.items = this.items.map((tag) => (tag.id === id ? merged : tag)).sort(byUseThenName);
@@ -190,7 +191,7 @@ export class Tags {
 
 	async remove(id: string): Promise<void> {
 		await api.del<void>(`/tags/${id}`);
-		this.#settled();
+		this.#reads.wrote();
 		const held = this.items.length;
 		this.items = this.items.filter((tag) => tag.id !== id);
 		if (this.items.length < held) this.total = Math.max(0, this.total - 1);
@@ -200,7 +201,6 @@ export class Tags {
 		const state = await api.put<components['schemas']['TagStateView']>(`/tags/${id}/favorite`, {
 			body: { favorite }
 		});
-		this.#settled();
 		this.#settle(id, state);
 	}
 
@@ -208,7 +208,6 @@ export class Tags {
 		const state = await api.put<components['schemas']['TagStateView']>(`/tags/${id}/rating`, {
 			body: { rating }
 		});
-		this.#settled();
 		this.#settle(id, state);
 	}
 
@@ -221,6 +220,7 @@ export class Tags {
 		const tag = await api.put<Tag>(`/tags/${id}/cover`, {
 			body: coverBody(assetId, atMs, more)
 		});
+		this.#reads.wrote();
 		this.items = this.items.map((held) => (held.id === id ? tag : held));
 		return tag;
 	}
@@ -229,11 +229,13 @@ export class Tags {
 		const form = new FormData();
 		form.set('file', file);
 		const tag = await api.post<Tag>(`/tags/${id}/cover-picture`, { body: form });
+		this.#reads.wrote();
 		this.items = this.items.map((held) => (held.id === id ? tag : held));
 		return tag;
 	}
 
 	#settle(id: string, state: components['schemas']['TagStateView']): void {
+		this.#reads.wrote();
 		this.items = this.items.map((tag) => (tag.id === id ? { ...tag, ...state } : tag));
 	}
 

@@ -7,6 +7,7 @@ import { PICK_PAGE } from '$lib/search/frequent.svelte';
 import type { components } from '$lib/api/schema';
 import { asked } from '$lib/grid/anchor';
 import { fillHeld, type CardPaging } from '$lib/grid/cards.svelte';
+import { Reads } from '$lib/grid/reads';
 
 function coverOf(
 	site: Site
@@ -17,6 +18,11 @@ function coverOf(
 		cover_at_ms: site.cover_at_ms,
 		cover_frame: site.cover_frame
 	};
+}
+
+function held(row: object | undefined, fields: string[]): Record<string, unknown> {
+	const all = new Map<string, unknown>(Object.entries(row ?? {}));
+	return Object.fromEntries(fields.map((field) => [field, all.get(field)]));
 }
 
 export type Person = components['schemas']['PersonView'];
@@ -66,11 +72,7 @@ export class People {
 		this.loaded = false;
 	}
 
-	#generation = 0;
-
-	#settled(): void {
-		this.#generation += 1;
-	}
+	#reads = new Reads();
 
 	sort = $state<EntitySort>('largest');
 
@@ -82,7 +84,7 @@ export class People {
 		narrowing: Record<string, string[]> = this.narrowing,
 		prefix = ''
 	): Promise<void> {
-		const generation = ++this.#generation;
+		const reading = this.#reads.begin();
 		this.sort = sort;
 		this.narrowing = narrowing;
 		await fillHeld(
@@ -92,7 +94,7 @@ export class People {
 			(ask) =>
 				api.get<PeoplePage>('/people', { query: { ...narrowing, prefix, sort, ...asked(ask) } }),
 			(answer) => ({ rows: answer.items, total: answer.total, offset: answer.offset }),
-			() => generation === this.#generation
+			reading
 		);
 	}
 
@@ -104,31 +106,35 @@ export class People {
 		from: string | null = null,
 		narrowing: Record<string, string[]> = this.narrowing
 	): Promise<void> {
-		const generation = ++this.#generation;
+		const reading = this.#reads.begin();
 		this.sort = sort;
 		this.narrowing = narrowing;
 		this.loading = true;
 		this.failed = false;
 		try {
-			const page = await api.get<PeoplePage>('/people', {
-				query: {
-					...narrowing,
-					prefix,
-					limit: String(limit),
-					sort,
-					...(from === null ? { offset: String(offset) } : { from })
+			await reading.settle(
+				() =>
+					api.get<PeoplePage>('/people', {
+						query: {
+							...narrowing,
+							prefix,
+							limit: String(limit),
+							sort,
+							...(from === null ? { offset: String(offset) } : { from })
+						}
+					}),
+				(page) => {
+					this.items = page.items;
+					this.total = page.total;
+					this.at = page.offset;
+					this.loaded = true;
 				}
-			});
-			if (generation !== this.#generation) return;
-			this.items = page.items;
-			this.total = page.total;
-			this.at = page.offset;
-			this.loaded = true;
+			);
 		} catch (error) {
-			if (generation !== this.#generation) return;
+			if (!reading.latest()) return;
 			[this.failed, this.failure] = [true, error];
 		} finally {
-			if (generation === this.#generation) this.loading = false;
+			if (reading.latest()) this.loading = false;
 		}
 	}
 
@@ -143,7 +149,7 @@ export class People {
 		}
 	): Promise<Person> {
 		const created = await api.post<Person>('/people', { body: { name, vault, ...(more ?? {}) } });
-		this.#settled();
+		this.#reads.wrote();
 		if (!created.vault) {
 			this.items = [...this.items, created].sort(bySeenThenName);
 			this.total += 1;
@@ -167,6 +173,7 @@ export class People {
 			body.links = lists.links;
 		}
 		const updated = await api.put<Person>(`/people/${id}`, { body });
+		this.#reads.wrote();
 		const existing = this.items.find((person) => person.id === id);
 		const merged = { ...updated, asset_count: existing?.asset_count ?? updated.asset_count };
 		if (merged.vault) {
@@ -189,7 +196,7 @@ export class People {
 
 	async setVault(id: string, vault: boolean): Promise<void> {
 		await api.put<void>(`/people/${id}/vault`, { body: { vault } });
-		this.#settled();
+		this.#reads.wrote();
 		libraryChanges.changed();
 	}
 
@@ -217,30 +224,30 @@ export class People {
 	#tookACover(id: string, updated: Person): Person {
 		const existing = this.items.find((person) => person.id === id);
 		const merged = { ...updated, asset_count: existing?.asset_count ?? updated.asset_count };
+		this.#reads.wrote();
 		this.items = this.items.map((person) => (person.id === id ? merged : person));
 		return merged;
 	}
 
 	async #state(id: string, path: ApiPath, body: Record<string, unknown>): Promise<void> {
-		const before = this.items;
+		const before = held(this.byId(id), Object.keys(body));
 		this.#apply(id, body);
 		try {
-			const held = await api.put<components['schemas']['EntityStateView']>(path, { body });
-			this.#settled();
-			this.#apply(id, held);
+			this.#apply(id, await api.put<components['schemas']['EntityStateView']>(path, { body }));
 		} catch (error) {
-			this.items = before;
+			this.#apply(id, before);
 			throw error;
 		}
 	}
 
 	#apply(id: string, patch: Record<string, unknown>): void {
+		this.#reads.wrote();
 		this.items = this.items.map((person) => (person.id === id ? { ...person, ...patch } : person));
 	}
 
 	async remove(id: string): Promise<void> {
 		await api.del<void>(`/people/${id}`);
-		this.#settled();
+		this.#reads.wrote();
 		const held = this.items.length;
 		this.items = this.items.filter((person) => person.id !== id);
 		if (this.items.length < held) this.total = Math.max(0, this.total - 1);
@@ -417,11 +424,7 @@ export class Sites {
 
 	total = $state(0);
 
-	#generation = 0;
-
-	#settled(): void {
-		this.#generation += 1;
-	}
+	#reads = new Reads();
 
 	sort = $state<EntitySort>('largest');
 
@@ -435,7 +438,7 @@ export class Sites {
 		narrowing: Record<string, string[]> = this.narrowing,
 		prefix = ''
 	): Promise<void> {
-		const generation = ++this.#generation;
+		const reading = this.#reads.begin();
 		this.sort = sort;
 		this.narrowing = narrowing;
 		await fillHeld(
@@ -447,7 +450,7 @@ export class Sites {
 					query: { ...narrowing, prefix, anywhere: 'true', sort, ...asked(ask) }
 				}),
 			(answer) => ({ rows: answer.items, total: answer.total, offset: answer.offset }),
-			() => generation === this.#generation
+			reading
 		);
 	}
 
@@ -459,25 +462,29 @@ export class Sites {
 		prefix = '',
 		from: string | null = null
 	): Promise<void> {
-		const generation = ++this.#generation;
+		const reading = this.#reads.begin();
 		this.sort = sort;
 		this.narrowing = narrowing;
 		this.loading = true;
 		this.failed = false;
 		try {
-			const page = await api.get<components['schemas']['SiteList']>('/sites', {
-				query: { ...narrowing, sort, limit, prefix, ...(from === null ? { offset } : { from }) }
-			});
-			if (generation !== this.#generation) return;
-			this.items = page.items;
-			this.total = page.total;
-			this.at = page.offset;
-			this.loaded = true;
+			await reading.settle(
+				() =>
+					api.get<components['schemas']['SiteList']>('/sites', {
+						query: { ...narrowing, sort, limit, prefix, ...(from === null ? { offset } : { from }) }
+					}),
+				(page) => {
+					this.items = page.items;
+					this.total = page.total;
+					this.at = page.offset;
+					this.loaded = true;
+				}
+			);
 		} catch (error) {
-			if (generation !== this.#generation) return;
+			if (!reading.latest()) return;
 			[this.failed, this.failure] = [true, error];
 		} finally {
-			if (generation === this.#generation) this.loading = false;
+			if (reading.latest()) this.loading = false;
 		}
 	}
 
@@ -494,7 +501,7 @@ export class Sites {
 		details?: { notes: string | null; aliases: string[]; parent: string | null; links: string[] }
 	): Promise<Site> {
 		const created = await api.post<Site>('/sites', { body: { name, ...(details ?? {}) } });
-		this.#settled();
+		this.#reads.wrote();
 		const held = this.items.length;
 		this.items = [...this.items.filter((p) => p.id !== created.id), created].sort(byName);
 		if (this.items.length > held) this.total += 1;
@@ -512,6 +519,7 @@ export class Sites {
 		}
 	): Promise<Site> {
 		const updated = await api.put<Site>(`/sites/${id}`, { body: { name, ...record } });
+		this.#reads.wrote();
 		const existing = this.items.find((one) => one.id === id);
 		const merged = {
 			...updated,
@@ -567,25 +575,24 @@ export class Sites {
 	}
 
 	async #state(id: string, path: ApiPath, body: Record<string, unknown>): Promise<void> {
-		const before = this.items;
+		const before = held(this.byId(id), Object.keys(body));
 		this.#apply(id, body);
 		try {
-			const held = await api.put<components['schemas']['EntityStateView']>(path, { body });
-			this.#settled();
-			this.#apply(id, held);
+			this.#apply(id, await api.put<components['schemas']['EntityStateView']>(path, { body }));
 		} catch (error) {
-			this.items = before;
+			this.#apply(id, before);
 			throw error;
 		}
 	}
 
 	#apply(id: string, patch: Record<string, unknown>): void {
+		this.#reads.wrote();
 		this.items = this.items.map((one) => (one.id === id ? { ...one, ...patch } : one));
 	}
 
 	async remove(id: string): Promise<void> {
 		await api.del<void>(`/sites/${id}`);
-		this.#settled();
+		this.#reads.wrote();
 		const held = this.items.length;
 		this.items = this.items.filter((p) => p.id !== id);
 		if (this.items.length < held) this.total = Math.max(0, this.total - 1);

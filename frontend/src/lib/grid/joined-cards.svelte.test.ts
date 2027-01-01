@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, tick, untrack } from 'svelte';
 import type { PageAsk } from './anchor';
 import { CardPaging, fillHeld, forgetMeasurements, type HeldWall } from './cards.svelte';
+import { Reads } from './reads';
 import { BETWEEN_CARDS } from './joined-cards.svelte';
 import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import { pageScroll, scrollingBody } from '$lib/components/shell/page-scroll';
@@ -20,6 +21,8 @@ let question: () => string;
 let ask: (next: string) => void;
 let resized: (() => void)[];
 let release: () => void;
+let reads: Reads;
+let answering: Promise<void>;
 
 function boxOf(element: HTMLElement): DOMRect {
 	if (element === area) return new DOMRect(0, 0, 400, SCREEN);
@@ -63,6 +66,7 @@ beforeEach(() => {
 	list = Array.from({ length: 100 }, (_, at) => `row-${at}`);
 	[asks, refusing, resized] = [[], false, []];
 	phoneWidth.yes = true;
+	[reads, answering] = [new Reads(), Promise.resolve()];
 	vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
 		this: HTMLElement
 	) {
@@ -137,10 +141,12 @@ function fillAgain(): Promise<void> {
 			asks.push(query);
 			if (refusing) throw new Error('not answering');
 			const offset = 'from' in query ? list.indexOf(query.from) : query.offset;
-			return { rows: list.slice(offset, offset + query.limit), total: list.length, offset };
+			const answer = { rows: list.slice(offset, offset + query.limit), total: list.length, offset };
+			await answering;
+			return answer;
 		},
 		(answer) => answer,
-		() => true
+		reads.begin()
 	);
 }
 
@@ -170,6 +176,24 @@ describe('a joined wall of cards', () => {
 		expect(store.items.length).toBeGreaterThan(PAGE);
 		expect(asks[1]).toEqual({ limit: PAGE, offset: PAGE });
 		expect(paging.said(0).offset).toBe(16);
+	});
+
+	it('keeps a write that overtook the next rows, and its place', async () => {
+		await open();
+		let answer = () => {};
+		answering = new Promise((done) => (answer = done));
+		await scrollTo(HEADER + 800);
+		expect(store.items).toHaveLength(PAGE);
+
+		reads.wrote();
+		list = ['written', ...list.slice(1)];
+		store.items = ['written', ...store.items.slice(1)];
+		answer();
+		await settled();
+
+		expect(store.items.length).toBeGreaterThan(PAGE);
+		expect(store.items).toEqual(list.slice(0, store.items.length));
+		expect([store.loading, area.scrollTop]).toEqual([false, HEADER + 800]);
 	});
 
 	it('stops at the end of the list', async () => {

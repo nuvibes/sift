@@ -353,10 +353,12 @@ describe('the sites wall and a slow answer', () => {
 		mocked.post.mockResolvedValue(site({ id: 's9', name: 'Just made' }));
 		await store.create('Just made');
 
+		const both = [site({ id: 's9', name: 'Just made' }), site()];
+		mocked.get.mockResolvedValueOnce({ items: both, total: 2, limit: 60, offset: 0 });
 		release({ items: [site()], total: 1, limit: 60, offset: 0 });
 		await loading;
 
-		expect(store.items.map((one) => one.id)).toEqual(['s9']);
+		expect(store.items).toEqual(both);
 	});
 });
 

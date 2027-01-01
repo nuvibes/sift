@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import type { PageAsk } from './anchor';
 import { CardPaging, fillHeld, forgetMeasurements, type HeldWall } from './cards.svelte';
+import { Reads } from './reads';
 
 function server(length: number) {
 	const rows = Array.from({ length }, (_, at) => `row-${at}`);
@@ -357,7 +358,7 @@ describe('a store filled through `fillHeld`', () => {
 			seen.push(store.loading);
 			return stand.ask(query);
 		};
-		await fillHeld(store, paging, '', watched, stand.read, () => true);
+		await fillHeld(store, paging, '', watched, stand.read, new Reads().begin());
 		expect(seen).toEqual([true]);
 		expect(store.loading).toBe(false);
 
@@ -375,7 +376,7 @@ describe('a store filled through `fillHeld`', () => {
 			}
 		});
 		try {
-			await fillHeld(store, paging, '', watched, stand.read, () => true);
+			await fillHeld(store, paging, '', watched, stand.read, new Reads().begin());
 			expect(stand.asks).toHaveLength(1);
 			expect(store.items).toHaveLength(paging.size);
 			expect(raised).toBe(false);

@@ -12,6 +12,7 @@ import { ENTITY_OPINION_SORTS, UNIVERSAL_SORTS } from '$lib/grid/sort-state.svel
 import { asked } from '$lib/grid/anchor';
 import { fillHeld, type CardPaging } from '$lib/grid/cards.svelte';
 import type { RowSource } from '$lib/grid/grid.svelte';
+import { Reads } from '$lib/grid/reads';
 
 export type Collection = components['schemas']['CollectionSummary'];
 
@@ -53,11 +54,7 @@ export class Collections {
 		this.loaded = false;
 	}
 
-	#generation = 0;
-
-	#settled(): void {
-		this.#generation += 1;
-	}
+	#reads = new Reads();
 
 	total = $state(0);
 	sort = $state<string>('name_az');
@@ -72,7 +69,7 @@ export class Collections {
 		narrowing: Record<string, string[]> = this.narrowing,
 		prefix = ''
 	): Promise<void> {
-		const generation = ++this.#generation;
+		const reading = this.#reads.begin();
 		this.sort = sort;
 		this.narrowing = narrowing;
 		await fillHeld(
@@ -84,7 +81,7 @@ export class Collections {
 					query: { ...narrowing, prefix, anywhere: 'true', sort, ...asked(ask) }
 				}),
 			(answer) => ({ rows: answer.items, total: answer.total, offset: answer.offset }),
-			() => generation === this.#generation
+			reading
 		);
 	}
 
@@ -96,25 +93,29 @@ export class Collections {
 		prefix = '',
 		from: string | null = null
 	): Promise<void> {
-		const generation = ++this.#generation;
+		const reading = this.#reads.begin();
 		this.loading = true;
 		this.failed = false;
 		this.sort = sort;
 		this.narrowing = narrowing;
 		try {
-			const page = await api.get<components['schemas']['CollectionList']>('/collections', {
-				query: { ...narrowing, limit, sort, prefix, ...(from === null ? { offset } : { from }) }
-			});
-			if (generation !== this.#generation) return;
-			this.items = page.items;
-			this.total = page.total;
-			this.at = page.offset;
-			this.loaded = true;
+			await reading.settle(
+				() =>
+					api.get<components['schemas']['CollectionList']>('/collections', {
+						query: { ...narrowing, limit, sort, prefix, ...(from === null ? { offset } : { from }) }
+					}),
+				(page) => {
+					this.items = page.items;
+					this.total = page.total;
+					this.at = page.offset;
+					this.loaded = true;
+				}
+			);
 		} catch (error) {
-			if (generation !== this.#generation) return;
+			if (!reading.latest()) return;
 			[this.failed, this.failure] = [true, error];
 		} finally {
-			if (generation === this.#generation) this.loading = false;
+			if (reading.latest()) this.loading = false;
 		}
 	}
 
@@ -134,7 +135,7 @@ export class Collections {
 
 	async create(name: string): Promise<Collection> {
 		const created = await api.post<Collection>('/collections', { body: { name } });
-		this.#settled();
+		this.#reads.wrote();
 		this.items = [...this.items, created].sort(byName);
 		this.total += 1;
 		return created;
@@ -142,7 +143,7 @@ export class Collections {
 
 	async remove(id: string): Promise<void> {
 		await api.del<void>(`/collections/${id}`);
-		this.#settled();
+		this.#reads.wrote();
 		const held = this.items.length;
 		this.items = this.items.filter((one) => one.id !== id);
 		if (this.items.length < held) this.total = Math.max(0, this.total - 1);
@@ -165,6 +166,7 @@ export class Collections {
 	}
 
 	#settle(id: string, state: components['schemas']['CollectionStateView']): void {
+		this.#reads.wrote();
 		this.items = this.items.map((one) => (one.id === id ? { ...one, ...state } : one));
 	}
 
@@ -199,6 +201,7 @@ export class Collections {
 		const updated = await api.put<Collection>(`/collections/${id}/cover`, {
 			body: coverBody(assetId, atMs, more)
 		});
+		this.#reads.wrote();
 		this.items = this.items.map((one) => (one.id === id ? updated : one));
 		return updated;
 	}
@@ -209,6 +212,7 @@ export class Collections {
 		const updated = await api.post<Collection>(`/collections/${id}/cover-picture`, {
 			body: form
 		});
+		this.#reads.wrote();
 		this.items = this.items.map((one) => (one.id === id ? updated : one));
 		return updated;
 	}

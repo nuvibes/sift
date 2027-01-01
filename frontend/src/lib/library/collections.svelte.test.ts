@@ -281,10 +281,12 @@ describe('a write while a page is still in the air', () => {
 		await store.create('Just made');
 		expect(store.items.map((one) => one.id)).toEqual(['c9']);
 
-		release(page([shelf({ id: 'c1', name: 'Older' })], 1));
+		const older = shelf({ id: 'c1', name: 'Older' });
+		mocked.get.mockResolvedValueOnce(page([shelf({ id: 'c9', name: 'Just made' }), older], 2));
+		release(page([older], 1));
 		await loading;
 
-		expect(store.items.map((one) => one.id)).toEqual(['c9']);
+		expect(store.items.map((one) => one.id)).toEqual(['c9', 'c1']);
 	});
 });
 

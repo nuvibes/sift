@@ -5,6 +5,7 @@ import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import type { Anchor, PageAsk } from './anchor';
 import { cardsIn, joinCards } from './joined-cards.svelte';
 import { PAGE_SCREENS } from './justify';
+import type { Reading } from './reads';
 
 const SERVER_PAGE_CAP = 200;
 
@@ -547,7 +548,7 @@ export async function fillHeld<A, T>(
 	question: string,
 	ask: (query: PageAsk) => Promise<A>,
 	read: (answer: A) => Page<T>,
-	current: () => boolean
+	reading: Reading
 ): Promise<void> {
 	store.failed = false;
 	try {
@@ -555,17 +556,21 @@ export async function fillHeld<A, T>(
 			store.loading = true;
 			return ask(query);
 		};
-		const page = await paging.fill(question, () => store.items, asking, read);
-		if (page === null || !current()) return;
-		store.items = page.rows;
-		store.total = page.total;
-		store.at = page.offset;
-		store.loaded = true;
-		paging.land(page.offset);
+		await reading.settle(
+			() => paging.fill(question, () => store.items, asking, read),
+			(page) => {
+				if (page === null) return;
+				store.items = page.rows;
+				store.total = page.total;
+				store.at = page.offset;
+				store.loaded = true;
+				paging.land(page.offset);
+			}
+		);
 	} catch (error) {
-		if (!current()) return;
+		if (!reading.latest()) return;
 		[store.failed, store.failure] = [true, error];
 	} finally {
-		if (current()) store.loading = false;
+		if (reading.latest()) store.loading = false;
 	}
 }

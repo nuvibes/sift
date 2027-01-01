@@ -592,6 +592,25 @@ def test_a_list_that_asks_for_every_picture_at_once_is_counted(
     assert "GateFixturePictures" in answer.stderr
 
 
+def test_a_list_changed_without_telling_its_reads_is_caught(client: ClientCopy) -> None:
+    plant = SOURCE / "lib" / "grid" / "gate-fixture-list.svelte.ts"
+    body = (
+        "import { Reads } from '$lib/grid/reads';\n\n"
+        "export class Listed {\n\titems = $state<string[]>([]);\n\t#reads = new Reads();\n\n"
+        "\tasync rename(name: string): Promise<void> {\n\t\tSAID\n"
+        "\t\tthis.items = this.items.map(() => name);\n\t}\n}\n"
+    )
+
+    with client.planted(plant, body.replace("SAID", "await name;")):
+        silent = client.run("check_overtaken_pages.js")
+    with client.planted(plant, body.replace("SAID", "this.#reads.wrote();")):
+        told = client.run("check_overtaken_pages.js")
+
+    assert silent.returncode == 1, "a list was changed and the page on its way never heard of it"
+    assert "gate-fixture-list.svelte.ts:7  rename" in silent.stderr
+    assert told.returncode == 0, told.stderr
+
+
 def test_a_scroller_under_a_cap_with_no_height_is_counted(client: ClientCopy) -> None:
     plant = SOURCE / "routes" / "GateFixtureCapped.svelte"
     body = (

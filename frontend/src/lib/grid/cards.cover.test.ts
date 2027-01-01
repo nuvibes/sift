@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PageAsk } from './anchor';
 import { CardPaging, fillHeld, type HeldWall, type Page } from './cards.svelte';
+import { Reads } from './reads';
 
 afterEach(() => {
 	vi.restoreAllMocks();
@@ -108,7 +109,7 @@ describe('a wall whose read failed', () => {
 			throw why;
 		};
 
-		await fillHeld(store, new CardPaging(10), '', ask, read, () => true);
+		await fillHeld(store, new CardPaging(10), '', ask, read, new Reads().begin());
 
 		expect(during).toBe(true);
 		expect(store).toEqual({ ...held(), failed: true, failure: why });
@@ -119,7 +120,10 @@ describe('a wall whose read failed', () => {
 		const store = held();
 		const ask = (): Promise<Page<number>> => Promise.reject(new Error('no'));
 
-		await fillHeld(store, new CardPaging(10), '', ask, read, () => false);
+		const reads = new Reads();
+		const reading = reads.begin();
+		reads.begin();
+		await fillHeld(store, new CardPaging(10), '', ask, read, reading);
 
 		expect(store.failed).toBe(false);
 	});

@@ -284,10 +284,13 @@ describe('a write while a page is still in the air', () => {
 		await store.create('just-made');
 		expect(store.items.map((one) => one.id)).toEqual(['t9']);
 
+		mocked.get.mockResolvedValueOnce(
+			page([tag({ id: 't1', name: 'older' }), tag({ id: 't9', name: 'just-made' })], 2)
+		);
 		release(page([tag({ id: 't1', name: 'older' })], 1));
 		await loading;
 
-		expect(store.items.map((one) => one.id)).toEqual(['t9']);
+		expect(store.items.map((one) => one.id)).toEqual(['t1', 't9']);
 	});
 
 	it('and keeps the removal rather than having the row put back', async () => {
@@ -305,6 +308,7 @@ describe('a write while a page is still in the air', () => {
 		mocked.del.mockResolvedValue(undefined);
 		await store.remove('t1');
 
+		mocked.get.mockResolvedValueOnce(page([tag({ id: 't2', name: 'sunset' })], 1));
 		release(page([tag(), tag({ id: 't2', name: 'sunset' })], 2));
 		await loading;
 
