@@ -89,7 +89,7 @@ SETTLE, SETTLED = "settle", "settled"
 
 CREATE_UNDECIDED = "CREATE TABLE IF NOT EXISTS visibility_undecided (asset_id TEXT NOT NULL)"
 CLEAR_UNDECIDED = "DELETE FROM visibility_undecided"
-ANY_UNDECIDED = "SELECT 1 FROM visibility_undecided LIMIT 1"
+ANY_UNDECIDED = visibility_beside.ANY_UNDECIDED
 _RECORD_UNDECIDED = "INSERT INTO visibility_undecided (asset_id) SELECT <<FILE>> WHERE <<WHEN>>"
 _STAGE_UNDECIDED = (
     "INSERT INTO visibility_pending (user_id, asset_id) SELECT u.id, f.asset_id FROM"
@@ -902,4 +902,13 @@ def moving(
     return tuple((step, tuple(body)) for step, body in moving_steps(kinds, pairs))
 
 
-before_commit(move_counts_once)
+ANY_TO_MOVE = (
+    "SELECT 1 WHERE EXISTS ("
+    + visibility_beside.ANY_TO_DECIDE
+    + ") OR EXISTS ("
+    + ANY_TOUCHED
+    + ")"
+    " OR EXISTS (" + visibility_arrivals.ANY_WAITING + ")"
+)
+
+before_commit(move_counts_once, waits=ANY_TO_MOVE, nothing_waited=lambda: view_moved(frozenset()))

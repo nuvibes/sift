@@ -488,4 +488,4 @@ async def _run(database: Database) -> None:
         _measured(database)
 
 
-before_commit(wake)
+before_commit(wake, waits=ANY_PAGE)

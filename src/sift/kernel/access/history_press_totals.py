@@ -215,7 +215,7 @@ async def sum_what_is_owed(connection: Connection) -> None:
             await connection.execute(statement)
 
 
-before_commit(sum_what_is_owed)
+before_commit(sum_what_is_owed, waits=ANY_OWED)
 
 
 _STAYS = (

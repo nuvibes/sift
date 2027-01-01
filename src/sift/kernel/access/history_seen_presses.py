@@ -399,7 +399,7 @@ async def settle(connection: Connection) -> None:
         after_commit(lambda: _start(database))
 
 
-before_commit(settle)
+before_commit(settle, waits=ANY_OWED)
 
 
 def _start(database: Database) -> None:

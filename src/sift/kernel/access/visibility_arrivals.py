@@ -100,6 +100,9 @@ _ANY = (
     "SELECT (SELECT 1 FROM visibility_granting LIMIT 1),"
     " (SELECT 1 FROM viewer_arrivals WHERE asked = 0 LIMIT 1)"
 )
+ANY_WAITING = (
+    "SELECT 1 FROM visibility_granting UNION ALL SELECT 1 FROM viewer_arrivals WHERE asked = 0"
+)
 _DECIDED = "DELETE FROM visibility_granting"
 _ASKED = "UPDATE viewer_arrivals SET asked = 1 WHERE asked = 0"
 _ASK_AGAIN = "UPDATE viewer_arrivals SET asked = 0 WHERE asked = 1"

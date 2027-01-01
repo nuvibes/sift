@@ -7,7 +7,7 @@ import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from sift.kernel.access import tables_held
+from sift.kernel.access import tables_held, visibility_beside
 from sift.kernel.content.presence import HAS_A_PRESENT_COPY
 from sift.kernel.db import (
     Connection,
@@ -685,7 +685,12 @@ async def pick_again_once(connection: Connection) -> None:
     await connection.execute(_CLEAR_OWED)
 
 
-before_commit(pick_again_once)
+ANY_OWED = (
+    "SELECT 1 WHERE EXISTS (SELECT 1 FROM default_cover_owed)"  # noqa: S608
+    " OR EXISTS (" + visibility_beside.ANY_TO_DECIDE + ")"
+)
+
+before_commit(pick_again_once, waits=ANY_OWED)
 
 
 _COVERS_ONE = (

@@ -734,7 +734,9 @@ async def settle(connection: Connection) -> None:
         after_commit(lambda: _start(database))
 
 
-before_commit(settle)
+ANY_WAITING: Final = "SELECT 1 WHERE EXISTS (" + ANY_AGAIN + ") OR EXISTS (" + ANY_OWED + ")"
+
+before_commit(settle, waits=ANY_WAITING)
 
 
 def _start(database: Database) -> None:

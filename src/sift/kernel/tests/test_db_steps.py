@@ -24,6 +24,7 @@ from sift.kernel.db import (
     statement_budget,
     statement_name,
 )
+from sift.kernel.db_hooks import BeforeCommit
 from sift.kernel.db_judged import Run, in_one_trip
 from sift.kernel.log import Timing, timing_hook
 
@@ -206,7 +207,8 @@ async def test_a_writes_steps_are_its_own_and_not_its_commits(
     async def check(connection: Any) -> None:
         await connection.execute_fetchall(checks)
 
-    monkeypatch.setattr("sift.kernel.db._BEFORE_COMMIT", [check])
+    last = BeforeCommit(check, waits="SELECT 1")
+    monkeypatch.setattr("sift.kernel.db._BEFORE_COMMIT", [last])
     database = await _opened(tmp_path)
     try:
         hearing.clear()

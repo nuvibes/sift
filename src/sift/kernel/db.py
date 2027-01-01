@@ -73,6 +73,9 @@ from sift.kernel.db_hooks import (
     before_commit as before_commit,
 )
 from sift.kernel.db_hooks import (
+    finish_before_commit as finish_before_commit,
+)
+from sift.kernel.db_hooks import (
     in_clause as in_clause,
 )
 from sift.kernel.db_inline_reads import InlinePointReads
@@ -697,8 +700,7 @@ class Database(ReadPool, InlinePointReads, SchemaAtStart):
             )
             try:
                 yield connection
-                for last in _BEFORE_COMMIT:
-                    await last(connection)
+                await finish_before_commit(connection, _BEFORE_COMMIT)
                 await connection.commit()
             except BaseException as failure:
                 self.damage.noticed(failure, source="write", statement=counting.last_statement)

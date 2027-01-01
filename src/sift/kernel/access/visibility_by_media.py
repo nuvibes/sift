@@ -547,7 +547,7 @@ async def _fill_while_asked(database: Database) -> None:
         await fill_in_background(database)
 
 
-before_commit(wake_columns)
+before_commit(wake_columns, waits=_ANY_STALE_NOW)
 
 
 _APART = (

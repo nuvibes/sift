@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import functools
 import json
+import sqlite3
 from collections.abc import Awaitable, Callable, Sequence
 from contextvars import ContextVar
+from dataclasses import dataclass
 from typing import Any
 
 import aiosqlite
@@ -40,11 +43,51 @@ _AFTER_COMMIT: ContextVar[list[Callable[[], None]] | None] = ContextVar(
 )
 
 
-_BEFORE_COMMIT: list[Callable[[aiosqlite.Connection], Awaitable[None]]] = []
+@dataclass(frozen=True, slots=True)
+class BeforeCommit:
+    work: Callable[[aiosqlite.Connection], Awaitable[None]]
+    waits: str
+    nothing_waited: Callable[[], None] | None = None
 
 
-def before_commit(work: Callable[[aiosqlite.Connection], Awaitable[None]]) -> None:
-    _BEFORE_COMMIT.append(work)
+_BEFORE_COMMIT: list[BeforeCommit] = []
+
+
+def before_commit(
+    work: Callable[[aiosqlite.Connection], Awaitable[None]],
+    *,
+    waits: str,
+    nothing_waited: Callable[[], None] | None = None,
+) -> None:
+    _BEFORE_COMMIT.append(BeforeCommit(work, waits, nothing_waited))
+
+
+@functools.cache
+def _any_of(questions: tuple[str, ...]) -> str:
+    return "SELECT 1 WHERE " + " OR ".join(f"EXISTS ({one})" for one in questions)
+
+
+async def _something_waits(connection: aiosqlite.Connection, last: Sequence[BeforeCommit]) -> bool:
+    asked = _any_of(tuple(dict.fromkeys(one.waits for one in last)))
+    try:
+        # nosemgrep: sift-no-string-built-sql
+        return bool(await connection.execute_fetchall(asked))
+    except sqlite3.OperationalError:
+        return True
+
+
+async def finish_before_commit(
+    connection: aiosqlite.Connection, last: Sequence[BeforeCommit]
+) -> None:
+    if not last:
+        return
+    if await _something_waits(connection, last):
+        for one in last:
+            await one.work(connection)
+        return
+    for one in last:
+        if one.nothing_waited is not None:
+            one.nothing_waited()
 
 
 def after_commit(work: Callable[[], None]) -> None:

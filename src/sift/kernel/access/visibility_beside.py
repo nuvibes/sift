@@ -29,6 +29,9 @@ WRITTEN_BESIDE = splice(
     "SELECT total_changes() FROM visibility_filing WHERE {{UNDER_WAY}} LIMIT 1",
     UNDER_WAY=_UNDER_WAY,
 )
+ANY_BESIDE = splice("SELECT 1 FROM visibility_filing WHERE {{UNDER_WAY}}", UNDER_WAY=_UNDER_WAY)
+ANY_UNDECIDED = "SELECT 1 FROM visibility_undecided LIMIT 1"
+ANY_TO_DECIDE = "SELECT 1 WHERE EXISTS (" + ANY_UNDECIDED + ") OR EXISTS (" + ANY_BESIDE + ")"
 MANY_MAY_HAVE_LEFT = splice(
     "SELECT 1 WHERE EXISTS ({{MOVED_ELSEWHERE}}{{AND_WAITS}})"
     " OR (EXISTS (SELECT 1 FROM visibility_members) AND NOT EXISTS (SELECT 1 FROM users"
