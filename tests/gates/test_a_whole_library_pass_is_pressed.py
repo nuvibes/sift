@@ -114,92 +114,140 @@ SAME_PASS_GOES_ON: dict[str, frozenset[str]] = {
     "stash_box_sweep": frozenset({"slices/stash_boxes/jobs.py::sweep"}),
 }
 
-STILL_STARTS_BY_ITSELF: dict[str, frozenset[str]] = {
-    "dedup_scan": frozenset(
-        {"wiring/imports.py::_register_media", "wiring/products.py::_register_fingerprints"}
+LOSES_NOTHING: dict[str, Decided] = {
+    "dedup_scan": Decided(
+        "adds pairs to look at; an answered pair keeps its answer",
+        frozenset(
+            {"wiring/imports.py::_register_media", "wiring/products.py::_register_fingerprints"}
+        ),
     ),
-    "face_box_questions": frozenset(
-        {
-            "wiring/catch_up.py::_recognition_owed",
-            "wiring/downloads.py::_build_stash_boxes_and_writers",
-        }
+    "face_box_questions": Decided(
+        "adds questions, none about a Person somebody refused",
+        frozenset(
+            {
+                "wiring/catch_up.py::_recognition_owed",
+                "wiring/downloads.py::_build_stash_boxes_and_writers",
+            }
+        ),
     ),
-    "face_floor": frozenset({"wiring/catch_up.py::_recognition_owed"}),
-    "face_people_from_files": frozenset(
-        {
-            "slices/faces/jobs.py::scan",
-            "slices/faces/router_setup.py::import_pack",
-            "slices/faces/service_subscriptions.py::check",
-            "wiring/reactions.py::_features",
-        }
+    "face_floor": Decided(
+        "a face somebody named stays where the new scan finds none",
+        frozenset({"wiring/catch_up.py::_recognition_owed"}),
     ),
-    "face_regroup": frozenset(
-        {
-            "slices/faces/jobs.py::rematch",
-            "slices/faces/jobs.py::scan",
-            "slices/faces/jobs.py::sweep",
-        }
+    "face_people_from_files": Decided(
+        "names only faces nobody is named on, passes refusals over, and has an Undo",
+        frozenset(
+            {
+                "slices/faces/jobs.py::scan",
+                "slices/faces/router_setup.py::import_pack",
+                "slices/faces/service_subscriptions.py::check",
+                "wiring/reactions.py::_features",
+            }
+        ),
     ),
-    "face_rematch": frozenset(
-        {
-            "composition.py::hold",
-            "slices/faces/evidence.py::teach",
-            "slices/faces/evidence.py::unteach",
-            "slices/faces/jobs.py::people_from_files",
-            "slices/faces/jobs.py::remeasure",
-            "slices/faces/jobs.py::starters",
-            "slices/faces/jobs.py::sweep",
-            "slices/faces/jobs_agree.py::register_agreeing",
-            "slices/faces/names_on_files.py::pictures_back",
-            "slices/faces/queue.py::reverse",
-            "slices/faces/router_answers.py::accept_faces",
-            "slices/faces/router_answers.py::confirm_groups",
-            "slices/faces/router_answers.py::confirm_look_alikes",
-            "slices/faces/router_answers.py::confirm_matches",
-            "slices/faces/router_answers.py::name_faces",
-            "slices/faces/router_faces.py::confirm_face",
-            "slices/faces/router_setup.py::make_person_from_fingerprints",
-            "slices/faces/service.py::claim_for",
-            "slices/faces/service.py::merged",
-        }
+    "face_regroup": Decided(
+        "leaves a group made by hand",
+        frozenset(
+            {
+                "slices/faces/jobs.py::rematch",
+                "slices/faces/jobs.py::scan",
+                "slices/faces/jobs.py::sweep",
+            }
+        ),
     ),
-    "face_remeasure": frozenset(
-        {
-            "slices/faces/jobs.py::fetch_weights",
-            "wiring/catch_up.py::_recognition_owed",
-            "wiring/reactions.py::_features",
-        }
+    "face_rematch": Decided(
+        "takes back only names Sift gave, each with an Undo",
+        frozenset(
+            {
+                "composition.py::hold",
+                "slices/faces/evidence.py::teach",
+                "slices/faces/evidence.py::unteach",
+                "slices/faces/jobs.py::people_from_files",
+                "slices/faces/jobs.py::remeasure",
+                "slices/faces/jobs.py::starters",
+                "slices/faces/jobs.py::sweep",
+                "slices/faces/jobs_agree.py::register_agreeing",
+                "slices/faces/names_on_files.py::pictures_back",
+                "slices/faces/queue.py::reverse",
+                "slices/faces/router_answers.py::accept_faces",
+                "slices/faces/router_answers.py::confirm_groups",
+                "slices/faces/router_answers.py::confirm_look_alikes",
+                "slices/faces/router_answers.py::confirm_matches",
+                "slices/faces/router_answers.py::name_faces",
+                "slices/faces/router_faces.py::confirm_face",
+                "slices/faces/router_setup.py::make_person_from_fingerprints",
+                "slices/faces/service.py::claim_for",
+                "slices/faces/service.py::merged",
+            }
+        ),
     ),
-    "face_whole_picture": frozenset({"wiring/catch_up.py::_recognition_owed"}),
-    "fingerprint_stash_box": frozenset(
-        {"slices/media_jobs/probing.py::_ask_for_the_skipped_fingerprints"}
+    "face_remeasure": Decided(
+        "a face somebody named and a picture somebody gave stay without their stored picture",
+        frozenset(
+            {
+                "slices/faces/jobs.py::fetch_weights",
+                "wiring/catch_up.py::_recognition_owed",
+                "wiring/reactions.py::_features",
+            }
+        ),
     ),
-    "fts_reindex": frozenset(
-        {
-            "slices/search/reindex.py::renamed",
-            "slices/search/service.py::remember",
-            "wiring/searching.py::build_search",
-        }
+    "face_whole_picture": Decided(
+        "a face somebody named stays where the new scan finds none",
+        frozenset({"wiring/catch_up.py::_recognition_owed"}),
     ),
-    "keep_probes": frozenset({"wiring/catch_up.py::_rows_owed"}),
-    "loop_stills": frozenset({"wiring/catch_up.py::_rows_owed"}),
-    "photo_sets_floor": frozenset({"wiring/catch_up.py::_rows_owed"}),
-    "rebuild_previews": frozenset({"wiring/catch_up.py::_rows_owed"}),
-    "reclassify": frozenset(
-        {
-            "slices/media_jobs/probing.py::_sent_back_to_the_classifier",
-            "wiring/catch_up.py::_rows_owed",
-        }
+    "fingerprint_stash_box": Decided(
+        "writes fingerprints anew; a file it can't read keeps the ones it had",
+        frozenset({"slices/media_jobs/probing.py::_ask_for_the_skipped_fingerprints"}),
     ),
-    "reidentify": frozenset({"wiring/catch_up.py::_files_owed_a_read"}),
-    "semantic_whole_picture": frozenset({"wiring/catch_up.py::_recognition_owed"}),
-    "suggestion_scan": frozenset(
-        {
-            "wiring/imports.py::_register_library",
-            "wiring/imports.py::_register_media",
-            "wiring/reactions.py::_features",
-            "wiring/understanding.py::_build_faces",
-        }
+    "fts_reindex": Decided(
+        "writes the search index anew",
+        frozenset(
+            {
+                "slices/search/reindex.py::renamed",
+                "slices/search/service.py::remember",
+                "wiring/searching.py::build_search",
+            }
+        ),
+    ),
+    "keep_probes": Decided(
+        "writes a file's technical details anew", frozenset({"wiring/catch_up.py::_rows_owed"})
+    ),
+    "loop_stills": Decided(
+        "adds the pictures of Loops that have none", frozenset({"wiring/catch_up.py::_rows_owed"})
+    ),
+    "photo_sets_floor": Decided(
+        "leaves a Photo Set somebody made or changed", frozenset({"wiring/catch_up.py::_rows_owed"})
+    ),
+    "rebuild_previews": Decided(
+        "makes the new clip before it removes the old one",
+        frozenset({"wiring/catch_up.py::_rows_owed"}),
+    ),
+    "reclassify": Decided(
+        "writes whether a file is a photo or a video anew",
+        frozenset(
+            {
+                "slices/media_jobs/probing.py::_sent_back_to_the_classifier",
+                "wiring/catch_up.py::_rows_owed",
+            }
+        ),
+    ),
+    "reidentify": Decided(
+        "leaves a file whose size or date changed to a scan",
+        frozenset({"wiring/catch_up.py::_files_owed_a_read"}),
+    ),
+    "semantic_whole_picture": Decided(
+        "describes a photo anew from the file", frozenset({"wiring/catch_up.py::_recognition_owed"})
+    ),
+    "suggestion_scan": Decided(
+        "passes over what somebody took off, unticked or deleted, and has an Undo",
+        frozenset(
+            {
+                "wiring/imports.py::_register_library",
+                "wiring/imports.py::_register_media",
+                "wiring/reactions.py::_features",
+                "wiring/understanding.py::_build_faces",
+            }
+        ),
     ),
 }
 
@@ -267,17 +315,19 @@ READ_ELSEWHERE: dict[str, str] = {
 }
 
 WHAT_TO_DO = """
-These start a pass over the whole library that nobody pressed.
+These start a pass over the whole library that nobody pressed, and nobody has checked that they
+lose nothing.
 
-A person presses a pass over the whole library. Another job's end, a start, a clock or a version
-number that moved never queues one: it can be days of reading, and when that begins is the
-person's choice. Count what is owed, say the count beside the task's Run now, and queue the pass
-there, with requested_by=viewer.id.
+A pass may start by itself when it destroys nothing a person decided or typed, and what it changes
+can be undone: a name on a face, a refusal, a Tag, a rating, a Photo Set they changed. What Sift
+worked out by itself and works out again is not lost. Read every write and every delete of the
+pass. Mend what loses something, with a test that is red without the mend, and add the pass to
+LOSES_NOTHING with what it was checked for. A pass that cannot be mended waits for a press: say the
+count of what is owed beside the task's Run now, and queue it there, with requested_by=viewer.id.
 
 Work on one file as it is imported is fine: name the file in the payload, as "asset_id". A job
 that is no pass over the library goes in NOT_A_LIBRARY_PASS, with what it works on. A job type
-held in a variable is named where it is queued, or handed over as settles_into. Nothing is added
-to STILL_STARTS_BY_ITSELF: those started by themselves before this check, and it only gets shorter.
+held in a variable is named where it is queued, or handed over as settles_into.
 
   """
 
@@ -603,13 +653,9 @@ def every_start() -> frozenset[Start]:
 
 
 def places_allowed(job_type: str) -> frozenset[str]:
-    decided = EXCEPTIONS.get(job_type)
     return frozenset().union(
-        decided.places if decided else (),
-        *(
-            table.get(job_type, ())
-            for table in (IMPORTS_FILES, SAME_PASS_GOES_ON, STILL_STARTS_BY_ITSELF)
-        ),
+        *(table[job_type].places for table in (EXCEPTIONS, LOSES_NOTHING) if job_type in table),
+        *(table.get(job_type, ()) for table in (IMPORTS_FILES, SAME_PASS_GOES_ON)),
     )
 
 
@@ -624,7 +670,7 @@ def refused(starts: Iterable[Start]) -> list[str]:
 
 
 @pytest.mark.regression
-def test_a_whole_library_pass_is_started_by_a_press() -> None:
+def test_a_pass_nobody_pressed_is_one_that_loses_nothing() -> None:
     unasked = refused(every_start())
     assert not unasked, WHAT_TO_DO + "\n  ".join(unasked) + "\n"
 
@@ -638,7 +684,7 @@ def test_every_entry_still_starts_something() -> None:
             {job_type: one.places for job_type, one in EXCEPTIONS.items()},
             IMPORTS_FILES,
             SAME_PASS_GOES_ON,
-            STILL_STARTS_BY_ITSELF,
+            {job_type: one.places for job_type, one in LOSES_NOTHING.items()},
             {UNREAD: frozenset(READ_ELSEWHERE)},
         )
         for job_type, places in table.items()
