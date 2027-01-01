@@ -240,6 +240,7 @@ class ScanningMixin(WeightsMixin, MatchingMixin, BoxQuestionsMixin):
             asset_id, configured, track_ids, before, carried, staying
         )
         staying = await self._let_go_of_the_found(asset_id, before, carried, staying)
+        await self._refill_references(asset_id, recognizer.revision)
         status = await self.refresh_status(asset_id)
         left = await self._refile(asset_id)
         new = {
@@ -489,6 +490,17 @@ class ScanningMixin(WeightsMixin, MatchingMixin, BoxQuestionsMixin):
             asset_id, [(old.track_id, new) for new, old in out.items()]
         )
         return out
+
+    async def _refill_references(self, asset_id: str, recognizer: str) -> None:
+        waiting = await self._store.references_without_picture_in(asset_id)
+        faces = await self._store.faces_of_many([track_id for _, _, track_id in waiting])
+        for reference_id, person_id, track_id in waiting:
+            for face in sorted(faces.get(track_id, ()), key=lambda one: -one.quality):
+                crop = await self._store.picture_bytes(face.crop_path)
+                if crop is not None and await self._store.refill_reference(
+                    reference_id, person_id, face, crop, recognizer=recognizer
+                ):
+                    break
 
     async def _carry_by_name(
         self,

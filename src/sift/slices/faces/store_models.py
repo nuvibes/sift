@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from collections.abc import Iterable, Sequence
 from typing import TYPE_CHECKING
 
@@ -13,6 +14,7 @@ from sift.kernel.paging import MAX_PAGE_SIZE
 from sift.slices.faces.models import (
     Attribution,
     NamedBy,
+    Origin,
 )
 from sift.slices.faces.receipts import FINGERPRINTS_QUEUE
 from sift.slices.faces.store_pictures import (
@@ -23,6 +25,7 @@ from sift.slices.faces.store_records import (
     _STAMP_PILE,
     Remeasured,
     SetAside,
+    Undescribed,
     now_ms,
 )
 
@@ -45,6 +48,14 @@ _SET_ASIDE_GONE = (
     "AND NOT EXISTS (SELECT 1 FROM face_detections AS d WHERE d.track_id = t.id)"
 )
 
+_NAMED_BY_SOMEBODY_WITH_NO_PICTURE_LEFT = (
+    "SELECT d.id AS id FROM face_detections AS d JOIN face_tracks AS t ON t.id = d.track_id "
+    "WHERE d.id IN (SELECT value FROM json_each(:gone)) "
+    "AND (t.attribution = 'confirmed' OR (t.attribution = 'matched' AND t.named_by = 'person')) "
+    "AND NOT EXISTS (SELECT 1 FROM face_detections AS o WHERE o.track_id = t.id "
+    "AND o.id NOT IN (SELECT value FROM json_each(:gone)))"
+)
+
 _SET_ASIDE_CLEARED = (
     "INSERT OR IGNORE INTO face_names_set_aside (track_id, person_id, asset_id) "
     "SELECT id, person_id, asset_id FROM face_tracks "
@@ -65,6 +76,28 @@ async def _drop_emptied(connection: Connection, asset_id: str) -> int:
     return len(list(emptied))
 
 
+async def _let_go_of_pictureless(
+    connection: Connection, asset_id: str, gone: Sequence[str], undescribed: bytes
+) -> Undescribed:
+    if not gone:
+        return Undescribed(removed=0, staying=0)
+    staying = [
+        str(row["id"])
+        for row in await connection.execute_fetchall(
+            _NAMED_BY_SOMEBODY_WITH_NO_PICTURE_LEFT, {"gone": json.dumps(list(gone))}
+        )
+    ]
+    await connection.executemany(
+        "UPDATE face_detections SET embedding = ?, strength = 0 WHERE id = ?",
+        [(undescribed, one) for one in staying],
+    )
+    await connection.executemany(
+        "DELETE FROM face_detections WHERE id = ?", [(one,) for one in gone if one not in staying]
+    )
+    removed = await _drop_emptied(connection, asset_id)
+    return Undescribed(removed=removed, staying=len(staying))
+
+
 class ModelsStore(PicturesStore):
     async def measured_by_others(self, recognizer: str, *, limit: int) -> list[str]:
         rows = await self._db.fetch_all(
@@ -82,13 +115,13 @@ class ModelsStore(PicturesStore):
 
     async def references_measured_by_others(
         self, recognizer: str, *, limit: int
-    ) -> list[tuple[str, str]]:
+    ) -> list[tuple[str, str, Origin]]:
         rows = await self._db.fetch_all(
-            "SELECT id, crop_path FROM face_references "
+            "SELECT id, crop_path, origin FROM face_references "
             "WHERE recognizer != ? AND crop_path IS NOT NULL ORDER BY id LIMIT ?",
             (recognizer, limit),
         )
-        return [(str(row["id"]), str(row["crop_path"])) for row in rows]
+        return [(str(row["id"]), str(row["crop_path"]), Origin(row["origin"])) for row in rows]
 
     async def count_unmeasurable_references(self, recognizer: str) -> int:
         row = await self._db.fetch_one(
@@ -113,8 +146,8 @@ class ModelsStore(PicturesStore):
         *,
         gone: Sequence[str],
         recognizer: str,
-    ) -> int:
-        removed = 0
+        undescribed: bytes = b"",
+    ) -> Undescribed:
         async with self._db.write() as connection:
             for face in measured:
                 await connection.execute(
@@ -125,10 +158,7 @@ class ModelsStore(PicturesStore):
                     await connection.execute(
                         table, (face.embedding, recognizer, asset_id, face.previous)
                     )
-            if gone:
-                sql, params = in_clause("DELETE FROM face_detections WHERE id IN (?*)", list(gone))
-                await connection.execute(sql, params)
-                removed = await _drop_emptied(connection, asset_id)
+            left = await _let_go_of_pictureless(connection, asset_id, gone, undescribed)
             await connection.execute(
                 _SET_ASIDE_CLEARED,
                 (asset_id, Attribution.MATCHED.value, NamedBy.PERSON.value),
@@ -158,7 +188,7 @@ class ModelsStore(PicturesStore):
             )
             for pile in piles:
                 await connection.execute(_STAMP_PILE, (str(pile["pile_id"]),))
-        return removed
+        return left
 
     async def names_set_aside(self, asset_id: str | None = None) -> list[SetAside]:
         rows = await self._db.sweep_all(
@@ -184,6 +214,14 @@ class ModelsStore(PicturesStore):
                 [one.track_id for one in said[start : start + MAX_PAGE_SIZE]],
             )
             await self._db.execute(sql, params)
+
+    async def keep_reference_without_picture(self, reference_id: str) -> str | None:
+        async with self._db.write() as connection:
+            rows = await connection.execute_fetchall(
+                "UPDATE face_references SET crop_path = NULL WHERE id = ? RETURNING asset_id",
+                (reference_id,),
+            )
+        return next((str(row["asset_id"]) for row in rows if row["asset_id"] is not None), None)
 
     async def forget_reference(self, reference_id: str) -> None:
         await self._db.execute("DELETE FROM face_references WHERE id = ?", (reference_id,))

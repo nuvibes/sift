@@ -74,7 +74,7 @@ async def test_the_gallery_is_one_models_references_and_the_rest_wait_to_be_meas
     assert [reference.id for reference in gallery[person]] == [kept]
     assert [
         reference_id
-        for reference_id, _ in await store.references_measured_by_others(
+        for reference_id, _, _ in await store.references_measured_by_others(
             "test-recognizer", limit=10
         )
     ] == [older], "the one with a picture can be measured again; numbers alone cannot"
@@ -134,7 +134,7 @@ async def test_measuring_a_file_again_replaces_its_numbers_carries_every_decisio
         recognizer="newest",
     )
 
-    assert removed == 0
+    assert (removed.removed, removed.staying) == (0, 0)
     assert recognize.similarity((await store.faces_of(named))[0].vector, person_vector(5)) > 0.99
     assert recognize.similarity((await store.faces_of(matched))[0].vector, person_vector(6)) > 0.99
     remembered = await store.confirmations_for(clip.asset.id)
@@ -180,7 +180,7 @@ async def test_a_face_whose_picture_has_gone_is_dropped_and_its_appearance_with_
         recognizer="newest",
     )
 
-    assert removed == 1
+    assert (removed.removed, removed.staying) == (1, 0)
     assert [track.id for track in await store.tracks_of(clip.asset.id)] == [kept]
     assert await store.faces_of(lost) == []
 

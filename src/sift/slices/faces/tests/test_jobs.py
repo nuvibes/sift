@@ -148,7 +148,10 @@ class Recording:
     async def remeasure(self, *, limit: int) -> Any:
         self.asked.append(("remeasure", limit))
         return SimpleNamespace(
-            files=2, references=1, remaining=self.left.pop(0) if self.left else 0
+            files=2,
+            references=1,
+            remaining=self.left.pop(0) if self.left else 0,
+            to_scan=(),
         )
 
     async def install_models(self, *, progress=None, session_factory=None, force=False):  # type: ignore[no-untyped-def]

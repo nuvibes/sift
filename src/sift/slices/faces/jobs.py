@@ -266,6 +266,8 @@ async def remeasure(context: JobContext, *, service: FaceService) -> None:
     started = monotonic()
     page = await service.remeasure(limit=size)
     took = monotonic() - started
+    for asset_id in page.to_scan:
+        await context.enqueue_child(FACE_SCAN, {"asset_id": asset_id, AGAIN: True}, dedupe=True)
     done = done_before + page.files + page.references
     if page.remaining:
         await context.enqueue_child(

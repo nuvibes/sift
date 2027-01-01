@@ -13,7 +13,7 @@ from sift.kernel.threads import waits_on_storage
 from sift.slices.faces import crop as cropping
 from sift.slices.faces import detect, recognize, weights
 from sift.slices.faces import settings as face_settings
-from sift.slices.faces.models import Description
+from sift.slices.faces.models import GIVEN_BY_A_PERSON, Description
 from sift.slices.faces.recognize import Recognizer
 from sift.slices.faces.runner import FEATURE, ChildRunner, DeviceUnavailable, resolve_provider
 from sift.slices.faces.service_base import Configured, FacesDisabled, FaceServiceBase
@@ -60,6 +60,7 @@ class Remeasure:
     files: int
     references: int
     remaining: int
+    to_scan: tuple[str, ...] = ()
 
 
 class WeightsMixin(FaceServiceBase):
@@ -175,18 +176,25 @@ class WeightsMixin(FaceServiceBase):
         configured = await self.configuration()
         _, recognizer = await self._models(configured)
         files = 0
+        to_scan: dict[str, None] = {}
         for asset_id in await self._store.measured_by_others(recognizer.revision, limit=limit):
-            await self._remeasure_file(asset_id, recognizer)
+            if await self._remeasure_file(asset_id, recognizer):
+                to_scan[asset_id] = None
             await self._settle(asset_id)
             files += 1
 
         references = 0
         listed = await self._store.references_measured_by_others(recognizer.revision, limit=limit)
         if listed:
-            described = await self._describe_stored([stored for _, stored in listed], recognizer)
-            for (reference_id, _), description in zip(listed, described, strict=True):
+            described = await self._describe_stored([stored for _, stored, _ in listed], recognizer)
+            for (reference_id, _, origin), description in zip(listed, described, strict=True):
                 if description is None:
-                    await self._store.forget_reference(reference_id)
+                    if origin in GIVEN_BY_A_PERSON:
+                        cut_from = await self._store.keep_reference_without_picture(reference_id)
+                        if cut_from is not None:
+                            to_scan[cut_from] = None
+                    else:
+                        await self._store.forget_reference(reference_id)
                     log.warning("faces.remeasure.reference_picture_missing", reference=reference_id)
                     continue
                 await self._store.remeasure_reference(
@@ -206,9 +214,11 @@ class WeightsMixin(FaceServiceBase):
             remaining=remaining,
             recognizer=recognizer.revision,
         )
-        return Remeasure(files=files, references=references, remaining=remaining)
+        return Remeasure(
+            files=files, references=references, remaining=remaining, to_scan=tuple(to_scan)
+        )
 
-    async def _remeasure_file(self, asset_id: str, recognizer: Recognizer) -> None:
+    async def _remeasure_file(self, asset_id: str, recognizer: Recognizer) -> bool:
         stored = await self._store.detections_of_file(asset_id)
         described = await self._describe_stored([path for _, path, _ in stored], recognizer)
         measured: list[Remeasured] = []
@@ -225,8 +235,12 @@ class WeightsMixin(FaceServiceBase):
                     strength=description.strength,
                 )
             )
-        removed = await self._store.remeasure_file(
-            asset_id, measured, gone=gone, recognizer=recognizer.revision
+        left = await self._store.remeasure_file(
+            asset_id,
+            measured,
+            gone=gone,
+            recognizer=recognizer.revision,
+            undescribed=recognize.pack((0.0,) * recognizer.dimension),
         )
         for person_id in sorted(
             {one.person_id for one in await self._store.names_set_aside(asset_id)}
@@ -237,8 +251,10 @@ class WeightsMixin(FaceServiceBase):
                 "faces.remeasure.pictures_missing",
                 asset_id=asset_id,
                 faces=len(gone),
-                appearances_removed=removed,
+                appearances_removed=left.removed,
+                staying=left.staying,
             )
+        return left.staying > 0
 
     async def _describe_stored(
         self, stored: Sequence[str], recognizer: Recognizer

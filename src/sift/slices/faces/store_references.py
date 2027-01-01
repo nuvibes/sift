@@ -34,6 +34,7 @@ from sift.slices.faces.store_pictures import (
 )
 from sift.slices.faces.store_records import (
     _RETIRE_STARTERS,
+    StoredFace,
     _reference,
     now_ms,
 )
@@ -299,6 +300,44 @@ class ReferencesStore(StrengthStore):
                 )
             )
         return len(rows)
+
+    async def references_without_picture_in(self, asset_id: str) -> list[tuple[str, str, str]]:
+        rows = await self._db.fetch_all(
+            "SELECT r.id AS id, r.person_id AS person_id, r.track_id AS track_id "
+            "FROM face_references AS r "
+            "JOIN face_tracks AS t ON t.id = r.track_id AND t.person_id = r.person_id "
+            "WHERE r.asset_id = ? AND r.crop_path IS NULL AND r.pack_id IS NULL ORDER BY r.id",
+            (asset_id,),
+        )
+        return [(str(row["id"]), str(row["person_id"]), str(row["track_id"])) for row in rows]
+
+    async def refill_reference(
+        self, reference_id: str, person_id: str, face: StoredFace, crop: bytes, *, recognizer: str
+    ) -> bool:
+        async with self._db.write() as connection:
+            cursor = await connection.execute(
+                "UPDATE face_references SET crop_path = ?, crop_digest = ?, embedding = ?, "
+                "quality = ?, pixels = ?, recognizer = ? WHERE id = ? AND NOT EXISTS ("
+                "SELECT 1 FROM face_references AS o "
+                "WHERE o.person_id = ? AND o.crop_digest = ? AND o.id <> ?)",
+                (
+                    self.relative(self.reference_root, reference_id),
+                    _digest(crop),
+                    recognize.pack(face.vector),
+                    face.quality,
+                    face.box.long_side if face.pixels is None else face.pixels,
+                    recognizer,
+                    reference_id,
+                    person_id,
+                    _digest(crop),
+                    reference_id,
+                ),
+            )
+            filled = bool(cursor.rowcount)
+            if filled:
+                path = self.crop_path(self.reference_root, reference_id)
+                await asyncio.to_thread(_write_pictures, [(path, crop)])
+        return filled
 
     async def given_reference_counts(self, *, recognizer: str) -> dict[str, int]:
         rows = await self._db.fetch_all(

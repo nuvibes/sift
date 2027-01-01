@@ -99,6 +99,12 @@ class Asked:
 
 
 @dataclass(frozen=True, slots=True)
+class Undescribed:
+    removed: int
+    staying: int
+
+
+@dataclass(frozen=True, slots=True)
 class SetAside:
     track_id: str
     person_id: str
