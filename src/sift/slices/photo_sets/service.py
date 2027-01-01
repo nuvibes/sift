@@ -178,7 +178,7 @@ _UNDER_FLOOR = (
     " AND (SELECT COUNT(*) FROM photo_set_items psi WHERE psi.photo_set_id = ps.id) < ?"
     " AND COALESCE(ps.notes, '') = ''"
     " AND ps.cover_upload_id IS NULL AND ps.cover_cleared_at IS NULL"
-    " AND (ps.cover_asset_id IS NULL OR ps.cover_by_default IS ps.cover_asset_id)"
+    " AND ps.cover_at_ms IS NULL AND ps.cover_frame IS NULL"
     " AND NOT EXISTS (SELECT 1 FROM photo_set_tags t WHERE t.photo_set_id = ps.id)"
     " AND NOT EXISTS (SELECT 1 FROM photo_set_user_state s WHERE s.photo_set_id = ps.id"
     "  AND (s.favorite = 1 OR s.pinned = 1 OR s.hidden = 1 OR s.rating IS NOT NULL))"

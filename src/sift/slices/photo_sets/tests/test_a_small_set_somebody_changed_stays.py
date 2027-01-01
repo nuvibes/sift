@@ -141,3 +141,22 @@ def test_a_heart_taken_away_again_is_no_change(client: TestClient, shoot: Shoot)
     _run(client)
 
     assert small not in _ids(client)
+
+
+def test_a_cover_sift_chose_keeps_no_small_set(client: TestClient, shoot: Shoot) -> None:
+    sign_in(client)
+    picture = put(client, shoot, "000.jpg", "image")
+    small = _a_set(client, origin="folder", pictures=[picture])
+    write(
+        db_path(client),
+        [
+            (
+                "UPDATE photo_sets SET cover_asset_id = ?, cover_by_default = NULL WHERE id = ?",
+                (picture, small),
+            )
+        ],
+    )
+
+    _run(client)
+
+    assert small not in _ids(client)
