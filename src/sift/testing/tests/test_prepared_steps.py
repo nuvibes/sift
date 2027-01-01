@@ -7,9 +7,10 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 import pytest
+from structlog.testing import capture_logs
 
 from sift.kernel import media_share
 from sift.kernel.access import visibility
@@ -19,6 +20,7 @@ from sift.kernel.db import (
     Database,
     register_schema_initializer,
 )
+from sift.kernel.db_judged import statement_budget
 from sift.kernel.tunnels.process import TunnelProcess
 from sift.testing.prepared_steps import STATE, pytest_runtest_setup
 
@@ -117,6 +119,31 @@ async def test_a_test_that_stands_in_for_what_no_step_reads_is_given_the_copy(
     monkeypatch.setattr(where, name, None)
     await opened("beside.sqlite3")
     assert STATE.given == before + 1
+
+
+@pytest.mark.parametrize("how", ["trace", "statements", "logs"])
+async def test_a_test_that_listens_hears_the_steps(made: None, tmp_path: Path, how: str) -> None:
+    before = STATE.given
+    database = Database(tmp_path / "heard.sqlite3")
+    await database.connect()
+    heard: list[Any] = []
+    try:
+        if how == "trace":
+            async with database.write() as connection:
+                await connection.set_trace_callback(heard.append)
+        if how == "statements":
+            statement_budget().heard = heard
+        if how == "logs":
+            with capture_logs() as logged:
+                await database.initialize_schema()
+            heard += logged
+        else:
+            await database.initialize_schema()
+    finally:
+        statement_budget().heard = None
+        await database.close()
+    assert STATE.given == before
+    assert len(heard) > 20
 
 
 async def test_a_step_of_the_tests_own_runs_once_in_its_own_database(

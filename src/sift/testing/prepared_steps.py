@@ -8,8 +8,9 @@ does in the application: the inline connection's schema, and the work behind a s
 an application starts on (`prepared_library`) has had them all too, and is not asked again.
 
 It is done for real where the file is not empty, where a test has registered a step of its own, and
-where the test stands something in for a name that the steps read (`names_read`). A test about the
-steps themselves is marked `starts_empty`.
+where the test stands something in for a name that the steps read (`names_read`), and where it is
+listening: to the statements run or to what is logged. A test about the steps themselves is marked
+`starts_empty`.
 """
 
 from __future__ import annotations
@@ -18,14 +19,19 @@ import asyncio
 import functools
 import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 import tempfile
+import weakref
+from collections.abc import Callable
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import pytest
+import structlog
+from structlog.testing import LogCapture
 
 from sift.kernel import db_boot, db_schema
-from sift.kernel.db import DATABASE_FILENAME, Database
+from sift.kernel.db import DATABASE_FILENAME, Connection, Database
+from sift.kernel.db_judged import statement_budget
 from sift.testing.names_read import NamesRead, names_read, owner
 from sift.testing.prepared_library import STARTS_EMPTY, MadeOf, just_given, registered_now
 
@@ -42,6 +48,8 @@ class _State:
     wanted: MadeOf | None = None
     #: How many databases were given the copy, for the test of this.
     given: int = 0
+    #: The connections a test hears every statement of.
+    traced: weakref.WeakSet[Connection] = field(default_factory=weakref.WeakSet)
 
 
 STATE = _State()
@@ -80,6 +88,25 @@ def marked() -> bool:
 
 def _ordinary() -> bool:
     return not marked() and STATE.item is not None and not _stood_in(STATE.item)
+
+
+def _listened_to(connection: Connection) -> bool:
+    """Whether the test hears what is run on a connection, or what is logged."""
+    return (
+        statement_budget().heard is not None
+        or connection in STATE.traced
+        or any(isinstance(one, LogCapture) for one in structlog.get_config()["processors"])
+    )
+
+
+_trace = Connection.set_trace_callback
+
+
+@functools.wraps(_trace)
+async def _traced(self: Connection, handler: Callable[[str], None]) -> None:
+    # None is how a listener is taken away, whatever the signature says.
+    (STATE.traced.discard if handler is None else STATE.traced.add)(self)
+    await _trace(self, handler)
 
 
 _bring_forward = Database.initialize_schema
@@ -133,8 +160,9 @@ async def _given(self: Database) -> None:
         return await _bring_forward(self)
     async with self.write() as connection:
         empty = not next(iter(await connection.execute_fetchall(_TABLES)))[0]
+        heard = _listened_to(connection)
     made_of = registered_now()
-    if not (empty and _sifts_own(made_of) and not marked()):
+    if heard or not (empty and _sifts_own(made_of) and not marked()):
         return await _bring_forward(self)
     if STATE.made_of != made_of:
         STATE.wanted = made_of
@@ -151,6 +179,7 @@ def _none_where_given() -> list[str]:
 
 
 _PATCH = pytest.MonkeyPatch()
+_PATCH.setattr(Connection, "set_trace_callback", _traced)
 _PATCH.setattr(Database, "initialize_schema", _given)
 _PATCH.setattr(db_boot, "invariants_in_order", _none_where_given)
 
