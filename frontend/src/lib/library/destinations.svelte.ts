@@ -30,9 +30,8 @@ export async function saveDownloadFolder(
 	added = false
 ): Promise<boolean> {
 	try {
-		const row = (await api.get<SiteOptions>('/site-options')).default;
 		await api.put(`/site-options/${encodeURIComponent(EVERYTHING)}`, {
-			body: { naming: row.naming, dest_folder_id: folderId, downloader: row.downloader ?? null }
+			body: { dest_folder_id: folderId }
 		});
 	} catch (error) {
 		const said = error instanceof ApiError ? (error.detail ?? error.message) : null;

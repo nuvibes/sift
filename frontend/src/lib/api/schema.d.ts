@@ -9111,7 +9111,9 @@ export interface paths {
         get?: never;
         /**
          * Set Site Options
-         * @description Give a Site, or everything, its naming rule, destination and downloader.
+         * @description Give a Site, or everything, its naming rule, destination or downloader.
+         *
+         *     **IMPORTANT: Only the fields the caller actually sent are written.**
          */
         put: operations["set_site_options_api_site_options__scope__put"];
         post?: never;
@@ -25675,7 +25677,8 @@ export interface components {
         };
         /**
          * SetSiteOptionsRequest
-         * @description What one site (or everything) should do; absent is no opinion, empty keeps the name.
+         * @description What one site (or everything) should do: null is no opinion, an empty name keeps the
+         *     original, and a field that is absent stays as it is.
          */
         SetSiteOptionsRequest: {
             /** Dest Folder Id */

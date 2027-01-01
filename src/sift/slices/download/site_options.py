@@ -9,8 +9,9 @@ from dataclasses import dataclass
 
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, telling
-from sift.kernel.db import Connection, Database
+from sift.kernel.db import Connection, Database, Row
 from sift.kernel.ledger import Actor, record_event
+from sift.kernel.partial_write import UNCHANGED, Unchanged
 from sift.kernel.vocabulary import Subject
 from sift.kernel.wiring import Part
 from sift.slices.download.naming import DEFAULT_TEMPLATE
@@ -73,17 +74,24 @@ class SiteOptionStore:
         self,
         scope: str,
         *,
-        naming: str | None,
-        dest_folder_id: str | None,
-        downloader: str | None = None,
+        naming: str | Unchanged | None = UNCHANGED,
+        dest_folder_id: str | Unchanged | None = UNCHANGED,
+        downloader: str | Unchanged | None = UNCHANGED,
         actor: Actor | None = None,
         folders: Mapping[str, str] | None = None,
     ) -> None:
-        now = SiteOptions(naming=naming, dest_folder_id=dest_folder_id, downloader=downloader)
         async with telling(self._db, EVERY_ADMIN, About.SETTINGS) as connection:
             was = await self._held_on(connection, scope)
+            now = SiteOptions(
+                naming=was.naming if isinstance(naming, Unchanged) else naming,
+                dest_folder_id=(
+                    was.dest_folder_id if isinstance(dest_folder_id, Unchanged) else dest_folder_id
+                ),
+                downloader=was.downloader if isinstance(downloader, Unchanged) else downloader,
+            )
             await connection.execute(
-                _WRITE, (scope, naming, dest_folder_id, downloader, int(time.time()))
+                _WRITE,
+                (scope, now.naming, now.dest_folder_id, now.downloader, int(time.time())),
             )
             if actor is not None:
                 await _say_changes(connection, actor, scope, was, now, folders or {})
@@ -104,23 +112,20 @@ class SiteOptionStore:
     @staticmethod
     async def _held_on(connection: Connection, scope: str) -> SiteOptions:
         row = await (await connection.execute(_READ_ONE, (scope,))).fetchone()
-        if row is None:
-            return SiteOptions()
-        return SiteOptions(
-            naming=row["naming"],
-            dest_folder_id=row["dest_folder_id"],
-            downloader=row["downloader"],
-        )
+        return _as_held(scope, row)
 
     async def _one(self, scope: str) -> SiteOptions:
-        row = await self._db.fetch_one(_READ_ONE, (scope,))
-        if row is None:
-            return SiteOptions(naming=None if scope != DEFAULT_SCOPE else DEFAULT_TEMPLATE)
-        return SiteOptions(
-            naming=row["naming"],
-            dest_folder_id=row["dest_folder_id"],
-            downloader=row["downloader"],
-        )
+        return _as_held(scope, await self._db.fetch_one(_READ_ONE, (scope,)))
+
+
+def _as_held(scope: str, row: Row | None) -> SiteOptions:
+    if row is None:
+        return SiteOptions(naming=None if scope != DEFAULT_SCOPE else DEFAULT_TEMPLATE)
+    return SiteOptions(
+        naming=row["naming"],
+        dest_folder_id=row["dest_folder_id"],
+        downloader=row["downloader"],
+    )
 
 
 _SAID: Mapping[str, tuple[str, str]] = {

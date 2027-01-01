@@ -247,7 +247,7 @@ it('opens Download folder onto the Add list, the default named first, and a pick
 	expect(chosen.dest).toBe('f-2');
 	await vi.waitFor(() =>
 		expect(mocks.put).toHaveBeenCalledWith('/site-options/*default*', {
-			body: { naming: '{site}', dest_folder_id: 'f-2', downloader: 'ytdlp' }
+			body: { dest_folder_id: 'f-2' }
 		})
 	);
 	await vi.waitFor(() => expect(chosen.dest).toBe(''));

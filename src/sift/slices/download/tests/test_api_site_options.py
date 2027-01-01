@@ -57,6 +57,25 @@ def test_an_admin_sets_what_one_site_does_differently(client: TestClient) -> Non
     assert client.get("/api/site-options").json()["sites"] == []
 
 
+@pytest.mark.parametrize("scope", ["youtube", "*default*"])
+def test_a_field_that_was_not_sent_keeps_what_another_window_gave_it(
+    client: TestClient, scope: str
+) -> None:
+    sign_in(client, "admin")
+
+    for sent in ({"naming": "{creator}"}, {"downloader": "ytdlp"}):
+        assert client.put(f"/api/site-options/{scope}", json=sent).status_code == 204
+
+    answer = client.get("/api/site-options").json()
+    held = answer["default"] if scope == "*default*" else answer["sites"][0]
+    assert (held["naming"], held["downloader"]) == ("{creator}", "ytdlp")
+
+    assert client.put(f"/api/site-options/{scope}", json={"downloader": None}).status_code == 204
+    answer = client.get("/api/site-options").json()
+    held = answer["default"] if scope == "*default*" else answer["sites"][0]
+    assert (held["naming"], held["downloader"]) == ("{creator}", None)
+
+
 def test_downloads_cannot_be_pointed_at_a_folder_that_is_not_there(client: TestClient) -> None:
     sign_in(client, "admin")
 

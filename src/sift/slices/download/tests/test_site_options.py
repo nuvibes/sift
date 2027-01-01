@@ -9,6 +9,7 @@ import pytest
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.db import Database
 from sift.kernel.ledger import Actor
+from sift.slices.download.naming import DEFAULT_TEMPLATE
 from sift.slices.download.site_options import DEFAULT_SCOPE, DOWNLOAD_FOLDER, SiteOptionStore
 from sift.slices.download.sources.sites.catalog import by_key
 from sift.slices.workbench.router import _setting_label
@@ -215,7 +216,6 @@ async def test_the_default_folder_is_named_by_its_row(
 
     await store.set(
         DEFAULT_SCOPE,
-        naming=None,
         dest_folder_id=folder,
         actor=Actor.user(actors.admin.id),
         folders={folder: "Library"},
@@ -228,6 +228,15 @@ async def test_the_default_folder_is_named_by_its_row(
         _setting_label(key, "The download folder for Sites that aren't officially supported")
         == name
     )
+
+
+async def test_the_first_field_set_for_every_site_is_the_only_one_told(
+    store: SiteOptionStore, temp_db: Database, actors: Actors
+) -> None:
+    await store.set(DEFAULT_SCOPE, downloader="ytdlp", actor=Actor.user(actors.admin.id))
+
+    assert [key for key, _, _ in await _lines(temp_db)] == ["site_options.*default*.downloader"]
+    assert (await store.resolve(None)).naming == DEFAULT_TEMPLATE
 
 
 async def test_a_save_with_no_person_behind_it_writes_no_line(

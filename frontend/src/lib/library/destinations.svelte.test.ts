@@ -31,7 +31,7 @@ beforeEach(() => {
 	put.mockReset().mockResolvedValue(undefined);
 });
 
-it('writes the default row whole with only the folder replaced, and every chooser names it', async () => {
+it('sends the chosen folder alone, and every chooser names it', async () => {
 	const add = new Destinations();
 	const downloads = new Destinations();
 	await add.load();
@@ -41,7 +41,7 @@ it('writes the default row whole with only the folder replaced, and every choose
 	expect(await add.makeDefault('f2')).toBe(true);
 
 	expect(put).toHaveBeenCalledWith('/site-options/*default*', {
-		body: { naming: '{site} - {name}', dest_folder_id: 'f2', downloader: 'ytdlp' }
+		body: { dest_folder_id: 'f2' }
 	});
 	expect(downloads.defaultFolderId).toBe('f2');
 	expect(downloads.defaultOption.label).toBe('Clips (default)');

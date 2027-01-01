@@ -395,7 +395,8 @@ class SiteOptionsResponse(Wire):
 
 
 class SetSiteOptionsRequest(Wire):
-    """What one site (or everything) should do; absent is no opinion, empty keeps the name."""
+    """What one site (or everything) should do: null is no opinion, an empty name keeps the
+    original, and a field that is absent stays as it is."""
 
     naming: str | None = Field(default=None, max_length=200)
     dest_folder_id: str | None = None

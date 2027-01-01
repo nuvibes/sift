@@ -15,6 +15,7 @@ from sift.kernel.access import Viewer
 from sift.kernel.content import LibraryStore
 from sift.kernel.ledger import Actor
 from sift.kernel.library_write import LibraryWriteRefused, check_may_change
+from sift.kernel.partial_write import UNCHANGED
 from sift.kernel.wiring import part_of
 from sift.slices.auth import csrf_protect, require_admin
 from sift.slices.download import naming
@@ -88,7 +89,10 @@ async def set_site_options(
     library: Annotated[LibraryStore, Depends(wiring.library)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> None:
-    """Give a Site, or everything, its naming rule, destination and downloader."""
+    """Give a Site, or everything, its naming rule, destination or downloader.
+
+    **IMPORTANT: Only the fields the caller actually sent are written.**
+    """
     if scope != OPTIONS_DEFAULT and not any(record.key == scope for record in SITES):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Sift couldn't find a Site with that name.")
     _refuse_a_creator_nobody_fills(scope, body.naming)
@@ -99,11 +103,12 @@ async def set_site_options(
             status.HTTP_400_BAD_REQUEST, "Sift doesn't have a downloader by that name."
         )
     held = await store.held(scope)
+    sent = body.model_fields_set
     await store.set(
         scope,
-        naming=body.naming,
-        dest_folder_id=body.dest_folder_id,
-        downloader=body.downloader,
+        naming=body.naming if "naming" in sent else UNCHANGED,
+        dest_folder_id=body.dest_folder_id if "dest_folder_id" in sent else UNCHANGED,
+        downloader=body.downloader if "downloader" in sent else UNCHANGED,
         actor=Actor.user(viewer.id),
         folders=await _folder_words(library, (held.dest_folder_id, body.dest_folder_id)),
     )

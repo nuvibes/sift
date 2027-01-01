@@ -20,6 +20,7 @@
 
 	type SiteOption = components['schemas']['SiteOptionItem'];
 	type SiteOptions = components['schemas']['SiteOptionsResponse'];
+	type Changes = components['schemas']['SetSiteOptionsRequest'];
 
 	type SupportedSite = components['schemas']['SupportedSite'];
 	type Downloader = components['schemas']['DownloaderChoice'];
@@ -31,7 +32,6 @@
 	let destination = $state(UNSET);
 	let tokens = $state<Record<string, string>>({});
 	let downloaders = $state<Downloader[]>([]);
-	let tool = $state('');
 	let sites = $state<SiteOption[]>([]);
 	let known = $state<SupportedSite[]>([]);
 	let problem = $state<string | null>(null);
@@ -50,7 +50,6 @@
 			if (template === storedTemplate) template = options.default.naming ?? null;
 			storedTemplate = options.default.naming ?? null;
 			destination = options.default.dest_folder_id ?? UNSET;
-			tool = options.default.downloader ?? '';
 			tokens = options.tokens;
 			downloaders = options.downloaders;
 			for (const one of options.sites) unsaved.delete(one.scope);
@@ -111,20 +110,9 @@
 			.map((site) => ({ value: site.key, label: site.name }))
 	);
 
-	async function store(
-		scope: string,
-		naming: string | null,
-		folderId: string,
-		downloader: string
-	): Promise<boolean> {
+	async function store(scope: string, changes: Changes): Promise<boolean> {
 		try {
-			await api.put(`/site-options/${encodeURIComponent(scope)}`, {
-				body: {
-					naming,
-					dest_folder_id: folderId || null,
-					downloader: downloader || null
-				}
-			});
+			await api.put(`/site-options/${encodeURIComponent(scope)}`, { body: changes });
 			return true;
 		} catch (error) {
 			const said = error instanceof ApiError ? error.detail : null;
@@ -132,8 +120,6 @@
 			return false;
 		}
 	}
-
-	const saveDefault = () => void store(EVERYTHING, template, destination, tool);
 
 	async function chooseDefault(id: string, added = false): Promise<void> {
 		const previous = destination;
@@ -171,21 +157,11 @@
 		}
 	}
 
-	function onSite(scope: string, changes: Partial<SiteOption>): void {
+	function onSite(scope: string, changes: Changes): void {
 		const before = sites.find((one) => one.scope === scope);
-		const after = {
-			...(before ?? { scope, naming: null, dest_folder_id: null, downloader: null }),
-			...changes
-		};
-		sites = sites.map((one) => (one.scope === scope ? after : one));
+		sites = sites.map((one) => (one.scope === scope ? { ...one, ...changes } : one));
 		void (async () => {
-			const stored = await store(
-				scope,
-				after.naming ?? null,
-				after.dest_folder_id ?? UNSET,
-				after.downloader ?? ''
-			);
-			if (stored) unsaved.delete(scope);
+			if (await store(scope, changes)) unsaved.delete(scope);
 			else if (before) sites = sites.map((one) => (one.scope === scope ? before : one));
 		})();
 	}
@@ -256,7 +232,7 @@
 		help={COPY.otherAddressesHelp}
 		onsave={(next: string | null) => {
 			template = next;
-			saveDefault();
+			void store(EVERYTHING, { naming: next });
 		}}
 	/>
 

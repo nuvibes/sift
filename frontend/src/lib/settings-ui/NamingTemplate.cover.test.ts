@@ -114,13 +114,13 @@ afterEach(() => {
 });
 
 describe('the download folder', () => {
-	it('is saved with the name and the downloader every address already has', async () => {
+	it('is saved without the name and the downloader beside it', async () => {
 		await draw();
 
 		await pick(COPY.defaultFolder, 'Stills');
 
 		expect(mocks.put).toHaveBeenCalledExactlyOnceWith(EVERYTHING, {
-			body: { naming: '{site} - {name}', dest_folder_id: 'f2', downloader: 'ytdlp' }
+			body: { dest_folder_id: 'f2' }
 		});
 		expect(chooser(COPY.defaultFolder)?.textContent).toContain('Stills');
 	});
@@ -182,7 +182,7 @@ describe('the download folder', () => {
 	});
 });
 
-it('saves the name for other addresses with the folder and downloader beside it', async () => {
+it('saves the name for other addresses without the folder and downloader beside it', async () => {
 	await draw();
 	const box = host.querySelector<HTMLInputElement>(`input[aria-label="${COPY.otherAddresses}"]`)!;
 
@@ -192,7 +192,7 @@ it('saves the name for other addresses with the folder and downloader beside it'
 	await settle();
 
 	expect(mocks.put).toHaveBeenCalledExactlyOnceWith(EVERYTHING, {
-		body: { naming: '{name}', dest_folder_id: 'f1', downloader: 'ytdlp' }
+		body: { naming: '{name}' }
 	});
 });
 
@@ -244,14 +244,13 @@ describe('a Site', () => {
 			'Default',
 			{ dest_folder_id: null }
 		]
-	])('saves its %s with its other answers', async (_what, label, answer, changed) => {
+	])('saves its %s and none of its other answers', async (_what, label, answer, changed) => {
 		await draw([OWN]);
 
 		await pick(label, answer);
 
-		const { scope: _scope, ...kept } = OWN;
 		expect(mocks.put).toHaveBeenCalledExactlyOnceWith('/site-options/youtube', {
-			body: { ...kept, ...changed }
+			body: changed
 		});
 	});
 

@@ -29984,7 +29984,7 @@
         "type": "object"
       },
       "SetSiteOptionsRequest": {
-        "description": "What one site (or everything) should do; absent is no opinion, empty keeps the name.",
+        "description": "What one site (or everything) should do: null is no opinion, an empty name keeps the\noriginal, and a field that is absent stays as it is.",
         "properties": {
           "dest_folder_id": {
             "anyOf": [
@@ -63131,7 +63131,7 @@
         ]
       },
       "put": {
-        "description": "Give a Site, or everything, its naming rule, destination and downloader.",
+        "description": "Give a Site, or everything, its naming rule, destination or downloader.\n\n**IMPORTANT: Only the fields the caller actually sent are written.**",
         "operationId": "set_site_options_api_site_options__scope__put",
         "parameters": [
           {

@@ -110,7 +110,7 @@ it('asks about a Sift Downloads folder inside the first library folder, and writ
 	expect(put).not.toHaveBeenCalled();
 });
 
-it('creates the folder and sets it as the default, carrying the rest of the row', async () => {
+it('creates the folder and sets it as the default, and sends nothing else of the row', async () => {
 	await firstFolderAdded();
 	buttonSaying('Create this folder')?.click();
 	await settle();
@@ -118,7 +118,7 @@ it('creates the folder and sets it as the default, carrying the rest of the row'
 		body: { parent_id: 'top', name: 'Sift Downloads' }
 	});
 	expect(put).toHaveBeenCalledWith('/site-options/*default*', {
-		body: { naming: '{site} - {name}', dest_folder_id: 'made', downloader: 'ytdlp' }
+		body: { dest_folder_id: 'made' }
 	});
 	expect(buttonSaying('Create this folder')).toBeUndefined();
 });

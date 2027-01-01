@@ -198,7 +198,7 @@ describe('the folder chooser', () => {
 
 		await vi.waitFor(() =>
 			expect(api.put).toHaveBeenCalledWith('/site-options/' + '*default*', {
-				body: { naming: '{site}', dest_folder_id: 'f2', downloader: null }
+				body: { dest_folder_id: 'f2' }
 			})
 		);
 		const box = panel()!.querySelector<HTMLInputElement>('input[type="url"]')!;

@@ -611,6 +611,26 @@ def test_a_list_changed_without_telling_its_reads_is_caught(client: ClientCopy) 
     assert told.returncode == 0, told.stderr
 
 
+@pytest.mark.parametrize(
+    ("address", "refused"),
+    [("/tags/${id}/cover", True), ("/site-options/${id}", False), ("/gate-fixture/${id}", False)],
+)
+def test_a_second_writer_of_a_whole_row_is_counted(
+    client: ClientCopy, address: str, refused: bool
+) -> None:
+    plant = SOURCE / "lib" / "grid" / "gate-fixture-writer.ts"
+    body = (
+        "import { api } from '$lib/api/client';\n\n"
+        f"export const write = (id: string) => api.put<void>(`{address}`, {{ body: {{}} }});\n"
+    )
+
+    with client.planted(plant, body):
+        answer = client.run("check_whole_row_writers.js")
+
+    assert (answer.returncode == 1) is refused, answer.stderr
+    assert ("gate-fixture-writer" in answer.stderr) is refused
+
+
 def test_a_scroller_under_a_cap_with_no_height_is_counted(client: ClientCopy) -> None:
     plant = SOURCE / "routes" / "GateFixtureCapped.svelte"
     body = (

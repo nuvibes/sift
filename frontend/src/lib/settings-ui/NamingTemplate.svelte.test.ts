@@ -129,7 +129,7 @@ const A_SITE_WITH_ITS_OWN = [
 ];
 
 describe('saving one Site', () => {
-	it('carries the folder and the downloader it did not touch', async () => {
+	it('sends neither the folder nor the downloader it did not touch', async () => {
 		await render(A_SITE_WITH_ITS_OWN);
 
 		const box = templateBox('Filename template');
@@ -139,7 +139,7 @@ describe('saving one Site', () => {
 		await tick();
 
 		expect(put).toHaveBeenCalledWith('/site-options/pornhub', {
-			body: { naming: '{site}', dest_folder_id: 'f2', downloader: 'ytdlp' }
+			body: { naming: '{site}' }
 		});
 	});
 
@@ -153,7 +153,7 @@ describe('saving one Site', () => {
 		await tick();
 
 		expect(put).toHaveBeenCalledWith('/site-options/pornhub', {
-			body: { naming: null, dest_folder_id: 'f2', downloader: 'ytdlp' }
+			body: { naming: null }
 		});
 	});
 });
@@ -175,7 +175,7 @@ describe('per site', () => {
 		expect(host.textContent).not.toContain('No Sites have their own settings yet');
 	});
 
-	it('writes both fields when one of them is edited', async () => {
+	it('writes the one field that was edited', async () => {
 		await render([{ scope: 'youtube', naming: '{name}', dest_folder_id: 'f2' }]);
 
 		const box = templateBox('Filename template');
@@ -185,7 +185,7 @@ describe('per site', () => {
 		await tick();
 
 		expect(put).toHaveBeenCalledWith('/site-options/youtube', {
-			body: { naming: '{site}', dest_folder_id: 'f2', downloader: null }
+			body: { naming: '{site}' }
 		});
 	});
 
@@ -355,7 +355,7 @@ describe('the default download folder', () => {
 		explorer()?.click();
 		await vi.waitFor(() =>
 			expect(put).toHaveBeenCalledWith('/site-options/*default*', {
-				body: { naming: '{site} - {name}', dest_folder_id: 'f9', downloader: null }
+				body: { dest_folder_id: 'f9' }
 			})
 		);
 		expect(post).toHaveBeenCalledWith('/library/roots', {
@@ -478,7 +478,7 @@ describe('a Site row', () => {
 		await tick();
 
 		expect(put).toHaveBeenLastCalledWith('/site-options/youtube', {
-			body: { naming: '{creator} - {name}', dest_folder_id: null, downloader: null }
+			body: { naming: '{creator} - {name}' }
 		});
 	});
 
@@ -489,7 +489,7 @@ describe('a Site row', () => {
 		await tick();
 
 		expect(put).toHaveBeenLastCalledWith('/site-options/youtube', {
-			body: { naming: '{site}_{name}', dest_folder_id: null, downloader: null }
+			body: { naming: '{site}_{name}' }
 		});
 	});
 
@@ -533,14 +533,14 @@ describe('a Site row', () => {
 		flushSync();
 
 		expect(put).toHaveBeenLastCalledWith('/site-options/youtube', {
-			body: { naming: '', dest_folder_id: null, downloader: null }
+			body: { naming: '' }
 		});
 		expect(card('YouTube').textContent).toContain('Keeps the original filename from YouTube.');
 
 		presetIn(card('YouTube'), "Sift's default template");
 		await tick();
 		expect(put).toHaveBeenLastCalledWith('/site-options/youtube', {
-			body: { naming: null, dest_folder_id: null, downloader: null }
+			body: { naming: null }
 		});
 	});
 

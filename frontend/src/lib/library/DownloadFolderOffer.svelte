@@ -67,13 +67,8 @@
 			const made = await api.post<FolderView>('/library/folders/placed', {
 				body: { parent_id: top.id, name: PROPOSED }
 			});
-			const stored = await api.get<SiteOptions>('/site-options');
 			await api.put(`/site-options/${encodeURIComponent(EVERYTHING)}`, {
-				body: {
-					naming: stored.default.naming,
-					dest_folder_id: made.id,
-					downloader: stored.default.downloader ?? null
-				}
+				body: { dest_folder_id: made.id }
 			});
 			offered = null;
 			void library.load();

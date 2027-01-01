@@ -9,6 +9,9 @@
 	"near-pictures": {
 		"askedAtOnce": 0
 	},
+	"whole-row-writers": {
+		"sharedAddresses": 12
+	},
 	"capped-scroller": {
 		"cappedWithoutAHeight": 0
 	},
