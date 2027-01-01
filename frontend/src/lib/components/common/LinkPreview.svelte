@@ -37,6 +37,15 @@
 
 	let door = $state<Element | undefined>(undefined);
 
+	function described(props: Record<string, unknown>): Record<string, unknown> {
+		return {
+			...props,
+			role: undefined,
+			'aria-haspopup': undefined,
+			'aria-expanded': undefined
+		};
+	}
+
 	function changed(next: boolean): void {
 		if (next && typeof document !== 'undefined') door = document.fullscreenElement ?? undefined;
 		open = next;
@@ -47,7 +56,7 @@
 <LinkPreview.Root {open} onOpenChange={changed} {openDelay} {closeDelay}>
 	<LinkPreview.Trigger>
 		{#snippet child({ props })}
-			{@render trigger({ props })}
+			{@render trigger({ props: described(props) })}
 		{/snippet}
 	</LinkPreview.Trigger>
 

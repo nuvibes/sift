@@ -217,7 +217,11 @@
 	{/each}
 	{#if rung}
 		<DropdownMenu.Root bind:open={unitOpen}>
-			<DropdownMenu.Trigger class="unit-door" {disabled} aria-label="Unit for this number">
+			<DropdownMenu.Trigger
+				class="unit-door"
+				{disabled}
+				aria-label={`${rung.unit}, unit for this number`}
+			>
 				<span class="unit-word" class:silent={readingIsAutomatic}>{rung.unit}</span>
 				<Icon name="expand_more" size={CHOOSER_CHEVRON} />
 			</DropdownMenu.Trigger>

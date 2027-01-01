@@ -30,6 +30,7 @@
 		Partial<
 			Pick<
 				components['schemas']['AssetSummary'],
+				| 'original_filename'
 				| 'duration_ms'
 				| 'resume_ms'
 				| 'concealed'
@@ -116,6 +117,27 @@
 	const showsGone = $derived(item.unreachable === true);
 	const says = $derived(placeholder ?? (showsGone ? GONE_SAYS : undefined));
 	const arriving = $derived(importing && !showsGone);
+
+	const KINDS: Record<string, string> = { image: 'Photo', video: 'Video', gif: 'GIF' };
+
+	const stands = $derived(
+		broken
+			? 'No preview'
+			: says && !thumbSrc
+				? says
+				: arriving || !thumbSrc
+					? 'Importing\u2026'
+					: badge
+	);
+	const called = $derived(
+		[
+			item.original_filename ?? KINDS[item.media_type] ?? 'File',
+			broken && showsGone ? null : stands,
+			showsGone && stands !== GONE_SAYS ? GONE_SAYS : null
+		]
+			.filter(Boolean)
+			.join(', ')
+	);
 	const showControls = $derived(
 		!item.concealed && !importing && Boolean(thumbSrc) && !phoneWidth.yes
 	);
@@ -189,6 +211,7 @@
 			class="tile"
 			class:picked
 			class:swap-marked={swapPicked || swapRefused}
+			aria-label={called}
 			aria-pressed={picked || undefined}
 			style:width="{width}px"
 			style:height="{height}px"

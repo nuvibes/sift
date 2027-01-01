@@ -118,7 +118,7 @@ const words = (node: Element | null | undefined) =>
 const cards = () => [...host.querySelectorAll('.card')];
 const card = (name: string) => cards().find((one) => words(one).includes(name))!;
 const labelled = (label: string) =>
-	host.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+	host.querySelector<HTMLButtonElement>(`button[aria-label$="${label}"]`)!;
 const rows = () => [
 	...([...document.querySelectorAll('[role="menu"]')]
 		.at(-1)

@@ -156,7 +156,7 @@
 					label={COPY.everyone.label}
 					help={COPY.everyone.help}
 					action={COPY.everyone.action}
-					actionLabel={COPY.everyone.label}
+					actionLabel={COPY.everyone.actionLabel}
 					destructive
 					busy={signingOutNow}
 					onclick={() => (signingOut = true)}

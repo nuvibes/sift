@@ -60,7 +60,7 @@
 		class:across-3={across === 3}
 		class:picked
 		{href}
-		aria-label={label}
+		aria-label={hidden > 0 ? `${label}, +${hidden.toLocaleString()}` : label}
 		{onpointerdown}
 		{onpointerup}
 		onpointercancel={onpointerup}

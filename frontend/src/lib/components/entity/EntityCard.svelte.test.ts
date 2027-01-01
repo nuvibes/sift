@@ -530,3 +530,18 @@ it('gives a long name two lines before it is cut, at every width, on the words a
 	expect(desk).toMatch(/\.whole \{[^}]*-webkit-line-clamp: 2;/);
 	expect(desk.match(/\n\t\.name \{[^}]*\}/)?.[0]).not.toContain('nowrap');
 });
+
+it('is one link to a screen reader and the keyboard, by its name', () => {
+	draw({});
+	const heard = [...host.querySelectorAll('a')].filter((one) => !one.closest('[aria-hidden]'));
+	const said = heard.map((one) => one.textContent?.trim());
+	expect(said.filter((one) => one === 'Quillhouse')).toHaveLength(1);
+	expect(said).not.toContain('');
+	expect(host.querySelector<HTMLAnchorElement>('a.face')?.tabIndex).toBe(-1);
+});
+
+it('says that it is selected in words, on no role that cannot carry it', () => {
+	draw({ selected: true, onclickcapture: () => {} });
+	expect(host.querySelector('.card')?.hasAttribute('aria-selected')).toBe(false);
+	expect(host.querySelector('.selected-check [aria-label="Selected"]')).not.toBeNull();
+});

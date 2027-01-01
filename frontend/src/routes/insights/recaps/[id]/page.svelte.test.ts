@@ -114,8 +114,8 @@ async function draw(): Promise<HTMLElement> {
 	return host;
 }
 
-const cards = () => [...host.querySelectorAll('.cards > li')];
-const inView = () => host.querySelector('.cards > li:not([hidden])') as HTMLElement;
+const cards = () => [...host.querySelectorAll('.cards > [role="group"]')];
+const inView = () => host.querySelector('.cards > [role="group"]:not([hidden])') as HTMLElement;
 
 async function later(): Promise<void> {
 	(host.querySelector('button[aria-label="Later"]') as HTMLButtonElement).click();

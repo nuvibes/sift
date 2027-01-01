@@ -304,7 +304,7 @@
 
 	{#each shown as tag, index (tag.id)}
 		{#if tag.category_group && tag.category_group !== shown[index - 1]?.category_group}
-			<div class="category" {...{ [BETWEEN_CARDS]: '' }}>
+			<div class="category" role="listitem" {...{ [BETWEEN_CARDS]: '' }}>
 				<SectionHeading band level={2}>{tag.category_group}</SectionHeading>
 			</div>
 		{/if}

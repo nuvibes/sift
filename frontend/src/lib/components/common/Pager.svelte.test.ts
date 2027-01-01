@@ -73,7 +73,7 @@ describe('a page turn from the bar at the foot', () => {
 describe('the readout says what it counts', () => {
 	const readout = () =>
 		host
-			.querySelector('button[aria-label="Go to a position"]')
+			.querySelector('button[aria-label$="Go to a position"]')
 			?.textContent?.replace(/\s+/g, ' ')
 			.trim();
 

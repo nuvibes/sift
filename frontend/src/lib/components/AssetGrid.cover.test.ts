@@ -498,7 +498,7 @@ describe('the position in the pager', () => {
 	it('goes to the page that starts at the file typed', async () => {
 		server.total = 300;
 		await wall();
-		host.querySelector<HTMLButtonElement>('[aria-label="Go to a position"]')!.click();
+		host.querySelector<HTMLButtonElement>('[aria-label$="Go to a position"]')!.click();
 		flushSync();
 		const box = host.querySelector<HTMLInputElement>('.jump input')!;
 		box.value = '101';

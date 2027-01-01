@@ -122,6 +122,7 @@
 	{:else}
 		<div
 			class="wall"
+			role="list"
 			class:rows
 			class:sized={chosenWidth !== null}
 			class:held

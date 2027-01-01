@@ -34,6 +34,7 @@ export const COPY = {
 		label: 'Sign everyone out',
 		help: 'Sign out every other browser and device, and cancel unused invite links. Use this if someone else may have your password.',
 		action: 'Sign out',
+		actionLabel: 'Sign out everyone else',
 		title: 'Sign everyone out?',
 		consequence:
 			'This signs out everyone except this browser, including you on your other devices. It also cancels unused invite links and locks Hidden everywhere.',

@@ -151,7 +151,7 @@ async function pick(id: string) {
 }
 
 function labeled(label: string): HTMLButtonElement {
-	const found = document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+	const found = document.querySelector<HTMLButtonElement>(`button[aria-label$="${label}"]`);
 	if (!found) throw new Error(`no button labeled ${label}`);
 	return found;
 }

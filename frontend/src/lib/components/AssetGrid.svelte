@@ -565,6 +565,7 @@
 			{:else}
 				<div
 					class="wall"
+					role="list"
 					class:joined={grid.joins}
 					style:height="{grid.wall.height}px"
 					bind:this={shown.box}

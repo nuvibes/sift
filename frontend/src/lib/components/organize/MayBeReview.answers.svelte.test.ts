@@ -126,7 +126,7 @@ async function render(): Promise<void> {
 }
 
 const named = (label: string) =>
-	host.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+	host.querySelector<HTMLButtonElement>(`button[aria-label$="${label}"]`);
 const lead = () => host.querySelector<HTMLButtonElement>('.answers .lead button');
 
 async function refuseTheGroup(): Promise<void> {

@@ -665,3 +665,35 @@ describe('hover and selected on a tile', () => {
 		expect(host.querySelector('.selected-check')).toBeNull();
 	});
 });
+
+describe('what a screen reader says of it', () => {
+	const NAMED = { ...ITEM, original_filename: 'harbor at dusk.mp4' };
+	const says = (props: Partial<TileProps>) =>
+		render({ item: NAMED, width: 200, height: 200, ...props }).getAttribute('aria-label');
+
+	it('is the file, and how long it is', () => {
+		expect(says({ thumbSrc: '/still.jpg' })).toBe('harbor at dusk.mp4, 1:35');
+	});
+
+	it('is the file, and why it has no picture', () => {
+		expect(says({})).toBe('harbor at dusk.mp4, Importing\u2026');
+		unmount(mounted!);
+		mounted = null;
+		host.remove();
+		expect(says({ placeholder: 'Nothing to show' })).toBe('harbor at dusk.mp4, Nothing to show');
+	});
+
+	it('says once that Sift cannot reach the file', () => {
+		const item = { ...NAMED, unreachable: true };
+		expect(says({ item, thumbSrc: '/still.jpg' })).toBe(`harbor at dusk.mp4, 1:35, ${GONE_SAYS}`);
+		unmount(mounted!);
+		mounted = null;
+		host.remove();
+		expect(says({ item })).toBe(`harbor at dusk.mp4, ${GONE_SAYS}`);
+	});
+
+	it('is the kind of file where this viewer is not told its name', () => {
+		const item = { id: 'asset-1', media_type: 'image', original_filename: null };
+		expect(says({ item, thumbSrc: '/still.jpg' })).toBe('Photo');
+	});
+});

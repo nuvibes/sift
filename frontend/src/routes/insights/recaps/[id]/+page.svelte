@@ -103,7 +103,7 @@
 		try {
 			const drawn = square
 				? await laidOut(at)
-				: list?.querySelector<HTMLElement>('li:not([hidden]) .recap-card');
+				: list?.querySelector<HTMLElement>('[role="group"]:not([hidden]) .recap-card');
 			const picture = drawn ? await cardPicture(drawn) : null;
 			if (picture) await deliver(picture, nameOf(recap.period, at));
 		} finally {
@@ -421,9 +421,9 @@
 						<span class="segment" class:read={index <= at}></span>
 					{/each}
 				</div>
-				<ol class="cards" bind:this={list}>
+				<div class="cards" bind:this={list}>
 					{#each recap.cards as card, index (`${card.id}-${index}`)}
-						<li
+						<div
 							role="group"
 							aria-roledescription="slide"
 							aria-label={place(index)}
@@ -441,9 +441,9 @@
 									/>
 								</div>
 							{/if}
-						</li>
+						</div>
 					{/each}
-				</ol>
+				</div>
 				<div class="controls" bind:this={controls}>
 					<Hint heading={INSIGHTS_WORDS.earlier} sentence={at === 0 ? GREYED.firstCard : ''}>
 						<Button

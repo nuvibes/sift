@@ -82,6 +82,12 @@ describe('the card on a hovered link', () => {
 		expect(document.querySelector('.preview')).not.toBeNull();
 	});
 
+	it('leaves the link a link, and says nothing of a card only the pointer opens', () => {
+		put();
+		const said = ['role', 'aria-haspopup', 'aria-expanded'];
+		expect(said.filter((one) => link().hasAttribute(one))).toEqual([]);
+	});
+
 	it('draws the card INSIDE a screen that is filling the window', async () => {
 		const filled = document.createElement('div');
 		document.body.appendChild(filled);

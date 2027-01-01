@@ -254,7 +254,6 @@
 		class:row
 		class:dropping
 		class:selected
-		aria-selected={onclickcapture ? selected : undefined}
 		onpointerdown={pressStarted}
 		onpointerup={pressEnded}
 		onpointercancel={pressEnded}
@@ -309,12 +308,12 @@
 					{/if}
 				</Pressable>
 			{:else}
-				<a {href} class="face">
+				<a {href} class="face" tabindex="-1" aria-hidden="true">
 					{@render cover()}
 				</a>
 			{/if}
 			{#if selected}
-				<span class="selected-check" aria-hidden="true"><Icon name="check" size={16} /></span>
+				<span class="selected-check"><Icon name="check" size={16} label="Selected" /></span>
 			{/if}
 
 			<div class="body">

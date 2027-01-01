@@ -240,6 +240,8 @@
 				<Pressable
 					{...props}
 					role="radio"
+					aria-haspopup={undefined}
+					aria-expanded={undefined}
 					class="accent"
 					feedback="wash"
 					radius="full"

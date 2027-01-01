@@ -46,7 +46,7 @@ function draw(props: Partial<Record<string, unknown>> = {}): void {
 }
 
 function button(label: string): HTMLButtonElement {
-	const found = document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+	const found = document.querySelector<HTMLButtonElement>(`button[aria-label$="${label}"]`);
 	if (!found) throw new Error(`no button called ${label}`);
 	return found;
 }
@@ -67,6 +67,13 @@ function enter(input: HTMLInputElement, typed: string): void {
 }
 
 describe('jumping to a position', () => {
+	it('is called by where the page stands, then by what a press does', () => {
+		draw();
+		const where = button('Go to a position');
+		const written = where.textContent!.replace(/\s+/g, ' ').trim();
+		expect(where.getAttribute('aria-label')).toBe(`${written}. Go to a position`);
+	});
+
 	it('opens on the position the page starts at', () => {
 		draw();
 		expect(openBox('Go to a position').value).toBe('25');

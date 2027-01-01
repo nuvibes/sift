@@ -68,7 +68,7 @@
 </script>
 
 {#if shown.length > 0}
-	<div class="summary" aria-label={label}>
+	<div class="summary" role="group" aria-label={label}>
 		{#each shown as one (one.key)}
 			{#if one.kind === 'names'}
 				{#if listOf(one.key).length > 0}

@@ -47,3 +47,14 @@ it('gives the picked rating as stored and shuts the chooser', async () => {
 		expect(chooser()).toBeNull();
 	});
 });
+
+it('is the one button that says it opens the chooser', () => {
+	drawn = mount(RatingChip, {
+		target: document.body,
+		props: { rating: null }
+	}) as Record<string, unknown>;
+	flushSync();
+
+	const opens = [...document.querySelectorAll('[aria-haspopup]')];
+	expect(opens.map((one) => one.className.split(' ')[0])).toEqual(['mark']);
+});

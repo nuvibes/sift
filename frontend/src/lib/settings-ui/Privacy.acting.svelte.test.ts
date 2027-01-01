@@ -198,7 +198,7 @@ describe('signing everyone out', () => {
 		mocks.post.mockResolvedValue(undefined);
 		await show();
 
-		await pressThenConfirm(COPY.everyone.label, COPY.everyone.confirm);
+		await pressThenConfirm(COPY.everyone.actionLabel, COPY.everyone.confirm);
 
 		expect(mocks.post).toHaveBeenCalledWith('/auth/sign-out-everyone');
 		expect(said()).toContain(COPY.everyone.done);
@@ -208,7 +208,7 @@ describe('signing everyone out', () => {
 		mocks.post.mockRejectedValue(new Error('down'));
 		await show();
 
-		await pressThenConfirm(COPY.everyone.label, COPY.everyone.confirm);
+		await pressThenConfirm(COPY.everyone.actionLabel, COPY.everyone.confirm);
 
 		expect(said()).toContain(COPY.everyone.failed);
 	});

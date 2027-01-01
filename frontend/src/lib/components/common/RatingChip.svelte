@@ -48,8 +48,9 @@
 	);
 </script>
 
-{#snippet face()}
+{#snippet face(props: Record<string, unknown> = {})}
 	<button
+		{...props}
 		type="button"
 		class="mark"
 		class:rated={shown !== null}
@@ -84,7 +85,7 @@
 		width="auto"
 	>
 		{#snippet trigger({ props })}
-			<span {...props}>{@render face()}</span>
+			{@render face(props)}
 		{/snippet}
 		<RatingChoices
 			{rating}

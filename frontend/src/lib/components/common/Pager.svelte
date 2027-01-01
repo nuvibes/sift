@@ -100,6 +100,15 @@
 	const first = $derived(total === 0 ? 0 : offset + 1);
 	const last = $derived(Math.min(total, offset + shown));
 
+	const does = $derived(perPage ? 'Choose a page' : 'Go to a position');
+	const stands = $derived(
+		total === 0
+			? loading
+				? ''
+				: `No ${noun}`
+			: `${count(first)}${joined ? ' to ' : '-'}${count(last)} of ${count(total)} ${said}`
+	);
+
 	const atStart = $derived(offset <= 0);
 	const atEnd = $derived(offset + shown >= total);
 
@@ -178,13 +187,13 @@
 			/>
 		</div>
 	{:else}
-		<Tooltip label={perPage ? 'Choose a page' : 'Go to a position'}>
+		<Tooltip label={does}>
 			<button
 				type="button"
 				class="where"
 				class:joined
 				onclick={() => (jumping = true)}
-				aria-label={perPage ? 'Choose a page' : 'Go to a position'}
+				aria-label={stands ? `${stands}. ${does}` : does}
 			>
 				{#if total === 0 && loading}
 
