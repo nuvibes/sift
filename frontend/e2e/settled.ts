@@ -10,6 +10,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
  */
 export async function settled(sheet: Locator): Promise<void> {
 	await sheet.evaluate(async (element) => {
+		await document.fonts.ready;
 		for (let round = 0; round < 4; round += 1) {
 			await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
 			const running = element

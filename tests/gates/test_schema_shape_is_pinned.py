@@ -34,9 +34,12 @@ brings a library at that version any further.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
+import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -240,6 +243,16 @@ def _pinned() -> dict[str, Any]:
     return pinned
 
 
+def written(shape: dict[str, Any]) -> str:
+    """The pin's text. One order for every writer, so a change to it shows only what changed."""
+    return json.dumps(shape, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+
+
+def unversioned(pinned: dict[str, Any], actual: dict[str, Any]) -> list[str]:
+    """What changed while every component stayed at its version: no existing library would get it."""
+    return differences(pinned, actual) if pinned["versions"] == actual["versions"] else []
+
+
 @pytest.mark.regression
 async def test_a_new_library_has_the_pinned_schema(tmp_path: Path) -> None:
     """The gate itself: a new library, whole, against the pin, versions included."""
@@ -251,8 +264,8 @@ async def test_a_new_library_has_the_pinned_schema(tmp_path: Path) -> None:
         "finds.\n\n  "
         + "\n  ".join(found)
         + "\n\nTo fix: raise the version of the component that owns it, add an independent "
-        "`if 0 < on_disk < N:` step that brings an existing library across, and write the new "
-        f"description to {PIN.name} in the same commit (the versions registered now are "
+        "`if 0 < on_disk < N:` step that brings an existing library across, and write the pin with "
+        "`python -m tests.gates.test_schema_shape_is_pinned` (the versions registered now are "
         f"{json.dumps(registered, sort_keys=True)})."
     )
 
@@ -362,3 +375,23 @@ def test_a_trigger_is_pinned_by_its_table_and_not_its_body() -> None:
     )
     assert differences(one, other_body) == []
     assert differences(one, extra) == ["/triggers/t_out is new: t"]
+
+
+def test_the_pin_is_written_in_one_order_and_only_with_a_version() -> None:
+    assert PIN.read_text(encoding="utf-8") == written(_pinned())
+    before = {"versions": {"faces": 1}, "tables": {"t": "one"}}
+    assert unversioned(before, before | {"tables": {"t": "two"}})
+    assert not unversioned(before, {"versions": {"faces": 2}, "tables": {"t": "two"}})
+
+
+def main() -> str | None:
+    with tempfile.TemporaryDirectory() as folder:
+        actual = asyncio.run(_new_library(Path(folder)))
+    if found := unversioned(_pinned(), actual):
+        return "The schema changed and no component's version moved:\n  " + "\n  ".join(found)
+    PIN.write_text(written(actual), encoding="utf-8", newline="\n")
+    return None
+
+
+if __name__ == "__main__":
+    sys.exit(main())
