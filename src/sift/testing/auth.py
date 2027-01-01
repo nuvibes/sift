@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import asyncio
+import functools
 import time
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from sift.kernel.db import Database
+from sift.kernel.db import Connection, Database
 from sift.kernel.ids import new_id
 from sift.kernel.wiring import DATABASE, part_of_app
 from sift.slices.auth.crypto import (
@@ -39,30 +42,48 @@ VALUES (?, ?, ?, ?, ?, ?)
 """
 
 
-def _hasher() -> Hasher:
-    return Hasher(resolve_argon2_params(None))
+@functools.cache
+def _hashed(password: str) -> str:
+    return Hasher(resolve_argon2_params(None)).hash(password)
 
 
-async def _ensure_user(database: Database, role: str, username: str, password: str) -> str:
-    existing = await database.fetch_one(_FIND_USER, (username,))
-    if existing is not None:
-        return str(existing["id"])
+@functools.cache
+def _wrapped(password: str) -> tuple[bytes, bytes, bytes]:
+    wrapped = wrap_master_key(generate_master_key(), password)
+    return wrapped.ciphertext, wrapped.nonce, wrapped.salt
+
+
+class _OneConnection(Database):
+    async def connect(self, *, still_damaged: bool = False) -> None:
+        self._writer = await self._first_open()
+
+
+@asynccontextmanager
+async def _one_write(db_path: Path) -> AsyncIterator[Connection]:
+    database = _OneConnection(db_path, readers=1)
+    await database.connect()
+    try:
+        async with database.write() as connection:
+            yield connection
+    finally:
+        await database.close()
+
+
+async def _ensure_user(connection: Connection, role: str, username: str, password: str) -> str:
+    for row in await connection.execute_fetchall(_FIND_USER, (username,)):
+        return str(row["id"])
 
     user_id = new_id()
-    password_hash = _hasher().hash(password)
-    mk: tuple[bytes | None, bytes | None, bytes | None]
-    if role == "admin":
-        wrapped = wrap_master_key(generate_master_key(), password)
-        mk = (wrapped.ciphertext, wrapped.nonce, wrapped.salt)
-    else:
-        mk = (None, None, None)
-    await database.execute(_INSERT_USER, (user_id, username, password_hash, role, *mk, _EPOCH))
+    mk = _wrapped(password) if role == "admin" else (None, None, None)
+    await connection.execute(
+        _INSERT_USER, (user_id, username, _hashed(password), role, *mk, _EPOCH)
+    )
     return user_id
 
 
-async def _open_session(database: Database, user_id: str, token: str) -> None:
+async def _open_session(connection: Connection, user_id: str, token: str) -> None:
     now = int(time.time())
-    await database.execute(
+    await connection.execute(
         _INSERT_SESSION,
         (new_id(), user_id, hash_token(token), now, now, now + _TTL),
     )
@@ -76,12 +97,8 @@ _SET_PIN = "UPDATE users SET pin_hash = ? WHERE id = ?"
 def give_pin(db_path: Path, user_id: str, pin: str = TEST_PIN) -> str:
 
     async def run() -> None:
-        database = Database(db_path, readers=1)
-        await database.connect()
-        try:
-            await database.execute(_SET_PIN, (_hasher().hash(pin), user_id))
-        finally:
-            await database.close()
+        async with _one_write(db_path) as connection:
+            await connection.execute(_SET_PIN, (_hashed(pin), user_id))
 
     asyncio.run(run())
     return pin
@@ -93,14 +110,10 @@ def establish_session(
     token = new_token()
 
     async def run() -> str:
-        database = Database(db_path, readers=1)
-        await database.connect()
-        try:
-            user_id = await _ensure_user(database, role, username, password)
-            await _open_session(database, user_id, token)
+        async with _one_write(db_path) as connection:
+            user_id = await _ensure_user(connection, role, username, password)
+            await _open_session(connection, user_id, token)
             return user_id
-        finally:
-            await database.close()
 
     user_id = asyncio.run(run())
     return user_id, token, derive_csrf_token(token)

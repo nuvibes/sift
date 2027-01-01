@@ -138,6 +138,7 @@ def test_a_run_fails_the_tests_that_reached_out_and_no_other(tmp_path: Path, ask
         [
             *(sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"),
             *("-p", "sift.testing.leaving_the_machine", "-c", os.devnull, "--rootdir", "."),
+            *("--confcutdir", "."),
             "test_reaching.py",
         ],
         cwd=tmp_path,
