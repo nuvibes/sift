@@ -40,15 +40,15 @@ def install(patch: pytest.MonkeyPatch, new: Callable[[Path], bool]) -> None:
     folder was given to the start that asks."""
     from sift.wiring import catch_up, lifespan
 
-    whole = lifespan.catch_up
+    whole = catch_up.catch_up
 
     @functools.wraps(whole)
-    async def caught_up(*args: Any, older_files: bool = False) -> None:
+    async def caught_up(*args: Any, **named: Any) -> None:
         data_dir = next(one for one in args if isinstance(one, Path))
         given = new(data_dir)
         said = _NEW.set(given)
         try:
-            await whole(*args, older_files=older_files and not given)
+            await whole(*args, **named | ({"older_files": False} if given else {}))
         finally:
             _NEW.reset(said)
 
