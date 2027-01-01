@@ -1355,6 +1355,7 @@ async def test_a_job_that_stops_itself_on_finding_it_was_canceled_ends_with_its_
 
     from sift.kernel.jobs import JobCanceled, JobContext, WorkerPool, register_handler
     from sift.kernel.tests.jobs_helpers import drain
+    from sift.testing.eventually import until
 
     async def never_notices(pool: WorkerPool, context: JobContext, wake: asyncio.Event) -> None:
         await asyncio.Event().wait()
@@ -1373,6 +1374,8 @@ async def test_a_job_that_stops_itself_on_finding_it_was_canceled_ends_with_its_
         await pool.start()
         try:
             await drain(job_queue)
+            # The row says canceled before its worker has written the line.
+            await until(lambda: any(line["event"] == "job.summary" for line in said))
         finally:
             await pool.stop()
 
