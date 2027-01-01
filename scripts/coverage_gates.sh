@@ -416,7 +416,7 @@ _cov_db() {
     src/sift/kernel/tests/test_db_damage.py src/sift/kernel/tests/test_db_statistics_together.py \
     src/sift/kernel/tests/test_db_behind_start.py src/sift/kernel/tests/test_db_close_while_opening.py \
     src/sift/kernel/tests/test_db_statistics_behind_start.py src/sift/kernel/tests/test_db_functions.py \
-    src/sift/kernel/tests/test_db_first_open.py src/sift/kernel/tests/test_db_read_given_up.py \
+    src/sift/kernel/tests/test_db_first_open.py src/sift/kernel/tests/test_a_write_asks_once.py src/sift/kernel/tests/test_db_read_given_up.py \
     --cov=sift.kernel.db_functions --cov=sift.kernel.db --cov=sift.kernel.db_inline_reads --cov=sift.kernel.db_base --cov=sift.kernel.db_boot --cov=sift.kernel.db_library \
     --cov=sift.kernel.db_readers --cov=sift.kernel.db_schema --cov=sift.kernel.db_judged --cov=sift.kernel.db_statistics --cov=sift.kernel.db_capabilities --cov=sift.kernel.db_hooks --cov=sift.kernel.db_upkeep \
     --cov=sift.kernel.db_damage --cov=sift.kernel.db_engine --cov=sift.kernel.db_repair \
