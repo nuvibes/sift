@@ -858,16 +858,10 @@ def test_a_file_can_go_from_a_folder_that_takes_no_new_ones(refused_folder: Path
 
 
 @WINDOWS_ONLY
-def test_a_file_whose_delete_windows_refuses_may_not_go(
-    refused_folder: Path, request: pytest.FixtureRequest
-) -> None:
+def test_a_file_whose_delete_windows_refuses_may_not_go(refused_folder: Path) -> None:
     clip = refused_folder / "clip.txt"
     permission(refused_folder, "/deny", f"{EVERYONE}:(DC)")
     permission(clip, "/deny", f"{EVERYONE}:(DE)")
-    as_windows_deletes = 0x20_4000
-    if paths._windows_allows(clip, paths._RIGHT_TO_DELETE, as_windows_deletes):
-        why = "a known fault: asked without backup intent, so refused where a real delete is not"
-        request.node.add_marker(pytest.mark.xfail(reason=why, raises=AssertionError, strict=True))
     said = paths.may_delete(clip)
     try:
         clip.unlink()
@@ -900,10 +894,10 @@ def test_nothing_goes_from_a_disk_that_is_read_only_or_silent(
 def test_a_delete_is_asked_with_the_right_to_delete_alone(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Of the link itself where it is one. A real delete has backup intent too, and this not yet."""
+    """Of the link itself where it is one, and with backup intent, as a real delete asks."""
     ntdll = windows_answers(monkeypatch, handle=44)
     assert paths.may_delete(tmp_path / "clip.txt")
-    assert ntdll.asked == [(0x10000, 0x200000)]
+    assert ntdll.asked == [(0x10000, 0x204000)]
     assert ntdll.closed == [44]
 
 

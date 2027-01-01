@@ -98,8 +98,9 @@ _RIGHT_TO_ADD: Mapping[Making, int] = {"file": 0x2, "folder": 0x4}
 _OPENED_AS: Mapping[Making, int] = {"file": 0x1, "folder": 0x4001}
 
 #: The Windows right to delete, which it also gives for a right to delete in the folder; and how a
-#: file or a folder is opened to ask: itself, where it is a link.
-_RIGHT_TO_DELETE, _OPENED_ITSELF = 0x10000, 0x20_0000
+#: file or a folder is opened to ask: itself, where it is a link, and with backup intent, as
+#: Windows opens it to delete.
+_RIGHT_TO_DELETE, _OPENED_ITSELF = 0x10000, 0x20_4000
 
 #: Windows' refusals: access denied, a write-protected disk, and a share's own no.
 _NOT_ALLOWED = frozenset({5, 19, 65})
