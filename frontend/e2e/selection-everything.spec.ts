@@ -27,7 +27,10 @@ test('a task acts on every file that matches, less the one unticked', async ({ p
 			return ((await answer.json()) as { items: Held[] }).items;
 		};
 		await page.route('**/api/assets?*', (route) =>
-			rewrite<{ total: number }>(route, (wall) => (wall.total = 1001))
+			rewrite<{ total: number; complete: boolean }>(route, (wall) => {
+				wall.total = 1001;
+				wall.complete = false;
+			})
 		);
 
 		await page.goto(`/browse?folders=${top}`);
