@@ -15,6 +15,7 @@ here, or the opinion writers would pass by the shape of their statement
 from __future__ import annotations
 
 import ast
+import functools
 import re
 from pathlib import Path
 
@@ -229,6 +230,8 @@ def _watched(sql: str) -> bool:
     lowered = " ".join(sql.split()).lower()
     upserts = "on conflict" in lowered and "do update" in lowered
     for table in WATCHED:
+        if table not in lowered:
+            continue
         if re.search(rf"\b(update|update or ignore|delete from)\s+{table}\b", lowered):
             return True
         if re.search(rf"\bupdate\s+or\s+\w+\s+{table}\b", lowered):
@@ -290,13 +293,25 @@ def _imported_from(path: Path, node: ast.ImportFrom) -> str | None:
     return ".".join(["sift", *package, *([node.module] if node.module else [])])
 
 
-_LOCAL_CACHE: dict[Path, set[str]] = {}
+@functools.cache
+def _parsed(path: Path) -> tuple[str, ast.Module]:
+    source = path.read_text(encoding="utf-8")
+    return source, ast.parse(source)
 
 
+@functools.cache
 def _defined_in(path: Path) -> set[str]:
-    if path not in _LOCAL_CACHE:
-        _LOCAL_CACHE[path] = _local_statement_names(ast.parse(path.read_text(encoding="utf-8")))
-    return _LOCAL_CACHE[path]
+    return _local_statement_names(_parsed(path)[1])
+
+
+def _body(lines: list[str], node: ast.AsyncFunctionDef | ast.FunctionDef) -> str:
+    """The function's text, as `ast.get_source_segment` cuts it, which splits the whole file anew
+    for each."""
+    assert node.end_lineno is not None
+    assert node.end_col_offset is not None
+    last = lines[node.end_lineno - 1].encode()[: node.end_col_offset].decode()
+    whole = [*lines[node.lineno - 1 : node.end_lineno - 1], last]
+    return "\n".join(whole).encode()[node.col_offset :].decode()
 
 
 def _statement_names(tree: ast.Module, path: Path) -> set[str]:
@@ -305,7 +320,7 @@ def _statement_names(tree: ast.Module, path: Path) -> set[str]:
     A bare string at module level, a MAPPING of them (`entity_state._SET_PINNED`), or a statement
     IMPORTED from a sibling (`repository.folders._SET_FOLDER_VAULT`).
     """
-    found = _local_statement_names(tree)
+    found = set(_defined_in(path))
     for node in tree.body:
         if not isinstance(node, ast.ImportFrom):
             continue
@@ -320,6 +335,7 @@ def _statement_names(tree: ast.Module, path: Path) -> set[str]:
     return found
 
 
+@functools.cache
 def _writers() -> dict[str, str]:
     """Every function that changes a watched table, named module.function, with its body."""
     found: dict[str, str] = {}
@@ -327,21 +343,27 @@ def _writers() -> dict[str, str]:
         posix = path.as_posix()
         if any(one in posix for one in _SKIP):
             continue
-        source = path.read_text(encoding="utf-8")
-        tree = ast.parse(source)
+        source, tree = _parsed(path)
+        lines = source.split("\n")
         names = _statement_names(tree, path)
+        used = re.compile(rf"\b(?:{'|'.join(sorted(names))})\b") if names else None
         module = path.relative_to(SOURCE).as_posix().removesuffix(".py").replace("/", ".")
-        for node in ast.walk(tree):
+        nodes = list(ast.walk(tree))
+        written = [
+            piece.lineno
+            for piece in nodes
+            if isinstance(piece, ast.Constant)
+            and isinstance(piece.value, str)
+            and _watched(piece.value)
+        ]
+        if used is None and not written:
+            continue
+        for node in nodes:
             if not isinstance(node, ast.AsyncFunctionDef | ast.FunctionDef):
                 continue
-            body = ast.get_source_segment(source, node) or ""
-            names_used = any(re.search(rf"\b{one}\b", body) for one in names)
-            inline = any(
-                _watched(piece.value)
-                for piece in ast.walk(node)
-                if isinstance(piece, ast.Constant) and isinstance(piece.value, str)
-            )
-            if names_used or inline:
+            body = _body(lines, node)
+            inline = any(node.lineno <= line <= (node.end_lineno or 0) for line in written)
+            if inline or (used is not None and used.search(body)):
                 found[f"{module}.{node.name}"] = body
     return found
 
