@@ -465,6 +465,53 @@ async def test_many_files_hidden_at_once_are_held_back_before_they_are_counted(
     assert await _right(record) == 10
 
 
+@pytest.mark.parametrize("narrowed", [{}, {"kind": "asset"}], ids=["every press", "one kind"])
+@pytest.mark.parametrize("hidden_between", [False, True], ids=["before", "between"])
+async def test_a_count_that_ends_between_the_reads_of_a_page_leaves_it_right(
+    record: Database,
+    monkeypatch: pytest.MonkeyPatch,
+    hidden_between: bool,
+    narrowed: dict[str, str],
+) -> None:
+    """One press, one of its acts held back by the person it names and most by their files, hidden
+    before the page is read or after its first read, and counted as the next one ends."""
+    acts = SETTLED_NOW + 20
+    for n in range(acts):
+        await _act(record, n, AT + n, (n,))
+    async with record.write() as connection:
+        await connection.execute("INSERT INTO people (id, name, created_at) VALUES ('p1', 'x', 0)")
+        await connection.execute(
+            "INSERT INTO workbench_decision_subjects (decision_id, kind, subject_id)"
+            " VALUES (?, 'person', 'p1')",
+            (_id(acts - 5),),
+        )
+        await connection.execute(
+            "INSERT INTO person_user_state (person_id, user_id, hidden, hidden_at, updated_at)"
+            " VALUES ('p1', ?, 1, 0, 0)",
+            (ADMIN.id,),
+        )
+    if not hidden_between:
+        await _hide(record, *range(SETTLED_NOW + 10))
+    page = history_feed_pages._KEPT_KIND_PAGE if narrowed else history_feed_pages._KEPT_PAGE
+    read = record.fetch_all
+
+    async def moving(statement: Any, params: Any = ()) -> Any:
+        rows = await read(statement, params)
+        if statement == history_feed_pages._HELD_OTHERWISE and hidden_between:
+            await _hide(record, *range(SETTLED_NOW + 10))
+        if statement == (page if hidden_between else history_feed_pages._HELD_OTHERWISE):
+            assert await any_owed(record)
+            await fill_owed(record)
+        return rows
+
+    with monkeypatch.context() as patched:
+        patched.setattr(record, "fetch_all", moving)
+        lines, total = await presses_recent(record, ADMIN, **narrowed)  # type: ignore[arg-type]
+    assert not await any_owed(record)
+    assert (lines, total) == await presses_recent(record, ADMIN, **narrowed)  # type: ignore[arg-type]
+    assert (total, [one.folded for one in lines]) == (1, [9])
+
+
 async def test_the_pages_start_behind_the_write_that_owes_many(
     record: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:

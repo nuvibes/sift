@@ -310,7 +310,8 @@ _ADMIN_KIND_TOTAL = splice(
 # only the presses held back by anything else are sought, first and by themselves, since a page
 # naming them would hold the search for them once a use. Each with the acts it is held by, and its
 # closing where it is off the feed. A thing in Hidden is asked of the vault's own tables, so what
-# it holds is certain; a press on many files of which one has no row is not.
+# it holds is certain; a press on many files of which one has no row is not. And a row naming no
+# press where what is kept answers, or a feed with nothing held would read as one not counted yet.
 _CLOSING = """(SELECT x.id FROM workbench_decisions x WHERE x.press_id = {{PRESS}}
         ORDER BY x.decided_at DESC, x.id DESC LIMIT 1)"""
 _HELD_OTHERWISE = splice(
@@ -335,6 +336,8 @@ SELECT held.press_id, held.acts,
   LEFT JOIN workbench_held_presses k ON k.press_id = held.press_id AND k.user_id = :viewer
  CROSS JOIN workbench_decisions t ON t.id = {{CLOSING}}
  WHERE {{ANSWERS}} AND {{KEPT}}
+UNION ALL
+SELECT NULL, NULL, NULL WHERE {{ANSWERS}}
 """,
     HELD_BACK=HELD_BACK_UNCOUNTED,
     SHOWN=_shown("t"),
@@ -454,8 +457,12 @@ async def page_of_presses(
 async def _kept_rows(
     database: Database, kind: str | None, bound: dict[str, object]
 ) -> tuple[list[dict[str, object]], int | None]:
-    """`page_of_presses` from what is kept by press; no count where that does not answer."""
-    others = {str(row["press_id"]): row for row in await database.fetch_all(_HELD_OTHERWISE, bound)}
+    """`page_of_presses` from what is kept by press; no count where that does not answer, at the
+    first of these reads or at a later one: the count behind a large hide may end between them."""
+    found = await database.fetch_all(_HELD_OTHERWISE, bound)
+    others = {str(row["press_id"]): row for row in found if row["press_id"] is not None}
+    if len(others) == len(found):
+        return [], None
     acts = {press: dict(json.loads(str(row["acts"]))) for press, row in others.items()}
     unshown = [row["unshown"] for row in others.values() if row["unshown"] is not None]
     page, total = _KEPT_PAGE, _KEPT_TOTAL
@@ -478,6 +485,8 @@ async def _kept_rows(
         folded = [str(row["press_id"]) for row in rows if row["first"] != row["id"]]
         near = [one for press in folded for one in acts.get(press, {}).items()]
         rows[0] |= {"near": json.dumps(near), "kept": True}
+    elif count is not None and count > int(str(bound["offset"])):
+        return [], None
     # A press shut away between the two reads has no act left to say.
     return [row for row in rows if row["id"] is not None], count
 

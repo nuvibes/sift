@@ -12250,13 +12250,13 @@
    "why": "The same read as with:people#aee37128 on the record (6,512 and 15,232 steps there, 6,704 and 15,536 now), renamed because the other names it reads are now kept from a User whose Hidden holds where they came from: a debt on the record, not a decision",
    "per": "library"
   },
-  "with:placeless_assets#eb4904cd": {
+  "with:placeless_assets#f53baa86": {
    "stage": "db.read",
    "steps": {
-    "20000": 6016,
-    "80000": 7984
+    "20000": 6176,
+    "80000": 8128
    },
-   "why": "App History keeps how much of each press a User's hidden files hold back: the things hidden and the files with no copy left, for one page"
+   "why": "What else holds acts back, for a page of App History read from what is kept: it also says whether what is kept answers, so a page is never put together from before and after a large hide is counted."
   },
   "with:sites#b238aac2": {
    "stage": "db.read",
