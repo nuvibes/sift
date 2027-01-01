@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from pathlib import Path
 
 from sift.kernel.access.history_faces import SCAN_FACTS
@@ -116,6 +116,11 @@ VALUES (?, ?, ?, ?, ?, ?, ?)
 """
 
 
+_DELETE_BESIDES = (
+    "DELETE FROM face_tracks WHERE asset_id = ? AND id NOT IN (SELECT value FROM json_each(?))"
+)
+
+
 _INSERT_DETECTION = """
 INSERT INTO face_detections (id, track_id, timestamp_ms, box_x, box_y, box_w, box_h, score,
                              quality, pixels, sharpness, frontality, containment, strength,
@@ -154,15 +159,17 @@ class FoundStore(PicturesStore):
         appearances: Sequence[Appearance],
         crops: Sequence[Sequence[bytes]],
         record: PassRecord,
+        *,
+        staying: Collection[str] = (),
     ) -> list[str]:
         written: list[tuple[Path, bytes]] = []
         track_ids: list[str] = []
         stamp = now_ms()
 
-        superseded = await self._pictures_of(asset_id)
+        superseded = await self._pictures_of(asset_id, besides=staying)
 
         async with self._db.write() as connection:
-            await connection.execute("DELETE FROM face_tracks WHERE asset_id = ?", (asset_id,))
+            await connection.execute(_DELETE_BESIDES, (asset_id, json.dumps(list(staying))))
             for appearance, pictures in zip(appearances, crops, strict=True):
                 track_id = new_id()
                 track_ids.append(track_id)
@@ -181,7 +188,8 @@ class FoundStore(PicturesStore):
                 await self._write_faces(connection, track_id, appearance, pictures, stamp, written)
 
             await connection.execute(
-                _RECORD_SCAN, _scan_row(asset_id, record, len(appearances), stamp)
+                _RECORD_SCAN,
+                _scan_row(asset_id, record, len(appearances) + len(staying), stamp),
             )
             await _record_look(connection, asset_id)
             await asyncio.to_thread(_write_pictures, written)
@@ -189,6 +197,21 @@ class FoundStore(PicturesStore):
         keep = {path for path, _ in written}
         await asyncio.to_thread(_remove_pictures, [p for p in superseded if p not in keep])
         return track_ids
+
+    async def let_go_of_found(self, asset_id: str, found: Collection[str]) -> None:
+        if not found:
+            return
+        held = await self._db.fetch_all(
+            "SELECT id FROM face_tracks WHERE asset_id = ?", (asset_id,)
+        )
+        others = [str(row["id"]) for row in held if str(row["id"]) not in found]
+        superseded = await self._pictures_of(asset_id, besides=others)
+        async with self._db.write() as connection:
+            await connection.execute(_DELETE_BESIDES, (asset_id, json.dumps(others)))
+            await connection.execute(
+                "UPDATE face_scans SET track_count = ? WHERE asset_id = ?", (len(others), asset_id)
+            )
+        await asyncio.to_thread(_remove_pictures, superseded)
 
     async def extend_pass(
         self,
@@ -299,7 +322,7 @@ class FoundStore(PicturesStore):
                 best[track_id] = recognize.unpack(bytes(row["embedding"]))
         return list(best.items())
 
-    async def _pictures_of(self, asset_id: str) -> list[Path]:
+    async def _pictures_of(self, asset_id: str, *, besides: Collection[str] = ()) -> list[Path]:
         rows = await self._db.fetch_all(
             "SELECT t.id AS track_id, d.crop_path AS crop_path FROM face_tracks t "
             "LEFT JOIN face_detections d ON d.track_id = t.id WHERE t.asset_id = ?",
@@ -309,6 +332,8 @@ class FoundStore(PicturesStore):
         def gather() -> list[Path]:
             pictures: set[Path] = set()
             for row in rows:
+                if str(row["track_id"]) in besides:
+                    continue
                 pictures.add(self.cover_path(str(row["track_id"])))
                 stored = row["crop_path"]
                 if stored:

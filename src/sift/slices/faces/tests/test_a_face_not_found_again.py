@@ -93,12 +93,23 @@ async def _lines(written: WorkbenchStore) -> list[Decision]:
     return [one for one in receipts if json.loads(one.payload).get("act") == NOT_FOUND_AGAIN]
 
 
+async def _faces_counted(temp_db: Database) -> int:
+    row = await temp_db.fetch_one("SELECT track_count FROM face_scans")
+    assert row is not None
+    return int(row["track_count"])
+
+
+async def _pictures_there(temp_db: Database, store: Store) -> bool:
+    rows = await temp_db.fetch_all("SELECT crop_path FROM face_detections")
+    return bool(rows) and all(store.resolve(str(row["crop_path"])).is_file() for row in rows)
+
+
 async def _on_file(temp_db: Database) -> list[str]:
     rows = await temp_db.fetch_all("SELECT person_id FROM asset_people")
     return [str(row["person_id"]) for row in rows]
 
 
-@pytest.mark.parametrize("giver", list(NamedBy))
+@pytest.mark.parametrize("giver", [NamedBy.SIFT, NamedBy.GROUP])
 async def test_a_person_who_leaves_the_file_with_the_face_leaves_a_final_line(
     service: FaceService,
     store: Store,
@@ -141,7 +152,72 @@ async def test_a_person_who_leaves_the_file_with_the_face_leaves_a_final_line(
     assert len(await _lines(written)) == 1
 
 
-async def test_a_face_somebody_named_is_told_while_the_person_stays_by_another(
+async def test_a_face_somebody_named_stays_when_a_scan_finds_no_face(
+    store: Store,
+    temp_db: Database,
+    clip: Ingested,
+    person: str,
+    shows: Shows,
+    written: WorkbenchStore,
+) -> None:
+    await shows({0: person_vector(0)})
+    (face,) = await store.tracks_of(clip.asset.id)
+    await _given_by(temp_db, NamedBy.PERSON)
+    (seen,) = await store.faces_of(face.id)
+
+    for _ in range(2):
+        await shows({})
+        (kept,) = await store.tracks_of(clip.asset.id)
+        assert (kept.id, kept.person_id, kept.named_by) == (face.id, person, NamedBy.PERSON)
+        assert await _on_file(temp_db) == [person]
+        assert (await store.faces_of(face.id)) == [seen]
+        assert await _pictures_there(temp_db, store)
+        assert await _faces_counted(temp_db) == 1
+    assert await _lines(written) == []
+
+
+async def test_a_face_that_stayed_gives_way_when_a_scan_finds_it_again(
+    store: Store, temp_db: Database, clip: Ingested, person: str, shows: Shows
+) -> None:
+    await shows({0: person_vector(0)})
+    (face,) = await store.tracks_of(clip.asset.id)
+    await _given_by(temp_db, NamedBy.PERSON)
+    await shows({})
+    await shows({0: person_vector(0)})
+
+    (now,) = await store.tracks_of(clip.asset.id)
+    assert now.id != face.id
+    assert (now.person_id, now.named_by) == (person, NamedBy.PERSON)
+    assert await _faces_counted(temp_db) == 1
+
+
+@pytest.mark.parametrize("confirmed", [True, False])
+async def test_a_face_in_the_same_place_takes_the_name_somebody_gave(
+    service: FaceService,
+    store: Store,
+    temp_db: Database,
+    clip: Ingested,
+    person: str,
+    shows: Shows,
+    confirmed: bool,
+) -> None:
+    await shows({0: person_vector(0)})
+    (face,) = await store.tracks_of(clip.asset.id)
+    await _given_by(temp_db, NamedBy.PERSON)
+    if confirmed:
+        await service.confirm(face.id, person)
+
+    await shows({0: person_vector(6)})
+
+    (now,) = await store.tracks_of(clip.asset.id)
+    assert now.id != face.id
+    assert (now.person_id, now.named_by) == (person, NamedBy.PERSON)
+    assert now.attribution is (Attribution.CONFIRMED if confirmed else Attribution.MATCHED)
+    assert await _faces_counted(temp_db) == 1
+    assert await _on_file(temp_db) == [person]
+
+
+async def test_a_face_sift_named_goes_while_the_person_stays_by_another(
     store: Store,
     temp_db: Database,
     clip: Ingested,
@@ -158,18 +234,17 @@ async def test_a_face_somebody_named_is_told_while_the_person_stays_by_another(
         recognizer="test-recognizer",
     )
     both = {0: person_vector(0), 60_000: person_vector(3)}
-    for giver, lines in ((NamedBy.SIFT, 0), (NamedBy.PERSON, 1)):
+    for giver, left in ((NamedBy.SIFT, 1), (NamedBy.PERSON, 2)):
         await shows(both)
         assert len(await store.tracks_of(clip.asset.id)) == 2
         await _given_by(temp_db, giver)
         await shows({0: person_vector(0)})
         assert await _on_file(temp_db) == [person]
-        assert len(await _lines(written)) == lines
-    (line,) = await _lines(written)
-    assert f"{await store.person_name(person)} stays on the file" in line.detail
+        assert len(await store.tracks_of(clip.asset.id)) == left
+    assert await _lines(written) == []
 
 
-async def test_a_name_somebody_confirmed_is_told_when_the_face_is_somebody_else_now(
+async def test_a_confirmed_face_stays_beside_somebody_else_found_later(
     service: FaceService,
     store: Store,
     temp_db: Database,
@@ -191,9 +266,10 @@ async def test_a_name_somebody_confirmed_is_told_when_the_face_is_somebody_else_
         recognizer="test-recognizer",
     )
     await shows({0: person_vector(4)})
-    assert await _on_file(temp_db) == [other]
-    (line,) = await _lines(written)
-    assert json.loads(line.payload)["person_id"] == person
+    assert set(await _on_file(temp_db)) == {person, other}
+    kept = {track.id: track.attribution for track in await store.tracks_of(clip.asset.id)}
+    assert kept[face.id] is Attribution.CONFIRMED and len(kept) == 2
+    assert await _lines(written) == []
 
 
 async def test_an_appearance_joined_into_another_of_the_same_person_is_found(

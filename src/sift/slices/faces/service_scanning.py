@@ -32,9 +32,11 @@ from sift.slices.faces.service_box import BOX_QUESTIONS_PAGE, BoxQuestionsMixin
 from sift.slices.faces.service_matching import MatchingMixin
 from sift.slices.faces.service_weights import WeightsMixin
 from sift.slices.faces.store import NAMES_THE_FILE, PassRecord, Ruling, Standing, clearest
-from sift.slices.faces.store_records import StoredTrack
+from sift.slices.faces.store_records import StoredFace, StoredTrack
 
 log = get_logger(__name__)
+
+_SAME_PLACE = 0.5
 
 
 def _named_before(old: Standing | None, person_id: str) -> bool:
@@ -63,6 +65,42 @@ def _kept_name(track: StoredTrack, old: Standing) -> Ruling | None:
     )
 
 
+def _named_by_somebody(old: Standing) -> bool:
+    return old.person_id is not None and (
+        old.attribution is Attribution.CONFIRMED
+        or (old.attribution is Attribution.MATCHED and old.named_by is NamedBy.PERSON)
+    )
+
+
+def _joined_into_another(old: Standing, now: Sequence[StoredTrack]) -> bool:
+    return any(
+        track.attribution in NAMES_THE_FILE
+        and track.person_id == old.person_id
+        and track.started_ms <= old.ended_ms
+        and old.started_ms <= track.ended_ms
+        for track in now
+    )
+
+
+def _in_the_same_place(before: Sequence[StoredFace], now: Sequence[StoredFace]) -> bool:
+    return any(
+        one.timestamp_ms == other.timestamp_ms and one.box.overlap(other.box) >= _SAME_PLACE
+        for one in before
+        for other in now
+    )
+
+
+def _first_alike[T](vector: Vector, remembered: Sequence[tuple[T, Vector]]) -> T | None:
+    return next(
+        (
+            payload
+            for payload, held in remembered
+            if recognize.similarity(vector, held) >= tuning.ALREADY_DECIDED
+        ),
+        None,
+    )
+
+
 def _not_found_again(
     before: Sequence[Standing],
     carried: Mapping[str, Standing],
@@ -71,19 +109,11 @@ def _not_found_again(
     left: Collection[str],
 ) -> dict[str, list[Standing]]:
     found = {old.track_id for old in carried.values()}
-    named = [track for track in now if track.attribution in NAMES_THE_FILE]
     lost: dict[str, list[Standing]] = {}
     for old in before:
         if old.person_id is None or old.attribution not in NAMES_THE_FILE or old.track_id in found:
             continue
-        if old.named_by is not NamedBy.PERSON and old.person_id not in left:
-            continue
-        if any(
-            track.person_id == old.person_id
-            and track.started_ms <= old.ended_ms
-            and old.started_ms <= track.ended_ms
-            for track in named
-        ):
+        if old.person_id not in left or _joined_into_another(old, now):
             continue
         lost.setdefault(old.person_id, []).append(old)
     return lost
@@ -203,12 +233,13 @@ class ScanningMixin(WeightsMixin, MatchingMixin, BoxQuestionsMixin):
             for appearance in appearances
         ]
         record = _pass_record(configured, outcome, recognizer.revision, found=bool(appearances))
-        track_ids, before, carried = await self._keep_the_pass(
+        track_ids, before, carried, staying = await self._keep_the_pass(
             asset_id, appearances, pictures, record, resume_from=resume_from
         )
         matched, boxed, unsure = await self._decide_the_faces(
-            asset_id, configured, track_ids, before, carried
+            asset_id, configured, track_ids, before, carried, staying
         )
+        staying = await self._let_go_of_the_found(asset_id, before, carried, staying)
         status = await self.refresh_status(asset_id)
         left = await self._refile(asset_id)
         new = {
@@ -225,9 +256,12 @@ class ScanningMixin(WeightsMixin, MatchingMixin, BoxQuestionsMixin):
         await self._record_box_questions(boxed)
         await self._record_no_longer_sure(unsure)
         lost = _not_found_again(
-            before, carried, await self._store.tracks_of(asset_id), left=set(left) - set(unsure)
+            [old for old in before if old.track_id not in staying],
+            carried,
+            await self._store.tracks_of(asset_id),
+            left=set(left) - set(unsure),
         )
-        await self._record_not_found_again(asset_id, lost, left=left)
+        await self._record_not_found_again(asset_id, lost)
         return status
 
     async def _read_faces(
@@ -269,19 +303,52 @@ class ScanningMixin(WeightsMixin, MatchingMixin, BoxQuestionsMixin):
         record: PassRecord,
         *,
         resume_from: int | None,
-    ) -> tuple[list[str], Sequence[Standing], dict[str, Standing]]:
+    ) -> tuple[list[str], Sequence[Standing], dict[str, Standing], set[str]]:
         carried: dict[str, Standing] = {}
+        staying: set[str] = set()
         before: Sequence[Standing] = ()
         if resume_from is None:
             before = await self._store.standing_of(asset_id)
-            track_ids = await self._store.replace_pass(asset_id, appearances, pictures, record)
+            alike = [(one.track_id, one.vector) for one in before]
+            found = {
+                _first_alike(max(one.faces, key=lambda face: face.quality.score).vector, alike)
+                for one in appearances
+            }
+            staying = {
+                one.track_id
+                for one in before
+                if _named_by_somebody(one) and one.track_id not in found
+            }
+            track_ids = await self._store.replace_pass(
+                asset_id, appearances, pictures, record, staying=staying
+            )
             carried = await self._carry_across(asset_id, before, track_ids)
         else:
             joins = await self._rejoin(asset_id, appearances)
             track_ids = await self._store.extend_pass(
                 asset_id, appearances, pictures, joins, record
             )
-        return track_ids, before, carried
+        return track_ids, before, carried, staying
+
+    async def _let_go_of_the_found(
+        self,
+        asset_id: str,
+        before: Sequence[Standing],
+        carried: Mapping[str, Standing],
+        staying: Collection[str],
+    ) -> set[str]:
+        if not staying:
+            return set()
+        now = [one for one in await self._store.tracks_of(asset_id) if one.id not in staying]
+        carried_on = {old.track_id for old in carried.values()}
+        found = {
+            old.track_id
+            for old in before
+            if old.track_id in staying
+            and (old.track_id in carried_on or _joined_into_another(old, now))
+        }
+        await self._store.let_go_of_found(asset_id, found)
+        return set(staying) - found
 
     async def _decide_the_faces(
         self,
@@ -290,6 +357,7 @@ class ScanningMixin(WeightsMixin, MatchingMixin, BoxQuestionsMixin):
         track_ids: list[str],
         before: Sequence[Standing],
         carried: dict[str, Standing],
+        staying: Collection[str],
     ) -> tuple[
         dict[str, list[tuple[str, float]]],
         list[tuple[str, str, str]],
@@ -303,6 +371,9 @@ class ScanningMixin(WeightsMixin, MatchingMixin, BoxQuestionsMixin):
         )
         carried |= await self._confirm_by_name(
             asset_id, before, carried, decided, track_ids, matched
+        )
+        carried |= await self._carry_by_place(
+            asset_id, [old for old in before if old.track_id in staying], carried, track_ids
         )
         carried |= await self._carry_by_name(asset_id, before, carried, track_ids)
         unsure = await self._keep_names(asset_id, carried, decided, matched)
@@ -374,6 +445,49 @@ class ScanningMixin(WeightsMixin, MatchingMixin, BoxQuestionsMixin):
             await self._store.write_successors(
                 asset_id, [(old.track_id, new) for new, old in out.items()]
             )
+        return out
+
+    async def _carry_by_place(
+        self,
+        asset_id: str,
+        staying: Sequence[Standing],
+        carried: Mapping[str, Standing],
+        track_ids: Sequence[str],
+    ) -> dict[str, Standing]:
+        paired = {old.track_id for old in carried.values()}
+        waiting = [old for old in staying if old.track_id not in paired]
+        fresh = [one for one in track_ids if one not in carried]
+        if not waiting or not fresh:
+            return {}
+        now = await self._store.tracks(fresh)
+        refused = await self._store.rejections_of(fresh)
+        faces = await self._store.faces_of_many([*fresh, *(old.track_id for old in waiting)])
+        out: dict[str, Standing] = {}
+        for old in waiting:
+            new = next(
+                (
+                    track
+                    for track in now.values()
+                    if track.id not in out
+                    and (
+                        track.person_id == old.person_id or track.attribution not in NAMES_THE_FILE
+                    )
+                    and old.person_id not in refused.get(track.id, ())
+                    and _in_the_same_place(faces[old.track_id], faces.get(track.id, ()))
+                ),
+                None,
+            )
+            if new is None:
+                continue
+            out[new.id] = old
+            if old.attribution is Attribution.CONFIRMED:
+                await self._store.attribute(
+                    new.id, old.person_id, confidence=1.0, attribution=Attribution.CONFIRMED
+                )
+            await self._store.claim_references_in(str(old.person_id), asset_id, new.id)
+        await self._store.write_successors(
+            asset_id, [(old.track_id, new) for new, old in out.items()]
+        )
         return out
 
     async def _carry_by_name(
@@ -499,11 +613,9 @@ class ScanningMixin(WeightsMixin, MatchingMixin, BoxQuestionsMixin):
             faces = await self._store.faces_of(track_id)
             if not faces:
                 continue
-            best = clearest(faces)
-            for payload, vector in remembered:
-                if recognize.similarity(best.vector, vector) >= tuning.ALREADY_DECIDED:
-                    out.append((track_id, payload))
-                    break
+            decided = _first_alike(clearest(faces).vector, remembered)
+            if decided is not None:
+                out.append((track_id, decided))
         return out
 
     async def _name_again(self, asset_id: str, track_ids: Sequence[str]) -> set[str]:

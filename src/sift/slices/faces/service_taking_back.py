@@ -234,19 +234,13 @@ class TakingBackMixin(LearningMixin):
             )
 
     async def _record_not_found_again(
-        self, asset_id: str, lost: Mapping[str, Sequence[Standing]], *, left: Collection[str]
+        self, asset_id: str, lost: Mapping[str, Sequence[Standing]]
     ) -> None:
         if not lost:
             return
         file = (await files_called(self._store.database, [asset_id])).get(asset_id, "a file")
         for person_id, faces in sorted(lost.items()):
             name = await self._store.person_name(person_id) or "a deleted Person"
-            none = "A new scan of the file found no face to put the name back on"
-            where = (
-                f"{none}, so {name} is no longer on the file."
-                if person_id in left
-                else f"{none}. {name} stays on the file."
-            )
             await self._record_moved(
                 person_id,
                 [(one.track_id, asset_id, one.confidence) for one in faces],
@@ -254,8 +248,9 @@ class TakingBackMixin(LearningMixin):
                 was=Attribution.MATCHED,
                 title=f"Sift didn't find {counted_faces(len(faces))} of {name} again in {file}",
                 detail=(
-                    f"{where} There's no Undo, because no face is left to name. No files are "
-                    "changed or deleted."
+                    f"A new scan of the file found no face to put the name back on, so {name} is "
+                    "no longer on the file. There's no Undo, because no face is left to name. No "
+                    "files are changed or deleted."
                 ),
             )
 

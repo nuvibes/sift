@@ -751,8 +751,11 @@ async def test_a_confirmation_is_not_moved_onto_a_face_now_put_on_somebody_else(
     await install_reader(service, Scripted([Frame(pixels=frame, timestamp_ms=0)]))
     await service.scan(clip.asset.id, again=True)
 
-    (now,) = await store.tracks_of(clip.asset.id)
-    assert (now.person_id, now.attribution) == (other, Attribution.MATCHED)
+    now = {track.id: track for track in await store.tracks_of(clip.asset.id)}
+    kept = now.pop(face.id)
+    assert (kept.person_id, kept.attribution) == (person, Attribution.CONFIRMED)
+    (found,) = now.values()
+    assert (found.person_id, found.attribution) == (other, Attribution.MATCHED)
 
 
 async def test_sifts_old_name_is_not_carried_onto_a_face_now_matched_as_somebody_else(
