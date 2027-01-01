@@ -68,9 +68,13 @@ async def _nothing(_context: object) -> None:
     return None
 
 
-async def _ledger(temp_db: Database) -> Ledger:
+_FACING = {"facing": Family.IDENTIFY}
+_BESIDE_A_READ = {PROBE: Family.SCAN, "picturing": Family.GENERATE, "stripping": Family.GENERATE}
+
+
+async def _ledger(temp_db: Database, families: Mapping[str, Family] = _FACING) -> Ledger:
     await temp_db.initialize_schema()
-    book = Ledger(temp_db, families_of={"facing": Family.IDENTIFY})
+    book = Ledger(temp_db, families_of=families)
     await book.start()
     await temp_db.execute(
         "INSERT INTO work_runs (id, family, started_at, updated_at, finished_at, jobs_done,"
@@ -222,9 +226,6 @@ async def _generate_beside_a_read(
     register_handler(PROBE, _nothing, name="Reading", family=Family.SCAN, by_itself=True)
     for job_type in ("picturing", "stripping"):
         register_handler(job_type, _nothing, name=job_type, family=Family.GENERATE, by_itself=True)
-    book.learn_families(
-        {PROBE: Family.SCAN, "picturing": Family.GENERATE, "stripping": Family.GENERATE}
-    )
     rows = []
     for tick in range(1, 17):
         clock.now += 15.0
@@ -262,7 +263,7 @@ async def test_files_left_for_their_own_task_hold_no_time_back_from_the_files_ru
     temp_db: Database, clock: Clock
 ) -> None:
     rows = await _generate_beside_a_read(
-        await _ledger(temp_db), clock, strips=40, standing={"stripping": 40}
+        await _ledger(temp_db, _BESIDE_A_READ), clock, strips=40, standing={"stripping": 40}
     )
     last = rows[-1]
     assert (last.quick_seconds, last.slow_seconds) != (None, None), last.time_unknown
@@ -274,7 +275,8 @@ async def test_a_type_with_too_few_files_ever_to_price_holds_no_time_back(
     temp_db: Database, clock: Clock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(pooled, "SETTLE_AFTER", 120.0)
-    rows = await _generate_beside_a_read(await _ledger(temp_db), clock, strips=4, standing={})
+    book = await _ledger(temp_db, _BESIDE_A_READ)
+    rows = await _generate_beside_a_read(book, clock, strips=4, standing={})
     assert rows[-1].quick_seconds is not None, rows[-1].time_unknown
     assert {row.quick_seconds for row in rows[:14]} == {None}
 
@@ -282,5 +284,6 @@ async def test_a_type_with_too_few_files_ever_to_price_holds_no_time_back(
 async def test_a_type_with_enough_files_to_price_is_waited_for(
     temp_db: Database, clock: Clock
 ) -> None:
-    rows = await _generate_beside_a_read(await _ledger(temp_db), clock, strips=40, standing={})
+    book = await _ledger(temp_db, _BESIDE_A_READ)
+    rows = await _generate_beside_a_read(book, clock, strips=40, standing={})
     assert (rows[-1].quick_seconds, rows[-1].time_unknown) == (None, MEASURING)

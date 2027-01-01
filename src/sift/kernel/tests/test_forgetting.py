@@ -21,6 +21,7 @@ from sift.kernel.forgetting import (
 from sift.kernel.ledger import Actor, record_event
 from sift.kernel.vocabulary import Subject
 from sift.testing.fixtures import World
+from sift.testing.library import lose_place
 
 pytestmark = pytest.mark.unit
 
@@ -176,7 +177,7 @@ async def test_a_deleted_file_stops_being_findable_by_name(
     assert world.solo in await _searchable(temp_db)
 
     for location in await content_store.locations(world.solo):
-        await content_store.remove_location(location.id)
+        await lose_place(temp_db, location.id)
     assert await content_store.remove_asset_if_unplaced(world.solo)
 
     assert world.solo not in await _indexed(temp_db)
@@ -190,7 +191,7 @@ async def test_a_file_that_only_lost_one_of_its_places_keeps_its_entry(
     places = await content_store.locations(world.twin)
     assert len(places) == 2
 
-    await content_store.remove_location(places[0].id)
+    await lose_place(temp_db, places[0].id)
     assert not await content_store.remove_asset_if_unplaced(world.twin)
 
     assert world.twin in await _indexed(temp_db)

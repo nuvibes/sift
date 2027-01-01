@@ -34,11 +34,6 @@ from sift.kernel.jobs.queue_switchboard import SwitchboardReads
 
 RECENT_WORK_SECONDS = 120
 
-_NEXT_SCHEDULED = (
-    "SELECT MIN(run_after) AS due FROM jobs "
-    "WHERE type = ? AND state = 'queued' AND run_after IS NOT NULL"
-)
-
 _NEXT_DUE = (
     "SELECT MIN(run_after) AS due FROM jobs"
     " WHERE state = 'queued' AND run_after IS NOT NULL AND run_after > ?"
@@ -743,11 +738,6 @@ class Reads(SwitchboardReads):
             sql, params = in_clause(_UNFINISHED_AMONG, chunk)
             living.update(str(row["id"]) for row in await self._db.fetch_all(sql, params))
         return living
-
-    async def next_scheduled(self, job_type: str) -> int | None:
-        (row,) = await self._db.fetch_all(_NEXT_SCHEDULED, (job_type,))
-        due = row["due"]
-        return None if due is None else int(due)
 
     async def seconds_until_due(self) -> float | None:
         now = self._clock()

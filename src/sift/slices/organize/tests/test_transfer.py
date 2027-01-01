@@ -17,6 +17,7 @@ from sift.slices.organize import service as organize_service
 from sift.slices.organize import transfer
 from sift.slices.organize.service import Organizer, OrganizeRefused
 from sift.slices.organize.transfer import Transferer, TransferRefused
+from sift.testing.library import lose_place
 
 from .conftest import Library
 
@@ -454,7 +455,7 @@ async def test_a_file_removed_from_the_library_mid_move_is_settled_without_a_rep
 ) -> None:
     added = await add_file(managed, "clip.mp4")
     await _stopped_at(organizer, library_store, added, second_managed, admin, "_repoint")
-    await content_store.remove_location(added.location.id)
+    await lose_place(temp_db, added.location.id)
 
     assert await organizer.settle_moves() == 0
 

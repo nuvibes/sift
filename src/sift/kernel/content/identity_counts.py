@@ -18,8 +18,6 @@ from sift.kernel.content.identity_models import (
     DerivativeKind,
     Lack,
     Lacking,
-    LibraryPage,
-    PageKey,
     VerdictProduct,
     Within,
     _made_for_sql,
@@ -204,20 +202,6 @@ SELECT a.id AS id, a.title AS title, a.release_date AS release_date, a.added_at 
 )
 
 _NAMING_FACTS_AT_ONCE = 500
-
-_ASSET_IDS_PAGE = splice(
-    """
-SELECT a.id, a.added_at FROM assets a
- WHERE a.probed_at IS NOT NULL
-   AND {{PRESENT}}
-   AND (a.added_at, a.id) > (?, ?)<<IN_ROOTS>>
- ORDER BY a.added_at, a.id
- LIMIT ?
-""",
-    PRESENT=HAS_A_PRESENT_COPY,
-)
-
-_BEFORE_EVERY_FILE = (-(2**63), "")
 
 LACKS_FINGERPRINT = """(
        (a.media_type = 'image' AND a.phash IS NULL)
@@ -515,17 +499,6 @@ class Counts(StoreCore):
             for row in await self._db.fetch_all(sql, params):
                 rows[str(row["id"])] = dict(row)
         return rows
-
-    async def asset_ids_page(
-        self, *, after: PageKey | None = None, limit: int, roots: Sequence[str] | None = None
-    ) -> LibraryPage:
-        added_at, asset_id = after if after is not None else _BEFORE_EVERY_FILE
-        rows = await self._db.fetch_all(
-            _in_roots(_ASSET_IDS_PAGE, roots), (added_at, asset_id, *_roots_bound(roots), limit)
-        )
-        ids = [str(row["id"]) for row in rows]
-        last = (int(rows[-1]["added_at"]), ids[-1]) if rows else after
-        return LibraryPage(ids=ids, last=last)
 
     async def lacking_page(
         self,

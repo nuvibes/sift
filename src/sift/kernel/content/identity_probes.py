@@ -119,15 +119,6 @@ UPDATE assets SET audio_channels = ?, audio_sample_rate = ?, video_duration_ms =
  WHERE id = ?
 """
 
-_COUNT_ASSETS_LACKING_PROBE_ROWS = """
-SELECT COUNT(*) AS total FROM assets a
-WHERE a.probed_at IS NOT NULL
-  AND NOT EXISTS (SELECT 1 FROM asset_probes p
-                   WHERE p.asset_id = a.id AND p.probe_version >= ?
-                     AND (p.probe_version >= ? OR a.mime IS NOT 'image/jpeg'
-                          OR a.media_type IS NOT 'image'))
-"""
-
 _RECORD_PROBE_KEEPING_FINGERPRINTS = """
 UPDATE assets
    SET width       = ?,
@@ -206,25 +197,6 @@ _UNFINGERPRINTED_AMONG = splice(
 SELECT a.id FROM assets a
 WHERE a.id IN (?*)
   AND a.probed_at IS NOT NULL
-  AND {{PRESENT}}
-  AND (
-       (a.media_type = 'image' AND a.phash IS NULL)
-    OR (a.media_type = 'gif'   AND (a.phash IS NULL OR a.videohash IS NULL))
-    OR (a.media_type NOT IN ('image', 'gif')
-        AND (a.phash IS NULL OR a.videohash IS NULL
-             OR a.oshash IS NULL OR a.video_phash IS NULL))
-    OR a.fingerprint_version < ?
-  )
-  AND NOT EXISTS (SELECT 1 FROM file_verdicts v
-                   WHERE v.asset_id = a.id AND v.product = ? AND v.transient = 0)
-""",
-    PRESENT=HAS_A_PRESENT_COPY,
-)
-
-_COUNT_UNFINGERPRINTED = splice(
-    """
-SELECT COUNT(*) AS total FROM assets a
-WHERE a.probed_at IS NOT NULL
   AND {{PRESENT}}
   AND (
        (a.media_type = 'image' AND a.phash IS NULL)
@@ -417,12 +389,6 @@ class Probes(StoreCore):
         )
         return [str(row["id"]) for row in rows]
 
-    async def assets_lacking_probe_rows_count(self) -> int:
-        (row,) = await self._db.fetch_all(
-            _COUNT_ASSETS_LACKING_PROBE_ROWS, (PROBE_VERSION_NOT_A_JPEG, PROBE_VERSION)
-        )
-        return int(row["total"])
-
     async def keep_probe(
         self,
         asset_id: str,
@@ -482,9 +448,3 @@ class Probes(StoreCore):
             sql, [*params, FINGERPRINT_VERSION, VerdictProduct.FINGERPRINTS.value]
         )
         return {str(row["id"]) for row in rows}
-
-    async def unfingerprinted_count(self) -> int:
-        (row,) = await self._db.fetch_all(
-            _COUNT_UNFINGERPRINTED, (FINGERPRINT_VERSION, VerdictProduct.FINGERPRINTS.value)
-        )
-        return int(row["total"])

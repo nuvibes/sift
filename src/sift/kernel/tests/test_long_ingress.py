@@ -18,7 +18,6 @@ from sift.kernel.content.library import Root, RootKind
 from sift.kernel.ingress import Origin
 from sift.kernel.long_paths import listed, read_bytes, system_path, system_tree
 from sift.kernel.media_frames import Moment
-from sift.kernel.ml import steps
 from sift.kernel.tests.heif_fixture import grid_heic
 from sift.slices.capture import pipeline
 from sift.slices.media_edit.orientation import orientation_args
@@ -77,12 +76,6 @@ async def test_each_program_opens_it(folder: Path, tmp_path: Path, settings: Set
     assert system_tree(photo) in heif.decode_args(photo, tmp_path / "whole.jpg")
     made = await heif.decode(photo, tmp_path / "whole.jpg")
     assert made.width > 0
-
-
-def test_a_model_is_told_a_path_its_own_process_can_open(folder: Path) -> None:
-    picture = folder / "a.jpg"
-    with steps.placed(steps.picture_file(picture)) as told:
-        assert told == {"file": system_tree(picture)}
 
 
 def test_a_command_line_is_measured_with_the_path_it_carries(folder: Path) -> None:

@@ -34,19 +34,6 @@ async def check_allows(connection: Connection, table: str, value: str) -> bool:
     return f"'{value}'" in str(rows[0][0])
 
 
-_LEAVE_EVERY_OTHER_OBJECT_ALONE = "PRAGMA legacy_alter_table=ON"
-_FOLLOW_THE_RENAME_EVERYWHERE = "PRAGMA legacy_alter_table=OFF"
-
-
-async def rebuild_in_place(connection: Connection, statements: tuple[str, ...]) -> None:
-    await connection.execute(_LEAVE_EVERY_OTHER_OBJECT_ALONE)
-    try:
-        for statement in statements:
-            await connection.execute(statement)
-    finally:
-        await connection.execute(_FOLLOW_THE_RENAME_EVERYWHERE)
-
-
 _WRITABLE_SCHEMA_ON = "PRAGMA writable_schema=ON"
 _WRITABLE_SCHEMA_OFF = "PRAGMA writable_schema=OFF"
 _STORED_DEFINITION = "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?"

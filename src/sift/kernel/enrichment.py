@@ -9,7 +9,7 @@ from enum import StrEnum
 from typing import Protocol, runtime_checkable
 
 from sift.kernel.ledger import Actor
-from sift.kernel.records import Kind, Subject, field, fields_of
+from sift.kernel.records import Kind, Subject, fields_of
 
 
 class Strategy(StrEnum):
@@ -240,9 +240,6 @@ class Enricher:
             raise ValueError(f"a writer for {writer.subject.value} is already registered")
         self.writers[writer.subject] = writer
 
-    def can_write(self, subject: Subject) -> bool:
-        return subject in self.writers
-
     async def plan_for(
         self,
         *,
@@ -344,8 +341,3 @@ def strategy_key(subject: Subject, key: str) -> str:
 
 def enrichable(subject: Subject) -> tuple[str, ...]:
     return tuple(one.key for one in fields_of(subject) if one.imported)
-
-
-def declared_field_kind(subject: Subject, key: str) -> Kind | None:
-    found = field(subject, key)
-    return found.kind if found is not None else None

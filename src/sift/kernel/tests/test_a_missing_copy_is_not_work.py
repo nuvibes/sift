@@ -39,7 +39,7 @@ async def test_a_file_with_no_copy_here_is_neither_counted_nor_walked(
     everything = Lack("1")
 
     counted = await content_store.count_lacking([everything])
-    walked = (await content_store.asset_ids_page(limit=50)).ids
+    walked = (await content_store.lacking_page([everything], limit=50)).ids
 
     assert walked == [here]
     assert counted.files == 1 and counted.each == (1,)
@@ -47,5 +47,6 @@ async def test_a_file_with_no_copy_here_is_neither_counted_nor_walked(
     await temp_db.execute(
         "UPDATE asset_locations SET status = 'present' WHERE asset_id = ?", (gone,)
     )
-    assert sorted((await content_store.asset_ids_page(limit=50)).ids) == sorted([here, gone])
+    walked = (await content_store.lacking_page([everything], limit=50)).ids
+    assert sorted(walked) == sorted([here, gone])
     assert (await content_store.count_lacking([everything])).files == 2

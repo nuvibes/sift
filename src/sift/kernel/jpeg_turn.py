@@ -93,11 +93,6 @@ def turns(head: bytes) -> tuple[int, int]:
     return browser, ffmpeg
 
 
-def drawn_apart(path: Path) -> bool:
-    with open_whole(path, "rb") as source:
-        return drawn_apart_in(source.read(HEAD_BYTES))
-
-
 def drawn_apart_in(head: bytes) -> bool:
     browser, ffmpeg = turns(head)
     return browser != ffmpeg

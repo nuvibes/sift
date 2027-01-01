@@ -44,10 +44,10 @@ async def _walk(content: ContentStore, roots: list[str] | None) -> list[list[str
     pages: list[list[str]] = []
     after = None
     while True:
-        page = await content.asset_ids_page(after=after, limit=2, roots=roots)
+        page = await content.lacking_page([Lack("1")], after=after, limit=2, roots=roots)
         if page.ids:
             pages.append(page.ids)
-        if len(page.ids) < 2 or page.last is None:
+        if page.done:
             return pages
         after = page.last
 

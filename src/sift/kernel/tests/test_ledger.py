@@ -337,13 +337,9 @@ async def test_the_table_is_left_alone_when_a_database_already_has_it(temp_db: D
     assert [row["name"] for row in columns].count("products") == 1
 
 
-async def test_the_families_are_learned_from_the_registry_once_it_is_full(
-    temp_db: Database,
-) -> None:
-    book = Ledger(temp_db)
-    assert book.family_of("probe") is Family.OTHER
-    book.learn_families(FAMILIES)
-    assert book.family_of("probe") is Family.SCAN
+async def test_a_task_the_registry_gives_no_family_is_other_work(temp_db: Database) -> None:
+    assert Ledger(temp_db).family_of("probe") is Family.OTHER
+    assert Ledger(temp_db, families_of=FAMILIES).family_of("probe") is Family.SCAN
 
 
 async def test_a_run_still_going_has_no_length_and_no_pace(ledger: Ledger) -> None:
@@ -358,7 +354,6 @@ async def test_a_run_still_going_has_no_length_and_no_pace(ledger: Ledger) -> No
     record = await ledger.get(run.id)
     assert record is not None
     assert record.seconds is None
-    assert record.jobs_per_minute is None and record.files_per_minute is None
 
     text = report_text(record)
     assert "took still going" in text
@@ -376,8 +371,8 @@ async def test_a_finished_run_reports_its_pace_in_jobs_and_in_files(ledger: Ledg
     await ledger.settle({}, settings={})
 
     (record,) = await ledger.recent()
-    assert record.jobs_per_minute == pytest.approx(1.0)
-    assert record.files_per_minute == pytest.approx(6.0)
+    assert (record.jobs_done, record.files_total) == (2, 12)
+    assert record.seconds == pytest.approx(120, abs=2)
 
 
 @pytest.mark.parametrize(
@@ -727,17 +722,12 @@ async def test_a_run_before_products_were_kept_answers_by_family_and_is_not_migr
     book.finished("face_scan", duration_ms=5.0, ok=True)
     await book.settle({}, settings={})
 
-    faces = await book.last_run_for(["faces"], Family.IDENTIFY)
-    watermarks = await book.last_run_for(["watermarks"], Family.IDENTIFY)
+    asked = [(["faces"], Family.IDENTIFY), (["watermarks"], Family.IDENTIFY), (["x"], Family.SCAN)]
+    faces, watermarks, nothing = await book.last_runs_for(asked)
     assert faces is not None and faces.made_for == ("faces",)
     assert watermarks is not None and watermarks.id == "01OLDRUN", "the old run, by family"
     assert watermarks.made_for is None, "not migrated"
-    asked = [(["faces"], Family.IDENTIFY), (["watermarks"], Family.IDENTIFY), (["x"], Family.SCAN)]
-    assert [run and run.id for run in await book.last_runs_for(asked)] == [
-        faces.id,
-        "01OLDRUN",
-        None,
-    ]
+    assert nothing is None
     assert await book.last_runs_for([]) == []
 
 
@@ -1284,12 +1274,10 @@ async def test_a_run_has_stopped_for_as_long_as_since_its_last_job_or_its_start(
     ledger: Ledger,
 ) -> None:
     assert ledger.stopped_for(Family.SCAN) is None
-    assert ledger.life(Family.SCAN) is None
     ledger.started("probe")
     _gone(ledger, Family.SCAN, 300)
     stopped = ledger.stopped_for(Family.SCAN)
     assert stopped is not None and stopped >= 300
-    assert (ledger.life(Family.SCAN) or 0) >= 300
     ledger.finished("probe", duration_ms=1000, ok=False)
     assert (ledger.stopped_for(Family.SCAN) or 0) < 1
 

@@ -89,9 +89,9 @@ def test_how_much_audio_the_values_cover() -> None:
 
 
 @pytest.mark.asyncio
-async def test_a_real_file_is_read_whole(tmp_path: Path) -> None:
+async def test_a_real_file_is_read_whole(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     settings = Settings()
-    chromaprint.forget_tool_version()
+    monkeypatch.setattr(chromaprint, "_TOOL", None)
     made = _tone(settings, tmp_path)
     fingerprint = await chromaprint.read_whole_track(made, settings=settings)
 
@@ -122,9 +122,11 @@ async def test_a_file_that_is_not_there_comes_back_empty(tmp_path: Path) -> None
 
 
 @pytest.mark.asyncio
-async def test_the_version_line_is_read_once(tmp_path: Path) -> None:
+async def test_the_version_line_is_read_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     settings = Settings()
-    chromaprint.forget_tool_version()
+    monkeypatch.setattr(chromaprint, "_TOOL", None)
     first = await chromaprint.tool_version(settings)
     assert first.startswith("ffmpeg version")
     broken = Settings(ffmpeg_path=str(tmp_path / "not-a-tool"))
@@ -132,11 +134,12 @@ async def test_the_version_line_is_read_once(tmp_path: Path) -> None:
 
 
 @pytest.mark.asyncio
-async def test_a_tool_that_will_not_answer_its_version_is_still_a_tool(tmp_path: Path) -> None:
-    chromaprint.forget_tool_version()
+async def test_a_tool_that_will_not_answer_its_version_is_still_a_tool(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(chromaprint, "_TOOL", None)
     broken = Settings(ffmpeg_path=str(tmp_path / "not-a-tool"))
     assert await chromaprint.tool_version(broken) == "ffmpeg"
-    chromaprint.forget_tool_version()
 
 
 @pytest.mark.asyncio

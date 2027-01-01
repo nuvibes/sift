@@ -95,7 +95,6 @@ async def test_a_reading_kept_under_an_older_version_is_read_again(
     )
 
     assert await content_store.assets_lacking_probe_rows(10) == [older]
-    assert await content_store.assets_lacking_probe_rows_count() == 1
 
 
 async def test_a_jpeg_photograph_kept_before_the_browser_s_turn_is_looked_at_again(

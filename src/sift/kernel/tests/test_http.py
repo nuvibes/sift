@@ -9,7 +9,6 @@ import pytest
 from sift.kernel.http import (
     SECURE_SESSION_COOKIE_NAME,
     SESSION_COOKIE_NAME,
-    chunk_bytes,
     is_https,
     is_local_request,
     origin_is_allowed,
@@ -100,10 +99,6 @@ async def test_exactly_the_cap_and_one_over_it_are_told_apart() -> None:
 
     assert len(at_the_cap) == 10
     assert len(over_it) == 11
-
-
-def test_how_much_one_read_takes_is_readable_without_reaching_for_a_private_name() -> None:
-    assert chunk_bytes() > 0
 
 
 @pytest.mark.parametrize(

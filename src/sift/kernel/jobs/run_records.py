@@ -85,20 +85,6 @@ class RunRecord:
     def bytes_total(self) -> int:
         return sum(int(one.get("bytes", 0)) for one in self.files.values())
 
-    @property
-    def jobs_per_minute(self) -> float | None:
-        took = self.seconds
-        if took is None or took <= 0 or self.jobs_done <= 0:
-            return None
-        return self.jobs_done * 60 / took
-
-    @property
-    def files_per_minute(self) -> float | None:
-        took = self.seconds
-        if took is None or took <= 0 or self.files_total <= 0:
-            return None
-        return self.files_total * 60 / took
-
 
 def own_part(
     spans: Mapping[str, tuple[int, int]], products: Iterable[str]
@@ -142,12 +128,6 @@ def run_record(row: Row) -> RunRecord:
 
 class RunReads:
     _db: Database
-
-    async def last_run_for(self, products: Sequence[str], family: Family) -> RunRecord | None:
-        row = await self._db.fetch_one(
-            LAST_RUN_FOR_PRODUCTS, (json.dumps(list(products)), family.value)
-        )
-        return None if row is None else run_record(row)
 
     async def last_runs_for(
         self, asks: Sequence[tuple[Sequence[str], Family]]

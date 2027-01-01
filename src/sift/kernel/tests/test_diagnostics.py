@@ -540,7 +540,6 @@ def test_a_collection_s_processor_time_is_set_beside_its_time() -> None:
 
     assert watchdog.collection_cost(10.0, 12.0) == (2.0, 2, 0.5)
     assert watchdog.collection_cost(11.0, 13.0) == (1.0, 2, 0.25)
-    assert watchdog.collection_during(11.0, 13.0) == (1.0, 2)
     assert watchdog.collection_cost(12.0, 13.0) is None
 
 
@@ -739,14 +738,14 @@ def test_a_collection_is_set_beside_the_moments_it_overlapped() -> None:
     clock.now = 10.52
     watchdog.collected("stop", {"generation": 0, "collected": 0, "uncollectable": 0})
 
-    seconds, generation = watchdog.collection_during(10.1, 11.0) or (0.0, -1)
+    seconds, generation, _processor = watchdog.collection_cost(10.1, 11.0) or (0.0, -1, 0.0)
     assert seconds == pytest.approx(0.32)
     assert generation == 2
-    assert watchdog.collection_during(9.0, 10.0) is None
-    assert watchdog.collection_during(10.6, 12.0) is None
+    assert watchdog.collection_cost(9.0, 10.0) is None
+    assert watchdog.collection_cost(10.6, 12.0) is None
     watchdog.collected("stop", {"generation": 1})
     watchdog.collected("other", {})
-    assert watchdog.collection_during(10.6, 12.0) is None
+    assert watchdog.collection_cost(10.6, 12.0) is None
 
 
 async def test_a_collection_that_overlaps_a_hold_is_said_on_its_line(

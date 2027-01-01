@@ -1044,12 +1044,11 @@ async def test_the_next_scheduled_run_is_the_earliest_waiting_and_none_without_o
     job_queue: JobQueue,
 ) -> None:
     noop_handler("tidy_up")
-    assert await job_queue.next_scheduled("tidy_up") is None
+    assert await job_queue.next_scheduled_of(["tidy_up"]) == {}
 
     await job_queue.enqueue("tidy_up", {}, run_after=2_000_000_000)
     await job_queue.enqueue("tidy_up", {}, run_after=1_900_000_000)
 
-    assert await job_queue.next_scheduled("tidy_up") == 1_900_000_000
     noop_handler("sweep_up")
     assert await job_queue.next_scheduled_of(["tidy_up", "sweep_up"]) == {"tidy_up": 1_900_000_000}
     assert await job_queue.next_scheduled_of([]) == {}

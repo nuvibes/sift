@@ -120,10 +120,6 @@ class Estimates:
     def ready_in(self, family: Family) -> float | None:
         return self.throughput(family).ready_in(time.monotonic())
 
-    def life(self, family: Family) -> float | None:
-        run = self._open.get(family)
-        return None if run is None else time.monotonic() - run.began
-
     def stopped_for(self, family: Family) -> float | None:
         run = self._open.get(family)
         if run is None:

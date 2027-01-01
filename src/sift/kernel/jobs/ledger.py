@@ -146,9 +146,6 @@ class Ledger(RunReads, RowsSaid, Estimates):
             return None
         return self._idle_since[family][1]
 
-    def learn_families(self, families: Mapping[str, Family]) -> None:
-        self._families = dict(families)
-
     def learn_tasks(self, products_of_task: Mapping[str, Iterable[str]]) -> None:
         self._task_of = {
             product: task_id for task_id, keys in products_of_task.items() for product in keys

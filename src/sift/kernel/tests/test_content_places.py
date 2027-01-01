@@ -15,11 +15,11 @@ import pytest
 
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.content import (
-    identity,
     identity_arrivals,
     identity_places,
     identity_store,
 )
+from sift.kernel.content import identity_local_copies as local_copies
 from sift.kernel.content.hashing import (
     hash_file,
 )
@@ -398,7 +398,7 @@ def test_the_archive_cache_drops_what_has_not_been_read_and_keeps_what_has(
     wanted.write_bytes(b"x" * 400)
     os.utime(wanted, (1_500_000_000, 1_500_000_000))
 
-    identity._keep_under_budget(cache, 800, wanted)
+    local_copies._drop(cache, local_copies._cached(cache), 800, wanted)
 
     assert wanted.is_file(), "the cap deleted the picture it was called to make room for"
     assert not (cache / "old").exists(), "the oldest was kept and its empty directory with it"
@@ -411,7 +411,7 @@ def test_a_cache_over_budget_with_nothing_it_may_drop_is_left_over_budget(tmp_pa
     wanted.parent.mkdir(parents=True)
     wanted.write_bytes(b"x" * 400)
 
-    identity._keep_under_budget(cache, 100, wanted)
+    local_copies._drop(cache, local_copies._cached(cache), 100, wanted)
 
     assert wanted.is_file()
 
@@ -422,7 +422,7 @@ def test_a_cache_already_inside_its_budget_is_left_alone(tmp_path: Path) -> None
     member.parent.mkdir(parents=True)
     member.write_bytes(b"x" * 10)
 
-    identity._keep_under_budget(cache, 1_000, cache / "nothing")
+    local_copies._drop(cache, local_copies._cached(cache), 1_000, cache / "nothing")
 
     assert member.is_file()
 

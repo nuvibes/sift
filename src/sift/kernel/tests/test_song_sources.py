@@ -17,7 +17,6 @@ from sift.kernel.content.identity import (
     cleaned_song,
     music_provenance,
     seed_music_on,
-    song_and_length,
     songs_of,
     unseed_music_on,
 )
@@ -129,7 +128,7 @@ async def test_a_source_that_breaks_its_own_rule_is_refused(tmp_path: Path) -> N
 
 
 @pytest.mark.asyncio
-async def test_the_songs_a_group_carries_and_one_files_song_and_length(tmp_path: Path) -> None:
+async def test_the_songs_a_group_carries_and_the_length_beside_each(tmp_path: Path) -> None:
     database = await _library(tmp_path)
     try:
         await database.execute(
@@ -138,18 +137,11 @@ async def test_the_songs_a_group_carries_and_one_files_song_and_length(tmp_path:
         await database.execute("UPDATE assets SET music = '   ' WHERE id = 'b'")
         assert await songs_of(database, ["a", "b", "gone"]) == {"a": "Blue - Marla Quist"}
         assert await songs_of(database, []) == {}
-        own = await song_and_length(database, "a")
-        assert own is not None
-        assert (own.music, own.duration_ms) == ("  Blue - Marla Quist ", 190000)
-        bare = await song_and_length(database, "b")
-        assert bare is not None and bare.duration_ms is None
         await database.execute("UPDATE assets SET music = NULL WHERE id = 'b'")
-        cleared = await song_and_length(database, "b")
-        assert cleared is not None and cleared.music is None
-        assert await song_and_length(database, "gone") is None
         page = await songs_and_lengths(database, ["a", "b", "gone", "a"])
         assert sorted(page) == ["a", "b"]
-        assert page["a"] == own and page["b"] == cleared
+        assert (page["a"].music, page["a"].duration_ms) == ("  Blue - Marla Quist ", 190000)
+        assert (page["b"].music, page["b"].duration_ms) == (None, None)
         assert await songs_and_lengths(database, []) == {}
     finally:
         await database.close()

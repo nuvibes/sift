@@ -429,7 +429,8 @@ def test_a_part_written_now_is_never_counted_or_dropped(tmp_path: Path) -> None:
     part.parent.mkdir(parents=True)
     part.write_bytes(b"x" * 1_000)
 
-    identity_local_copies._keep_under_budget(cache, 1, cache / "nothing")
+    held = identity_local_copies._cached(cache)
+    identity_local_copies._drop(cache, held, 1, cache / "nothing")
 
     assert part.is_file()
 

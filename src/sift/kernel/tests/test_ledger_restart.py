@@ -87,7 +87,6 @@ async def test_a_run_with_work_left_when_sift_stopped_was_not_canceled_and_is_no
     (row,) = await again.recent()
     assert row.finished_at is not None and row.interrupted and not row.stopped
     assert await again.last_run(Family.GENERATE) is None
-    assert await again.last_run_for(["pictures"], Family.GENERATE) is None
     assert await again.last_runs_for([(["pictures"], Family.GENERATE)]) == [None]
     (line,) = await _ran(database)
     assert line["interrupted"] is True and line["stopped"] is False

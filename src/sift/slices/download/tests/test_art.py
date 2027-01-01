@@ -566,7 +566,7 @@ async def test_reading_a_picture_stops_at_the_cap_rather_than_at_the_far_end(
         {
             "https://example.test/": _Response(200, page),
             "https://example.test/huge.png": _Response(
-                200, _png(b"x" * (art_mod.MAX_BYTES + http.chunk_bytes()))
+                200, _png(b"x" * (art_mod.MAX_BYTES + http._CHUNK_BYTES))
             ),
         }
     )

@@ -64,14 +64,6 @@ SELECT l.asset_id AS id, l.folder_id AS folder
  WHERE l.folder_id IS NOT NULL
 """
 
-_FILENAMES_IN = """
-SELECT a.original_filename AS name
-  FROM asset_locations l
-  JOIN assets a ON a.id = l.asset_id
- WHERE l.folder_id = ?
-   AND a.original_filename IS NOT NULL
-"""
-
 _FILENAMES_IN_MANY = """
 SELECT l.folder_id AS folder_id, a.original_filename AS name
   FROM asset_locations l
@@ -206,10 +198,6 @@ class TreeReads:
         for row in await self._db.fetch_all(_FOLDERS_HOLDING, (json.dumps(wanted),)):
             found.setdefault(str(row["id"]), set()).add(str(row["folder"]))
         return found
-
-    async def filenames_in(self, folder_id: str) -> list[str]:
-        rows = await self._db.fetch_all(_FILENAMES_IN, (folder_id,))
-        return [str(row["name"]) for row in rows]
 
     async def filenames_by_folder(self, folder_ids: Sequence[str]) -> dict[str, list[str]]:
         found: dict[str, list[str]] = {}

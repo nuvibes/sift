@@ -990,7 +990,6 @@ async def test_a_file_that_cannot_be_fingerprinted_is_not_offered_to_the_pass_ag
         )
 
     assert ingested_video.asset.id not in await content_store.unfingerprinted(10)
-    assert await content_store.unfingerprinted_count() == 0
     assert await content_store.unfingerprinted_among([ingested_video.asset.id]) == set()
 
     await content_store.clear_verdicts(VerdictProduct.FINGERPRINTS)

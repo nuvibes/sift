@@ -16,14 +16,13 @@ from sift.kernel.enrichment import (
     Plan,
     Strategy,
     decide,
-    declared_field_kind,
     enrichable,
     may_create,
     plan,
     strategy_key,
 )
 from sift.kernel.ledger import Actor
-from sift.kernel.records import Kind, Subject
+from sift.kernel.records import Subject
 
 pytestmark = pytest.mark.regression
 
@@ -246,7 +245,6 @@ class TestTheRegistry:
     async def test_it_plans_through_the_writer_that_registered(self) -> None:
         enricher = Enricher()
         enricher.register(_Writer({"name": "Jane"}))
-        assert enricher.can_write(Subject.PERSON)
         made = await enricher.plan_for(
             subject=Subject.PERSON,
             local_id="p",
@@ -259,7 +257,6 @@ class TestTheRegistry:
 
     async def test_a_subject_nothing_can_write_answers_with_nothing(self) -> None:
         enricher = Enricher()
-        assert not enricher.can_write(Subject.TAG)
         assert (
             await enricher.plan_for(
                 subject=Subject.TAG, local_id="t", source_id="b", offered={}, strategies={}
@@ -450,10 +447,6 @@ class TestTheNames:
         keys = enrichable(Subject.PERSON)
         assert "accounts" in keys
         assert "sources" not in keys
-
-    def test_a_kind_can_be_looked_up_by_key(self) -> None:
-        assert declared_field_kind(Subject.PERSON, "accounts") is Kind.ACCOUNTS
-        assert declared_field_kind(Subject.PERSON, "no_such_field") is None
 
 
 class TestWhichRowsMayBeInvented:

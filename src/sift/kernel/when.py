@@ -88,10 +88,6 @@ def day_number(at: float) -> int:
     return (day_of(at) - _EPOCH).days
 
 
-def day_from_number(number: int) -> date:
-    return _EPOCH + timedelta(days=number)
-
-
 def day_start(day: date) -> int:
     return moment_of(datetime.combine(day, clock_time()))
 

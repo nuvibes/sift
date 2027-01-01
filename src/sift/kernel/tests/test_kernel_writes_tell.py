@@ -195,9 +195,9 @@ async def test_a_folder_given_and_taken_back_tells_every_admin(
     folder.mkdir()
     window = told.subscribe(ANOTHER_WINDOW)
 
-    grant = await library_store.grant(folder)
+    await library_store.grant(folder)
     given = window.take(as_admin=True).about
-    await library_store.revoke_grant(grant.id)
+    await library_store.release_unused_grants()
     taken = window.take(as_admin=True).about
 
     assert given == (About.LIBRARY,), "a folder was given and the list of them was not told"

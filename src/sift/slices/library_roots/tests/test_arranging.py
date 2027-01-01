@@ -15,10 +15,12 @@ from sift.kernel.config import Settings
 from sift.kernel.content import LibraryStore, Root, files_in_folders
 from sift.kernel.content import library as library_module
 from sift.kernel.content import schema as content_schema
+from sift.kernel.content.schema import FOLDER_OF_LOCATION
 from sift.kernel.db import Database, IntegrityError
 from sift.kernel.ids import new_id
 from sift.kernel.ledger import Actor
 from sift.kernel.library_write import LibraryWriteRefused, create_directory, move_directory
+from sift.kernel.sql_splice import splice
 from sift.kernel.storage_waits import NOT_ANSWERING
 from sift.kernel.tests.silent_disk import SilentDisk
 from sift.slices.library_roots import jobs, moved_folders
@@ -759,9 +761,15 @@ async def _folder_of(database: Database, location: str) -> str | None:
     return None if row is None else row["folder_id"]
 
 
+_FOLDERLESS = splice(
+    "SELECT COUNT(*) AS n FROM asset_locations WHERE folder_id IS NULL AND {{FOLDER}} IS NOT NULL",
+    FOLDER=FOLDER_OF_LOCATION,
+)
+
+
 async def _folderless(database: Database) -> int:
-    async with database.write() as connection:
-        return await files_in_folders.folderless(connection)
+    (row,) = await database.fetch_all(_FOLDERLESS)
+    return int(row["n"])
 
 
 async def test_a_file_that_comes_back_after_its_folder_was_made_again_is_in_it(

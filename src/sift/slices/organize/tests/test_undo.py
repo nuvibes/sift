@@ -23,6 +23,7 @@ from sift.slices.organize.service import (
     rename_receipt,
 )
 from sift.testing.fixtures import FakeClock
+from sift.testing.library import lose_place
 
 from .conftest import Library
 
@@ -202,7 +203,7 @@ async def test_undoing_a_move_of_a_file_that_has_since_gone_is_refused(
 ) -> None:
     added = await add_file(managed, "clip.mp4")
     done = await organizer.rename(added.asset.id, new_name="holiday.mp4", actor=admin)
-    await content_store.remove_location(added.location.id)
+    await lose_place(content_store._db, added.location.id)
 
     with pytest.raises(
         OrganizeRefused, match=r"That file isn't in your library anymore, so you can't undo this."

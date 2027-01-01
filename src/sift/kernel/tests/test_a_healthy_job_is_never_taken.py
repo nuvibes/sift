@@ -123,7 +123,7 @@ async def test_after_the_computer_slept_the_first_sweep_takes_no_job_a_worker_ho
     assert held is not None and held.state is JobState.RUNNING
     assert lost is not None and lost.state is JobState.QUEUED, "nobody holds this one"
     assert quiet == {held_id}
-    assert await job_queue.heartbeat(held_id, WORKER)
+    assert await job_queue.beat(held_id, WORKER) is not None
     assert await sweep(job_queue, stale_after=120, quiet_before=quiet) == frozenset()
     held = await job_queue.get(held_id)
     assert held is not None and (held.state, held.attempts) == (JobState.RUNNING, 1)

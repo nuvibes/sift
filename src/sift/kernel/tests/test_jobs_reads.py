@@ -782,16 +782,16 @@ async def test_one_tasks_runs_are_not_another_tasks(temp_db: Database) -> None:
         await queue.set_note(job.id, WORKER, f"{job_type} did something")
         await queue.complete(job.id, WORKER)
 
-    runs = await queue.task_runs(["backup_run", "quarantine_prune"])
+    runs = await queue.last_finished_runs(["backup_run", "quarantine_prune"])
 
-    assert [run.runs_total for run in runs["backup_run"]] == [1]
-    assert len(runs["quarantine_prune"]) == 2
-    assert runs["backup_run"][0].note == "backup_run did something"
-    assert runs["backup_run"][0].seconds == 1
+    assert runs["backup_run"].runs_total == 1
+    assert runs["quarantine_prune"].runs_total == 2
+    assert runs["backup_run"].note == "backup_run did something"
+    assert runs["backup_run"].seconds == 1
 
 
 @pytest.mark.integration
-async def test_only_the_newest_few_runs_come_back_and_the_total_says_how_many(
+async def test_the_newest_run_comes_back_and_the_total_says_how_many(
     temp_db: Database,
 ) -> None:
     clock = FakeClock()
@@ -807,14 +807,14 @@ async def test_only_the_newest_few_runs_come_back_and_the_total_says_how_many(
         await queue.set_note(job.id, WORKER, f"run {which}")
         await queue.complete(job.id, WORKER)
 
-    runs = (await queue.task_runs(["quarantine_prune"], most=5))["quarantine_prune"]
+    last = (await queue.last_finished_runs(["quarantine_prune"]))["quarantine_prune"]
 
-    assert [run.note for run in runs] == ["run 6", "run 5", "run 4", "run 3", "run 2"]
-    assert {run.runs_total for run in runs} == {7}
+    assert last.note == "run 6"
+    assert last.runs_total == 7
 
 
 @pytest.mark.integration
-async def test_a_run_still_going_has_no_duration(temp_db: Database) -> None:
+async def test_a_run_still_going_is_not_a_finished_one(temp_db: Database) -> None:
     clock = FakeClock()
     queue = JobQueue(temp_db, clock=clock.now)
     await temp_db.initialize_schema()
@@ -824,12 +824,7 @@ async def test_a_run_still_going_has_no_duration(temp_db: Database) -> None:
     clock.advance(5)
     assert await queue.claim(WORKER) is not None
 
-    (run,) = (await queue.task_runs(["backup_run"]))["backup_run"]
-
-    assert run.state is JobState.RUNNING
-    assert run.finished_at is None
-    assert run.seconds is None
-    assert run.started_at == int(clock.now())
+    assert await queue.last_finished_runs(["backup_run"]) == {}
 
 
 @pytest.mark.integration
@@ -839,13 +834,7 @@ async def test_a_waiting_row_taken_back_is_not_a_run(job_queue: JobQueue) -> Non
     await job_queue.enqueue("backup_run")
     await job_queue.withdraw_waiting("backup_run")
 
-    assert await job_queue.task_runs(["backup_run"]) == {}
-
-
-@pytest.mark.integration
-async def test_a_task_nothing_has_run_is_absent_rather_than_empty(job_queue: JobQueue) -> None:
-    assert await job_queue.task_runs(["backup_run"]) == {}
-    assert await job_queue.task_runs([]) == {}
+    assert await job_queue.last_finished_runs(["backup_run"]) == {}
 
 
 @pytest.mark.integration

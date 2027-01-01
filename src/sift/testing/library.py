@@ -49,6 +49,14 @@ def _write(db_path: Path, statements: list[tuple[str, tuple[object, ...]]]) -> N
     asyncio.run(run())
 
 
+_LOSE_PLACE = "DELETE FROM asset_locations WHERE id = ?"
+
+
+async def lose_place(database: Database, location_id: str) -> None:
+    async with database.write() as connection:
+        await connection.execute(_LOSE_PLACE, (location_id,))
+
+
 _INSERT_GRANT = """
 INSERT INTO browse_grants (id, abs_path, granted_at)
 VALUES (?, ?, 0)

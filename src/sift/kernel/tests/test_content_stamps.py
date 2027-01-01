@@ -108,13 +108,11 @@ async def test_a_file_fingerprinted_by_an_older_generation_is_offered_again(
 
     assert await store.unfingerprinted(10) == []
     assert await store.unfingerprinted_among([asset_id]) == set()
-    assert await store.unfingerprinted_count() == 0
 
     await _set_fingerprint_version(temp_db, asset_id, FINGERPRINT_VERSION - 1)
 
     assert await store.unfingerprinted(10) == [asset_id]
     assert await store.unfingerprinted_among([asset_id]) == {asset_id}
-    assert await store.unfingerprinted_count() == 1
 
 
 async def test_a_picture_built_to_an_older_recipe_is_not_a_picture_this_build_has(
@@ -239,7 +237,6 @@ async def test_the_catch_up_offers_only_files_whose_reading_was_never_kept(
         )
 
     assert await store.assets_lacking_probe_rows(10) == [waiting]
-    assert await store.assets_lacking_probe_rows_count() == 1
 
 
 async def test_the_catch_up_offers_the_oldest_first_and_reads_the_files_as_they_lie(

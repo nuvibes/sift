@@ -461,7 +461,7 @@ class LibraryStore:
         self._db = database
         self._settings = settings
         self._clock = clock
-        self._grant_users: list[tuple[str, GrantUser]] = []
+        self._grant_users: list[GrantUser] = []
 
     def _now(self) -> int:
         return int(self._clock())
@@ -488,21 +488,8 @@ class LibraryStore:
         rows = await self._write_shared(_INSERT_GRANT, (new_id(), str(resolved), self._now()))
         return grant_from_row(rows[0])
 
-    async def revoke_grant(self, grant_id: str) -> Grant | None:
-        if not is_id(grant_id):
-            return None
-        held = [g for g in await self.grants() if g.id == grant_id]
-        if not held:
-            return None
-        inside = Path(held[0].abs_path)
-        for why, path in await self._grant_uses():
-            if overlaps(path, inside):
-                raise LibraryError(why)
-        rows = await self._write_shared(_DELETE_GRANT, (grant_id,))
-        return grant_from_row(rows[0]) if rows else None
-
-    def use_grants_for(self, why: str, user: GrantUser) -> None:
-        self._grant_users.append((why, user))
+    def use_grants_for(self, user: GrantUser) -> None:
+        self._grant_users.append(user)
 
     async def ensure_grant(self, abs_path: Path) -> Grant:
         resolved = await ask_folder(abs_path, partial(resolve_directory, abs_path))
@@ -513,7 +500,7 @@ class LibraryStore:
         return await self.grant(resolved)
 
     async def release_unused_grants(self) -> list[Grant]:
-        uses = [path for _, path in await self._grant_uses()]
+        uses = await self._grant_uses()
         released: list[Grant] = []
         for grant in await self.grants():
             here = Path(grant.abs_path)
@@ -525,17 +512,10 @@ class LibraryStore:
             log.info("library.grants_released", count=len(released))
         return released
 
-    async def _grant_uses(self) -> list[tuple[str, Path]]:
-        uses = [
-            (
-                f"'{root.name}' is a library folder inside that folder. Remove '{root.name}'"
-                " first, then try again.",
-                Path(root.abs_path),
-            )
-            for root in await self.roots()
-        ]
-        for why, user in self._grant_users:
-            uses.extend((why, Path(path)) for path in await user())
+    async def _grant_uses(self) -> list[Path]:
+        uses = [Path(root.abs_path) for root in await self.roots()]
+        for user in self._grant_users:
+            uses.extend(Path(path) for path in await user())
         return uses
 
     async def create_root(

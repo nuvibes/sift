@@ -17,7 +17,6 @@ from sift.kernel.migrations import (
     MigrationError,
     check_allows,
     column_exists,
-    rebuild_in_place,
     table_exists,
     widen_a_check,
 )
@@ -82,50 +81,6 @@ async def test_a_column_is_asked_for_by_name_and_an_absent_table_has_none(
         assert await column_exists(connection, "jobs", "state")
         assert not await column_exists(connection, "jobs", "paused_at")
         assert not await column_exists(connection, "nowhere", "state")
-
-
-_NAMED_BY_A_TRIGGER = (
-    "CREATE TABLE grants (id TEXT PRIMARY KEY, kind TEXT CHECK(kind IN ('a')))",
-    "CREATE TABLE folders (id TEXT PRIMARY KEY)",
-    "CREATE TRIGGER folders_moved AFTER UPDATE ON folders BEGIN"
-    " DELETE FROM grants WHERE id = old.id; END",
-    "INSERT INTO grants (id, kind) VALUES ('g', 'a')",
-)
-
-_WIDER_GRANTS = (
-    "CREATE TABLE grants_rebuilt (id TEXT PRIMARY KEY, kind TEXT CHECK(kind IN ('a','b')))",
-    "INSERT INTO grants_rebuilt (id, kind) SELECT id, kind FROM grants",
-    "DROP TABLE grants",
-    "ALTER TABLE grants_rebuilt RENAME TO grants",
-)
-
-
-async def _legacy_alter_table(temp_db: Database) -> int:
-    async with temp_db.write() as connection:
-        (row,) = await connection.execute_fetchall("PRAGMA legacy_alter_table", ())
-    return int(row[0])
-
-
-async def test_a_table_another_trigger_names_is_rebuilt_and_the_trigger_still_reads_it(
-    temp_db: Database,
-) -> None:
-    async with temp_db.write() as connection:
-        for statement in _NAMED_BY_A_TRIGGER:
-            await connection.execute(statement)
-
-        await rebuild_in_place(connection, _WIDER_GRANTS)
-
-        await connection.execute("INSERT INTO grants (id, kind) VALUES ('h', 'b')")
-        kept = await connection.execute_fetchall("SELECT id FROM grants ORDER BY id")
-    assert [row[0] for row in kept] == ["g", "h"]
-    assert await _legacy_alter_table(temp_db) == 0, "the rename rule was left changed"
-
-
-async def test_a_rebuild_that_fails_puts_the_rename_rule_back(temp_db: Database) -> None:
-    with pytest.raises(Exception, match="no such table"):
-        async with temp_db.write() as connection:
-            await rebuild_in_place(connection, ("DROP TABLE nowhere",))
-    assert await _legacy_alter_table(temp_db) == 0
 
 
 async def test_a_table_is_there_from_when_it_is_made_until_it_is_dropped(temp_db: Database) -> None:

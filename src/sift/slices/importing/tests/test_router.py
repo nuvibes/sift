@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 
 from sift.kernel.access import AssetFilter, Repository, Role, Viewer, Where
 from sift.kernel.config import Settings, get_settings
-from sift.kernel.content import ContentStore, LibraryStore, VerdictProduct
+from sift.kernel.content import ContentStore, Lack, LibraryStore, VerdictProduct
 from sift.kernel.db import Database
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.kernel.ids import new_id
@@ -71,6 +71,9 @@ pytestmark = pytest.mark.anyio
 NOBODY = cast(Viewer, None)
 
 
+_GIVEN_UP_ON = "SELECT asset_id FROM file_verdicts WHERE product = ? AND transient = 0"
+
+
 class _Wall:
     def __init__(self, content: ContentStore) -> None:
         self._content = content
@@ -80,7 +83,8 @@ class _Wall:
         self.asked.append(asset_filter)
         where = asset_filter.where
         assert isinstance(where, Where) and where.key == "left_out"
-        return len(await self._content.verdicted_ids(str(where.values[0])))
+        rows = await self._content._db.fetch_all(_GIVEN_UP_ON, (str(where.values[0]),))
+        return len(rows)
 
 
 def _wall(content: ContentStore) -> Repository:
@@ -1265,7 +1269,7 @@ def test_every_product_names_the_same_files_lacking_by_its_term_and_by_its_page_
     async def compare() -> dict[str, tuple[set[str], set[str]]]:
         every = await seed()
         found: dict[str, tuple[set[str], set[str]]] = {}
-        walked = set((await content.asset_ids_page(limit=1000)).ids)
+        walked = set((await content.lacking_page([Lack("1")], limit=1000)).ids)
         for key in keys:
             page = await lacking_files_page(products, [key], content, after=None)
             checked = await lacking_on_page(products, [key], sorted(walked), content)

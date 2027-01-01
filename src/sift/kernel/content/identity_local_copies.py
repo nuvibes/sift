@@ -374,7 +374,3 @@ def _size_of(path: Path) -> int:
         return os.stat(system_path(path)).st_size
     except OSError:  # pragma: no cover
         return 0
-
-
-def _keep_under_budget(directory: Path, budget: int, keep: Path) -> None:
-    _drop(directory, _cached(directory), budget, keep)

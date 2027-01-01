@@ -105,10 +105,6 @@ class HardwareReport:
         card = self._working_card
         return card.vram_bytes if card else None
 
-    @property
-    def gpu_transcode(self) -> bool:
-        return bool(self.transcode_encoders)
-
     def as_dict(self) -> dict[str, Any]:
         return {
             "cpu_count": self.cpu_count,

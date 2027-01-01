@@ -73,11 +73,6 @@ async def tool_version(settings: Settings) -> str:
     return _TOOL
 
 
-def forget_tool_version() -> None:
-    global _TOOL
-    _TOOL = None
-
-
 def args(source: Path, into: Path, *, settings: Settings) -> list[str]:
     return [
         settings.ffmpeg_path,

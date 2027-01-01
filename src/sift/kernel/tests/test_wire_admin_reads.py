@@ -9,7 +9,7 @@ import pytest
 
 import sift.kernel.records  # noqa: F401
 from sift.kernel.records_registry import admins_only_keys
-from sift.kernel.wire import AdminNote, ReaderRecord, Wire, admin_reads, reading_as_admin
+from sift.kernel.wire import AdminNote, ReaderRecord, Wire, reading_as_admin
 
 pytestmark = pytest.mark.unit
 
@@ -30,13 +30,11 @@ def _sent(**fields: Any) -> dict[str, Any]:
 
 
 def test_outside_a_request_nobody_reads_as_an_admin() -> None:
-    assert admin_reads() is False
     assert _sent(details="kept back")["details"] is None
 
 
 def test_a_details_text_goes_to_an_admin_and_as_null_to_anybody_else() -> None:
     reading_as_admin(True)
-    assert admin_reads() is True
     assert _sent(details="seen")["details"] == "seen"
     reading_as_admin(False)
     assert _sent(details="seen")["details"] is None

@@ -44,8 +44,6 @@ SELECT a.id, {{PRESENT}} AS present, a.probed_at IS NOT NULL AS probed,
 
 _REFUSING = "SELECT DISTINCT product FROM file_verdicts WHERE transient = 0"
 
-_VERDICTED_IDS = "SELECT asset_id FROM file_verdicts WHERE product = ? AND transient = 0"
-
 _CLEAR_VERDICTS = "DELETE FROM file_verdicts WHERE product = ?"
 
 _OFFER_THE_EMPTY_AGAIN = """
@@ -122,10 +120,6 @@ class Verdicts(StoreCore):
             verdict = _verdict_from_row(row)
             found.setdefault(verdict.asset_id, []).append(verdict)
         return found
-
-    async def verdicted_ids(self, product: VerdictProduct | str) -> set[str]:
-        rows = await self._db.fetch_all(_VERDICTED_IDS, (str(product),))
-        return {str(row["asset_id"]) for row in rows}
 
     async def products_given_up_on(self) -> set[str]:
         return {str(row["product"]) for row in await self._db.fetch_all(_REFUSING, ())}

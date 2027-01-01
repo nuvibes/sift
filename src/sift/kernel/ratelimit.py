@@ -132,6 +132,3 @@ class HostRateLimiter:
             return
         cur = self._current.get(host, base)
         self._current[host] = min(base * self._max_factor, max(cur, base) * _INTERVAL_GROWTH)
-
-    def set_jitter(self, frac: float) -> None:
-        self._jitter_frac = max(0.0, frac)

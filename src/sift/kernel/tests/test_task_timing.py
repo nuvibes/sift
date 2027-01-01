@@ -708,8 +708,8 @@ async def test_the_prune_keeps_the_schedules_last_run_behind_a_newer_press(
     while await queue.prune_settled():
         pass
 
-    runs = await queue.task_runs(["tidy_up"], most=5)
-    assert [run.runs_total for run in runs["tidy_up"]][:1] == [2]
+    last = await queue.last_finished_runs(["tidy_up"])
+    assert last["tidy_up"].runs_total == 2
     own = await queue.last_finished_runs(["tidy_up"], started_by="schedule")
     pressed = await queue.last_finished_runs(["tidy_up"], started_by="press")
     assert own["tidy_up"].id != pressed["tidy_up"].id

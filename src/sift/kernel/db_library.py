@@ -50,10 +50,6 @@ def library_database(target: Path) -> Path:
     return target / DATABASE_FILENAME
 
 
-def inspect_library(data_dir: Path) -> LibraryReport:
-    return inspect_database(data_dir / DATABASE_FILENAME)
-
-
 def inspect_database(database: Path) -> LibraryReport:
     expected = {name: one.version for name, one in registered_components().items()}
     if not database.exists():
@@ -115,10 +111,6 @@ def _read_only_uri(database: Path) -> str:
         # quirk: Python's as_uri writes a share or extended path with a server name in it, which SQLite refuses
         return f"file:{quote(whole, safe='')}?mode=ro"
     return f"{database.absolute().as_uri()}?mode=ro"
-
-
-def copy_library_aside(data_dir: Path, *, now: float | None = None) -> Path:
-    return copy_database_aside(data_dir / DATABASE_FILENAME, now=now)
 
 
 def copy_database_aside(database: Path, *, now: float | None = None) -> Path:

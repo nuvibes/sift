@@ -69,16 +69,13 @@ def test_what_is_not_a_readable_head_takes_no_turn() -> None:
         assert jpeg_turn.turns(head) == (1, 1)
 
 
-def test_the_copy_keeps_the_first_block_alone(tmp_path: Path) -> None:
+def test_the_copy_keeps_the_first_block_alone() -> None:
     data = _jpeg(_exif(6), _XMP, _exif(1))
     copy = jpeg_turn.as_the_browser_reads(data)
     assert copy == _jpeg(_exif(6), _XMP)
     assert jpeg_turn.turns(copy) == (6, 6)
-    apart, together = tmp_path / "apart.jpg", tmp_path / "together.jpg"
-    apart.write_bytes(data)
-    together.write_bytes(copy)
-    assert jpeg_turn.drawn_apart(apart)
-    assert not jpeg_turn.drawn_apart(together)
+    assert jpeg_turn.drawn_apart_in(data)
+    assert not jpeg_turn.drawn_apart_in(copy)
 
 
 async def _a_photograph(store: ContentStore, mime: str = "image/jpeg") -> Asset:

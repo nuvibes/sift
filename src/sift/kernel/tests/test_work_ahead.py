@@ -634,7 +634,7 @@ async def test_what_is_waiting_is_split_by_media_kind_where_a_counter_can_say() 
     ahead.register_kinds("preview", split)
     ahead.register_kinds("sprite", broken)
 
-    assert await ahead.waiting_by_kind() == {"preview": {"video": 40, "gif": 3}}
+    assert (await ahead.counted()).by_kind == {"preview": {"video": 40, "gif": 3}}
 
 
 async def test_kinds_counted_together_say_what_is_on_its_way_and_what_waits_for_a_run() -> None:

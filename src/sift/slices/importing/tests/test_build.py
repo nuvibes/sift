@@ -1373,7 +1373,7 @@ async def test_a_run_over_some_folders_counts_and_walks_only_them_on_every_page(
 
 
 async def _every_file(content: ContentStore) -> list[str]:
-    return (await content.asset_ids_page(limit=50)).ids
+    return (await content.lacking_page([Lack("1")], limit=50)).ids
 
 
 async def test_the_next_night_start_is_tonight_before_it_and_tomorrow_after_it(

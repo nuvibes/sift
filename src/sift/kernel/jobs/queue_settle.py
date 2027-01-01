@@ -653,9 +653,6 @@ class Settling(HandOffs):
         a_pause = stop in (PAUSED_FOR_BENCHMARK, PAUSED_WITH_ITS_KIND)
         return Beat(stop=STOP_TO_PAUSE if a_pause else str(stop))
 
-    async def heartbeat(self, job_id: str, worker_id: str) -> bool:
-        return await self.beat(job_id, worker_id) is not None
-
     async def set_progress(
         self, job_id: str, worker_id: str, fraction: float, *, note: str | None = None
     ) -> bool:

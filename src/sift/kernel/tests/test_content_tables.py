@@ -486,7 +486,6 @@ async def test_everything_read_and_missing_a_fingerprint_is_offered_to_the_backf
     assert unread.id not in offered, "a file nobody has read is being fingerprinted"
     assert refused not in offered, "a file the pass has given up on is offered to it again"
     assert gone.id not in offered, "a file with no copy to read is offered to the pass"
-    assert await store.unfingerprinted_count() == 3
     assert await store.unfingerprinted_among(
         [waiting, picture, done, broken, shot, refused, blinked, unread.id, gone.id, "nobody"]
     ) == {waiting, picture, blinked}
@@ -860,26 +859,6 @@ async def test_the_naming_facts_say_what_a_template_can_name_and_skip_unknown_fi
         "QH-0042",
     )
     assert (facts[loose]["creator"], facts[loose]["site"]) == (None, None)
-
-
-async def test_every_file_a_product_gave_up_on_can_be_listed_in_one_go(
-    content_store: ContentStore,
-) -> None:
-    store = content_store
-    one = await _read_video(store, "one")
-    other = await _read_video(store, "other")
-    third = await _read_video(store, "third")
-    await store.record_verdict(one, VerdictProduct.FACES, code="no_frame", reason="No frame.")
-    await store.record_verdict(third, VerdictProduct.FACES, code="no_frame", reason="No frame.")
-    await store.record_verdict(
-        other, VerdictProduct.FACES, code="share_away", reason="Away.", transient=True
-    )
-    await store.record_verdict(
-        other, VerdictProduct.THUMBNAILS, code="no_frame", reason="No frame."
-    )
-
-    assert await store.verdicted_ids(VerdictProduct.FACES) == {one, third}
-    assert await store.verdicted_ids(VerdictProduct.MEANING) == set()
 
 
 async def test_a_file_a_feature_gave_up_on_is_not_lacking_what_it_cannot_have(

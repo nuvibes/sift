@@ -1426,10 +1426,6 @@ class TestANoOnAWholeUsername:
         assert len(await temp_db.fetch_all(_RECEIPTS)) == before
 
 
-async def test_a_folder_nobody_filed_has_no_filenames_to_suggest_from(store: Store) -> None:
-    assert await store.filenames_in("01HNOSUCHFOLDER00000000000") == []
-
-
 async def test_a_file_filed_by_somebody_else_while_the_pass_ran_keeps_that_filing(
     recording: SuggestionService,
     temp_db: Database,

@@ -432,7 +432,7 @@ async def test_a_worker_cannot_finish_a_job_that_was_taken_from_it(job_queue: Jo
     assert await job_queue.complete(job_id, WORKER) is False
     assert await job_queue.fail(job_id, WORKER, "late") is None
     assert await job_queue.block(job_id, WORKER, "late") is False
-    assert await job_queue.heartbeat(job_id, WORKER) is False
+    assert await job_queue.beat(job_id, WORKER) is None
     assert await job_queue.set_progress(job_id, WORKER, 0.5) is False
 
     job = await job_queue.get(job_id)
@@ -453,7 +453,7 @@ async def test_the_owning_worker_heartbeats_and_reports_progress(job_queue: JobQ
     job_id = await job_queue.enqueue(noop_handler())
     await job_queue.claim(WORKER)
 
-    assert await job_queue.heartbeat(job_id, WORKER) is True
+    assert await job_queue.beat(job_id, WORKER) is not None
     assert await job_queue.set_progress(job_id, WORKER, 0.25) is True
 
     job = await job_queue.get(job_id)
@@ -842,7 +842,7 @@ async def test_the_watchdog_leaves_a_job_that_is_merely_slow(temp_db: Database) 
     await queue.claim(WORKER)
 
     clock.advance(60)
-    await queue.heartbeat(job_id, WORKER)
+    await queue.beat(job_id, WORKER)
     clock.advance(60)
     await sweep(queue, stale_after=120)
 

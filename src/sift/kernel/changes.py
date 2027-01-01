@@ -321,10 +321,6 @@ def listens(bus: ChangeBus | None) -> None:
     _LISTENER = bus
 
 
-def current_mark() -> str | None:
-    return None if _LISTENER is None else _LISTENER.mark
-
-
 def mark_for(user_id: str, *, admin: bool) -> str | None:
     return None if _LISTENER is None else _LISTENER.mark_for(user_id, admin=admin)
 

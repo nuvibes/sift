@@ -76,17 +76,6 @@ class Summary:
         return self.band is not Band.RECORD
 
 
-@dataclass(frozen=True, slots=True)
-class Receipt:
-    id: str
-    queue: str
-    title: str
-    detail: str
-    decided_at: int
-    reversible: bool = True
-    preview: tuple[Preview, ...] = ()
-
-
 class Recorder(Protocol):
     async def record_on(
         self,

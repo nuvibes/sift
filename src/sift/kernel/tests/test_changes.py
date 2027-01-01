@@ -214,18 +214,9 @@ async def test_a_change_with_nobody_listening_is_harmless(database: Database) ->
         announce(_guest(), About.LIBRARY)
 
 
-def test_the_current_mark_is_the_listening_bus_s_mark(bus: ChangeBus) -> None:
-    assert changes.current_mark() == bus.mark
-
-    bus.publish(_guest(), About.LIBRARY)
-
-    assert changes.current_mark() == bus.mark
-
-
 def test_with_nobody_listening_there_is_no_mark_at_all() -> None:
     changes.listens(None)
 
-    assert changes.current_mark() is None
     assert changes.mark_of({About.LIBRARY}) is None
 
 

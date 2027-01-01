@@ -903,7 +903,7 @@ SERVER_WIDE_BESIDE_A_VIEWER: dict[str, str] = {
     ),
 }
 
-_MARKS = re.compile(r"\b(current_mark|mark_of)\b")
+_MARKS = re.compile(r"\bmark_of\b")
 
 
 def _source_modules() -> Iterator[tuple[str, str]]:

@@ -235,9 +235,6 @@ class Store:
     async def assets_present_under(self, folder_id: str) -> list[str]:
         return await self._tree.assets_present_under(folder_id)
 
-    async def filenames_in(self, folder_id: str) -> list[str]:
-        return await self._tree.filenames_in(folder_id)
-
     async def filenames_by_folder(self, folder_ids: Sequence[str]) -> dict[str, list[str]]:
         return await self._tree.filenames_by_folder(folder_ids)
 

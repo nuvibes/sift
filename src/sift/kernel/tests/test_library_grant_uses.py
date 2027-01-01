@@ -10,7 +10,6 @@ from structlog.testing import capture_logs
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.content import LibraryStore, RootOverlap
 from sift.kernel.content import library as library_module
-from sift.kernel.content.library import LibraryError
 from sift.kernel.ledger import Actor
 from sift.testing.logs import uncached_log
 
@@ -65,7 +64,7 @@ async def test_a_folder_another_library_still_uses_is_kept(
     assert [Path(grant.abs_path) for grant in await library_store.grants()] == [media.resolve()]
 
 
-async def test_a_registered_use_keeps_its_folder_and_says_why(
+async def test_a_registered_use_keeps_its_folder(
     library_store: LibraryStore, tmp_path: Path
 ) -> None:
     backups = tmp_path / "backups"
@@ -75,11 +74,10 @@ async def test_a_registered_use_keeps_its_folder_and_says_why(
     async def backup_folder() -> list[Path]:
         return [backups.resolve()]
 
-    library_store.use_grants_for("Backups are saved in that folder.", backup_folder)
+    library_store.use_grants_for(backup_folder)
 
     assert await library_store.release_unused_grants() == []
-    with pytest.raises(LibraryError, match="Backups are saved"):
-        await library_store.revoke_grant(grant.id)
+    assert [one.id for one in await library_store.grants()] == [grant.id]
 
 
 async def test_a_folder_nothing_uses_is_given_back(

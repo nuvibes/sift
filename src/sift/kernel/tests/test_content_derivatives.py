@@ -24,6 +24,7 @@ from sift.kernel.content.hashing import (
 from sift.kernel.content.identity import (
     ContentStore,
     DerivativeKind,
+    Lack,
     VerdictProduct,
     check_rel_path,
     derivative_relpath,
@@ -508,7 +509,7 @@ async def _taken_in(
     return taken
 
 
-async def test_a_pass_over_the_library_walks_the_files_read_oldest_first_a_page_at_a_time(
+async def test_a_pass_over_the_library_walks_the_files_read_a_page_at_a_time(
     content_store: ContentStore, library_root: LibraryRoot, settings: Any
 ) -> None:
     store = content_store
@@ -521,34 +522,37 @@ async def test_a_pass_over_the_library_walks_the_files_read_oldest_first_a_page_
     for taken in (third, first, second):
         await store.record_probe(taken.asset.id, width=16, height=16, duration_ms=1)
 
-    page = await store.asset_ids_page(limit=2)
+    everything = [Lack("1")]
+    page = await store.lacking_page(everything, limit=2)
     assert page.ids == [first.asset.id, second.asset.id]
-    assert (await store.asset_ids_page(after=page.last, limit=2)).ids == [third.asset.id]
-    assert unread.asset.id not in (await store.asset_ids_page(limit=10)).ids
+    rest = await store.lacking_page(everything, after=page.last, limit=2)
+    assert (rest.ids, rest.done) == ([third.asset.id], True)
+    assert unread.asset.id not in (await store.lacking_page(everything, limit=10)).ids
 
 
 async def test_a_walk_by_key_neither_skips_nor_repeats_while_files_are_read_and_lost_behind_it(
     content_store: ContentStore, library_root: LibraryRoot, settings: Any
 ) -> None:
     store = content_store
+    early = await _taken_in(store, library_root, settings, "accepted.jpg", "zero.jpg", added_at=0)
     first = await _taken_in(store, library_root, settings, "accepted.mp4", "one.mp4", added_at=1)
     second = await _taken_in(store, library_root, settings, "accepted.mkv", "two.mkv", added_at=2)
     third = await _taken_in(
         store, library_root, settings, "accepted.webm", "three.webm", added_at=3
     )
     fourth = await _taken_in(store, library_root, settings, "accepted.mov", "four.mov", added_at=4)
-    early = await _taken_in(store, library_root, settings, "accepted.jpg", "zero.jpg", added_at=0)
     for taken in (first, second, third, fourth):
         await store.record_probe(taken.asset.id, width=16, height=16, duration_ms=1)
 
-    page = await store.asset_ids_page(limit=2)
+    everything = [Lack("1")]
+    page = await store.lacking_page(everything, limit=2)
     assert page.ids == [first.asset.id, second.asset.id]
     await store.record_probe(early.asset.id, width=16, height=16, duration_ms=None)
     await store.mark_missing(first.location.id)
 
-    rest = await store.asset_ids_page(after=page.last, limit=2)
+    rest = await store.lacking_page(everything, after=page.last, limit=2)
     assert rest.ids == [third.asset.id, fourth.asset.id]
-    assert (await store.asset_ids_page(after=rest.last, limit=2)).ids == []
+    assert (await store.lacking_page(everything, after=rest.last, limit=2)).ids == []
 
 
 async def test_the_files_never_read_come_back_oldest_first_and_only_where_a_copy_can_be_read(

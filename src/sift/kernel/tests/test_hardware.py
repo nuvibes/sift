@@ -97,7 +97,6 @@ async def test_a_cpu_only_machine_reports_no_acceleration(monkeypatch: pytest.Mo
     report = await _probe_with(monkeypatch, nvidia=False, render=False, amd_compute=False)
 
     assert report.transcode_encoders == ()
-    assert report.gpu_transcode is False
     assert report.cuda is False
     assert report.rocm is False
 
@@ -143,7 +142,7 @@ async def test_requesting_cuda_without_a_gpu_warns_but_continues(
 
     assert isinstance(report, HardwareReport)
     assert report.cuda is False
-    assert report.gpu_transcode is False
+    assert report.transcode_encoders == ()
     assert report.worker_concurrency >= 1
 
 

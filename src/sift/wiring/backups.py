@@ -31,11 +31,7 @@ async def build_backup(
         on_restored=lambda: open_front_door(app, hub),
     )
     provide(app, backup.SERVICE, service)
-    store.library.use_grants_for(
-        "Sift saves backups in that folder. Choose another backup folder first, then"
-        " remove this one.",
-        service.folders_in_use,
-    )
+    store.library.use_grants_for(service.folders_in_use)
     hub.check_with(backup.FOLDER_KEY, service.folder_refusal)
     backup.register_handlers(service=service, queue=queue)
 

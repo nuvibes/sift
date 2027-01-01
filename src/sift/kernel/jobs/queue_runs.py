@@ -53,7 +53,6 @@ def _task_runs() -> str:
     return _TASK_RUNS
 
 
-_A_RUN_IS: tuple[str, ...] = ("running", "done", "failed", "canceled")
 _A_RUN_ENDED: tuple[str, ...] = ("done", "failed", "canceled")
 
 ANYONE = "anyone"
@@ -66,14 +65,13 @@ def _task_runs_from(rows: Sequence[Row]) -> dict[str, list[TaskRun]]:
     runs: dict[str, list[TaskRun]] = {}
     for row in rows:
         began = row["started_at"]
-        going = row["state"] == "running"
         runs.setdefault(str(row["type"]), []).append(
             TaskRun(
                 id=str(row["id"]),
                 started_at=None if began is None else int(began),
-                finished_at=None if going else int(row["ended_at"]),
+                finished_at=int(row["ended_at"]),
                 state=JobState(row["state"]),
-                note=None if going else (row["said"] or None),
+                note=row["said"] or None,
                 runs_total=int(row["runs"]),
                 error=(row["error"] or None) if row["state"] == "failed" else None,
                 ending=Ending(row["ending"]) if row["ending"] and row["state"] == "done" else None,
@@ -83,22 +81,6 @@ def _task_runs_from(rows: Sequence[Row]) -> dict[str, list[TaskRun]]:
 
 
 class TaskRuns(QueueCore):
-    async def task_runs(
-        self, job_types: Sequence[str], *, most: int = 5
-    ) -> dict[str, list[TaskRun]]:
-        if not job_types:
-            return {}
-        rows = await self._db.fetch_all(
-            _task_runs(),
-            {
-                "types": json.dumps(list(job_types)),
-                "states": json.dumps(list(_A_RUN_IS)),
-                "most": most,
-                "started_by": ANYONE,
-            },
-        )
-        return _task_runs_from(rows)
-
     async def last_finished_runs(
         self,
         job_types: Sequence[str],

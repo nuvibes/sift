@@ -30,7 +30,6 @@ from sift.kernel.jobs.schedules import (
     register_schedule,
     registered_schedules,
     scheduled_job_types,
-    shown_schedules,
     when_key,
 )
 from sift.kernel.settings_registry import get_registered, get_removed, get_retired
@@ -211,7 +210,6 @@ def test_upkeep_nobody_times_is_on_no_pane_and_still_has_its_when() -> None:
         "unplayed-copies",
         "update-check",
     }
-    assert not unshown & set(shown_schedules())
     for task_id in unshown:
         assert get_registered(when_key(task_id)) is not None, task_id
 

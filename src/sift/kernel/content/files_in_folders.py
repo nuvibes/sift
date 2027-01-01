@@ -25,11 +25,6 @@ SELECT json_group_array(name) FROM sqlite_master
  WHERE type = 'trigger' AND name IN (SELECT value FROM json_each(?))
 """
 
-_FOLDERLESS = splice(
-    "SELECT COUNT(*) FROM asset_locations WHERE folder_id IS NULL AND {{FOLDER}} IS NOT NULL",
-    FOLDER=FOLDER_OF_LOCATION,
-)
-
 _FOLDERLESS_PAGE = """
 SELECT rowid FROM asset_locations
  WHERE folder_id IS NULL AND rowid > ?
@@ -52,11 +47,6 @@ _RELINK = splice(
 
 RELINK_FIRST_PAGE = 50
 RELINK_MOST = 2000
-
-
-async def folderless(connection: Connection) -> int:
-    rows = list(await connection.execute_fetchall(_FOLDERLESS))
-    return int(rows[0][0])
 
 
 async def keep_files_in_their_folders(connection: Connection) -> None:

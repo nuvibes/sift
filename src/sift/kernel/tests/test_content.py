@@ -56,6 +56,7 @@ from sift.kernel.tests.content_helpers import (
     write_eight_mebibytes,
 )
 from sift.testing.fixtures import FakeClock, LibraryRoot
+from sift.testing.library import lose_place
 
 
 @pytest.mark.regression
@@ -766,19 +767,13 @@ async def test_removing_a_location_leaves_the_asset_and_everything_else_alone(
     )
     assert len(await content_store.locations(kept.asset.id)) == 2
 
-    assert await content_store.remove_location(kept.location.id) is True
+    await lose_place(content_store._db, kept.location.id)
 
     assert await content_store.get(kept.asset.id) is not None
     assert [location.rel_path for location in await content_store.locations(kept.asset.id)] == [
         "two.mp4"
     ]
     assert await content_store.remove_asset_if_unplaced(kept.asset.id) is False
-
-
-async def test_removing_a_location_that_is_not_there_is_not_an_error(
-    content_store: ContentStore,
-) -> None:
-    assert await content_store.remove_location(new_id()) is False
 
 
 async def test_forgetting_a_selection_of_copies_ends_only_the_files_with_none_left(
@@ -965,7 +960,7 @@ async def test_the_last_location_going_is_what_ends_an_asset(
         checked(target, settings), root_id=library_root.id, rel_path="only.mp4"
     )
 
-    await content_store.remove_location(result.location.id)
+    await lose_place(content_store._db, result.location.id)
     assert await content_store.get(result.asset.id) is not None
 
     assert await content_store.remove_asset_if_unplaced(result.asset.id) is True
@@ -987,7 +982,7 @@ async def test_an_asset_with_no_location_is_reported_as_stranded(
         root_id=library_root.id,
         rel_path="gone.jpg",
     )
-    await content_store.remove_location(stranded.location.id)
+    await lose_place(content_store._db, stranded.location.id)
 
     ids = await content_store.stranded_asset_ids(int(time.time()))
 
@@ -1003,7 +998,7 @@ async def test_a_record_whose_folder_just_went_is_left_alone_and_a_place_again_e
         root_id=library_root.id,
         rel_path="back.jpg",
     )
-    await content_store.remove_location(placed.location.id)
+    await lose_place(content_store._db, placed.location.id)
     await content_store._db.execute(
         "UPDATE assets SET stranded_at = ? WHERE id = ?", (1_000, placed.asset.id)
     )

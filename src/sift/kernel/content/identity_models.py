@@ -213,15 +213,6 @@ class Reach(StrEnum):
     OPEN = "open"
 
 
-PageKey = tuple[int, str]
-
-
-@dataclass(frozen=True, slots=True)
-class LibraryPage:
-    ids: list[str]
-    last: PageKey | None
-
-
 @dataclass(frozen=True, slots=True)
 class Lack:
     condition: str

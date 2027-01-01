@@ -99,7 +99,3 @@ async def read_capped(stream: object, limit: int) -> bytes:
         if len(buffer) >= limit:
             break
     return bytes(buffer[:limit])
-
-
-def chunk_bytes() -> int:
-    return _CHUNK_BYTES

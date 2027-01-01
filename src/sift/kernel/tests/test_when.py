@@ -16,6 +16,8 @@ from sift.kernel.jobs.quiet_hours import WHEN_WORK, due_at, is_open, next_clock_
 
 LATE_EVENING = int(datetime.fromisoformat("2026-09-16T03:30:00+00:00").timestamp())
 
+_EVENING_DAY = (date(2026, 9, 15) - date(1970, 1, 1)).days
+
 NEW_YORK = "EST5EDT"
 TOKYO = "JST-9"
 
@@ -38,7 +40,7 @@ def test_the_statement_here_is_the_clocks_own_expression() -> None:
 def test_a_moment_at_half_past_eleven_is_on_that_evenings_day(machine_zone: SetZone) -> None:
     machine_zone(NEW_YORK)
     assert when.day_of(LATE_EVENING) == date(2026, 9, 15)
-    assert when.day_from_number(when.day_number(LATE_EVENING)) == date(2026, 9, 15)
+    assert when.day_number(LATE_EVENING) == _EVENING_DAY
     assert when.stamp(LATE_EVENING, "%Y-%m-%d %H:%M %z") == "2026-09-15 23:30 -0400"
 
     machine_zone(TOKYO)
@@ -65,7 +67,7 @@ def test_sql_groups_a_moment_under_the_same_day_python_does(machine_zone: SetZon
         for at in (LATE_EVENING, LATE_EVENING + 1800, LATE_EVENING - 86_400, 1_700_000_000):
             assert _sql_day(at) == when.day_number(at), (zone, at)
     machine_zone(NEW_YORK)
-    assert when.day_from_number(_sql_day(LATE_EVENING)) == date(2026, 9, 15)
+    assert _sql_day(LATE_EVENING) == _EVENING_DAY
 
 
 def test_a_day_runs_from_the_machines_midnight_to_the_next(machine_zone: SetZone) -> None:

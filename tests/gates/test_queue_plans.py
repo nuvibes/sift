@@ -70,7 +70,6 @@ NAMED = (
     "_EXCLUSIVE_HELD",
     "_BURST_START",
     "_TASK_RUNS",
-    "_NEXT_SCHEDULED",
 )
 
 

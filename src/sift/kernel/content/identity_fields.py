@@ -293,8 +293,6 @@ _SONGS_OF = (
     "SELECT id, music FROM assets WHERE id IN (?*) AND music IS NOT NULL AND TRIM(music) <> ''"
 )
 
-_SONG_AND_LENGTH = "SELECT music, duration_ms FROM assets WHERE id = ?"
-
 _SONGS_AND_LENGTHS = "SELECT id, music, duration_ms FROM assets WHERE id IN (?*)"
 
 _SONGS_AT_ONCE = 500
@@ -312,11 +310,6 @@ async def songs_of(database: Database, asset_ids: Sequence[str]) -> dict[str, st
 class SongAndLength:
     music: str | None
     duration_ms: int | None
-
-
-async def song_and_length(database: Database, asset_id: str) -> SongAndLength | None:
-    row = await database.fetch_one(_SONG_AND_LENGTH, (asset_id,))
-    return None if row is None else _song_and_length(row)
 
 
 async def songs_and_lengths(

@@ -22,7 +22,6 @@ EXPECTED_SEAMS = {
     "FaceEvidenceSeam",
     "FilingSeam",
     "ForgetGoneSeam",
-    "InferenceSeam",
     "LibraryWriteSeam",
     "PackSourceSeam",
     "PlaybackCacheSeam",

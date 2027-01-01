@@ -22,9 +22,7 @@ from sift.kernel.db import (
     VERDICT_UNREADABLE,
     adopt_database,
     copy_database_aside,
-    copy_library_aside,
     inspect_database,
-    inspect_library,
     library_database,
     registered_components,
 )
@@ -62,7 +60,7 @@ def _current() -> dict[str, int]:
 
 
 def test_a_folder_with_no_database_is_empty_rather_than_a_refusal(tmp_path: Path) -> None:
-    report = inspect_library(tmp_path)
+    report = inspect_database(tmp_path / DATABASE_FILENAME)
     assert report.verdict == VERDICT_EMPTY
     assert report.on_disk == {}
     assert report.database == tmp_path / DATABASE_FILENAME
@@ -70,14 +68,14 @@ def test_a_folder_with_no_database_is_empty_rather_than_a_refusal(tmp_path: Path
 
 def test_a_library_at_this_builds_versions_is_current(tmp_path: Path) -> None:
     _library(tmp_path, _current())
-    assert inspect_library(tmp_path).verdict == VERDICT_CURRENT
+    assert inspect_database(tmp_path / DATABASE_FILENAME).verdict == VERDICT_CURRENT
 
 
 def test_one_component_behind_is_older(tmp_path: Path) -> None:
     versions = _current()
     behind = wind_one_back(versions)
     _library(tmp_path, versions)
-    report = inspect_library(tmp_path)
+    report = inspect_database(tmp_path / DATABASE_FILENAME)
     assert report.verdict == VERDICT_OLDER
     assert report.on_disk[behind] == versions[behind]
     assert report.expected[behind] == _current()[behind]
@@ -87,26 +85,26 @@ def test_one_component_ahead_is_newer_even_while_every_other_is_behind(tmp_path:
     versions = {name: 1 for name in _current()}
     versions["catalog"] = _current()["catalog"] + 1
     _library(tmp_path, versions)
-    assert inspect_library(tmp_path).verdict == VERDICT_NEWER
+    assert inspect_database(tmp_path / DATABASE_FILENAME).verdict == VERDICT_NEWER
 
 
 def test_a_component_this_build_has_never_heard_of_is_newer(tmp_path: Path) -> None:
     versions = _current()
     versions["a-feature-from-later"] = 1
     _library(tmp_path, versions)
-    assert inspect_library(tmp_path).verdict == VERDICT_NEWER
+    assert inspect_database(tmp_path / DATABASE_FILENAME).verdict == VERDICT_NEWER
 
 
 def test_a_database_that_never_reached_its_first_migration_is_empty(tmp_path: Path) -> None:
     tmp_path.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(tmp_path / DATABASE_FILENAME)
     connection.close()
-    assert inspect_library(tmp_path).verdict == VERDICT_EMPTY
+    assert inspect_database(tmp_path / DATABASE_FILENAME).verdict == VERDICT_EMPTY
 
 
 def test_a_version_table_with_no_rows_is_empty(tmp_path: Path) -> None:
     _library(tmp_path, {})
-    assert inspect_library(tmp_path).verdict == VERDICT_EMPTY
+    assert inspect_database(tmp_path / DATABASE_FILENAME).verdict == VERDICT_EMPTY
 
 
 def test_a_database_that_cannot_be_opened_is_unreadable_and_says_why(
@@ -118,7 +116,7 @@ def test_a_database_that_cannot_be_opened_is_unreadable_and_says_why(
         raise sqlite3.OperationalError("unable to open database file")
 
     monkeypatch.setattr(sqlite3, "connect", refuse)
-    report = inspect_library(tmp_path)
+    report = inspect_database(tmp_path / DATABASE_FILENAME)
     assert report.verdict == VERDICT_UNREADABLE
     assert report.error == "unable to open database file"
     assert report.detail == ""
@@ -126,7 +124,7 @@ def test_a_database_that_cannot_be_opened_is_unreadable_and_says_why(
 
 def test_a_file_that_is_not_a_database_is_unreadable_and_says_why(tmp_path: Path) -> None:
     (tmp_path / DATABASE_FILENAME).write_bytes(b"this is somebody's holiday photo")
-    report = inspect_library(tmp_path)
+    report = inspect_database(tmp_path / DATABASE_FILENAME)
     assert report.verdict == VERDICT_UNREADABLE
     assert report.error != ""
     assert report.detail == ""
@@ -134,7 +132,7 @@ def test_a_file_that_is_not_a_database_is_unreadable_and_says_why(tmp_path: Path
 
 def test_reading_a_library_leaves_no_write_ahead_log_behind(tmp_path: Path) -> None:
     _library(tmp_path, _current())
-    inspect_library(tmp_path)
+    inspect_database(tmp_path / DATABASE_FILENAME)
     assert not (tmp_path / f"{DATABASE_FILENAME}-wal").exists()
     assert not (tmp_path / f"{DATABASE_FILENAME}-shm").exists()
 
@@ -152,7 +150,7 @@ def test_reading_a_library_opens_every_connection_read_only(
         return made
 
     monkeypatch.setattr(sqlite3, "connect", watched)
-    inspect_library(tmp_path)
+    inspect_database(tmp_path / DATABASE_FILENAME)
     assert opened
     assert all(uri and target.endswith("?mode=ro") for target, uri in opened), opened
 
@@ -165,7 +163,7 @@ def test_the_snapshot_carries_rows_that_are_still_in_the_side_file(tmp_path: Pat
         live.execute("CREATE TABLE kept (word TEXT)")
         live.execute("INSERT INTO kept (word) VALUES ('sanderling')")
         live.commit()
-        snapshot = copy_library_aside(tmp_path)
+        snapshot = copy_database_aside(tmp_path / DATABASE_FILENAME)
     finally:
         live.close()
 
@@ -178,15 +176,15 @@ def test_the_snapshot_carries_rows_that_are_still_in_the_side_file(tmp_path: Pat
 
 def test_a_second_snapshot_never_lands_on_the_first(tmp_path: Path) -> None:
     _library(tmp_path, _current())
-    first = copy_library_aside(tmp_path, now=1_700_000_000.0)
-    second = copy_library_aside(tmp_path, now=1_700_000_000.0)
+    first = copy_database_aside(tmp_path / DATABASE_FILENAME, now=1_700_000_000.0)
+    second = copy_database_aside(tmp_path / DATABASE_FILENAME, now=1_700_000_000.0)
     assert first != second
     assert first.exists() and second.exists()
 
 
 def test_the_snapshot_is_named_so_restore_will_take_it(tmp_path: Path) -> None:
     _library(tmp_path, _current())
-    assert copy_library_aside(tmp_path).name.endswith(".sqlite3")
+    assert copy_database_aside(tmp_path / DATABASE_FILENAME).name.endswith(".sqlite3")
 
 
 class Said:
@@ -316,7 +314,7 @@ def test_adopting_copies_the_file_in_and_leaves_the_chosen_one_exactly_as_it_was
     made = adopt_database(loose, library)
 
     assert made == library / DATABASE_FILENAME
-    assert inspect_library(library).verdict == VERDICT_CURRENT
+    assert inspect_database(library / DATABASE_FILENAME).verdict == VERDICT_CURRENT
     assert loose.read_bytes() == before
     assert sorted(one.name for one in tmp_path.iterdir()) == ["given", "given.sqlite3", "made"]
 

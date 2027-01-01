@@ -98,11 +98,6 @@ async def test_many_folders_read_together_answer_as_each_read_alone(
     }
 
 
-async def test_the_filenames_in_one_folder_are_the_ones_sitting_in_it(tree: TreeReads) -> None:
-    assert sorted(await tree.filenames_in("f-shoot")) == ["001.jpg", "002.jpg"]
-    assert await tree.filenames_in("f-top") == []
-
-
 async def test_several_folders_filenames_come_back_in_one_read(tree: TreeReads) -> None:
     found = await tree.filenames_by_folder(["f-shoot", "f-cuts", "f-top"])
 

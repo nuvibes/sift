@@ -379,29 +379,3 @@ def get_settings() -> Settings:
             f"{_explain(exc)}\n\n"
             "These come from your .env file, or from the environment Sift was started in."
         ) from exc
-
-
-_ENV_REDACTED = "[redacted]"
-_SECRET_ENV_MARKERS = (
-    "KEY",
-    "SECRET",
-    "TOKEN",
-    "PASSWORD",
-    "PASSWD",
-    "PWD",
-    "CREDENTIAL",
-    "PASSPHRASE",
-)
-
-
-def _is_secret_env_name(name: str) -> bool:
-    upper = name.upper()
-    return any(marker in upper for marker in _SECRET_ENV_MARKERS)
-
-
-def describe_environment() -> dict[str, str]:
-    return {
-        k: (_ENV_REDACTED if _is_secret_env_name(k) else v)
-        for k, v in sorted(os.environ.items())
-        if k.startswith("SIFT_")
-    }

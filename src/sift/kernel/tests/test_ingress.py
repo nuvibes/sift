@@ -28,7 +28,6 @@ from sift.kernel.ingress import (
     Origin,
     Reason,
     detect,
-    unguarded_ingress,
     verify_decodable,
     verify_format,
     verify_ingress,
@@ -38,6 +37,7 @@ from sift.kernel.log import REDACTED, configure_logging, hashed
 from sift.kernel.subprocess import SubprocessError
 from sift.testing.denied_formats import SAMPLES, make_sample
 from sift.testing.eventually import EVENTUALLY_SECONDS
+from sift.testing.ingress_gate import unguarded_ingress
 from sift.testing.tools import stand_in_tool
 
 FIXTURES = Path(__file__).parent / "fixtures" / "ingress"

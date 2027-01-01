@@ -20,7 +20,6 @@ from sift.kernel.config import (
     ConfigError,
     Settings,
     _explain,
-    describe_environment,
     ensure_directories,
     get_settings,
     libraries_folder,
@@ -29,20 +28,6 @@ from sift.kernel.config import (
 )
 
 pytestmark = pytest.mark.unit
-
-
-def test_describe_environment_masks_secret_shaped_names(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("SIFT_DATA_DIR", "/data")
-    monkeypatch.setenv("SIFT_API_TOKEN", "supersecretvalue")
-    monkeypatch.setenv("SIFT_ADMIN_PASSWORD", "hunter2")
-
-    described = describe_environment()
-
-    assert described["SIFT_DATA_DIR"] == "/data"
-    assert described["SIFT_API_TOKEN"] == "[redacted]"
-    assert described["SIFT_ADMIN_PASSWORD"] == "[redacted]"
-    assert "supersecretvalue" not in str(described)
-    assert "hunter2" not in str(described)
 
 
 def _settings(tmp_path: Path, **overrides: object) -> Settings:

@@ -24,7 +24,7 @@ from sift.kernel.ml import child as ml_child
 from sift.kernel.ml import runtime, session, steps, worker
 from sift.kernel.ml.child import ChildRunner, ChildStopped, receive, send
 from sift.kernel.ml.runtime import DeviceUnavailable, Runner, StepFailed
-from sift.kernel.ml.steps import Step, StepPool, picture_file, picture_frame
+from sift.kernel.ml.steps import Step, StepPool, picture_frame
 from sift.kernel.ml.weights import WeightError, WeightStore
 from sift.kernel.tests.test_child import _example_model, machine
 from sift.testing.eventually import EVENTUALLY_SECONDS, HELD_SECONDS, until
@@ -56,17 +56,12 @@ def frame() -> np.ndarray:
 
 
 @pytest.mark.integration
-def test_a_pooled_step_runs_in_another_process_and_sees_the_frame_once(
-    pool: StepPool, tmp_path: Path
-) -> None:
+def test_a_pooled_step_runs_in_another_process_and_sees_the_frame_once(pool: StepPool) -> None:
     answer = pool.run(WHERE, picture_frame(frame()), {"layout": [["top", 0, 1]]})
     assert answer["pid"] != os.getpid(), "the step ran in the backend's own process"
     np.testing.assert_array_equal(answer["seen"], frame())
     assert answer["params"] == {"layout": [["top", 0, 1]]}
 
-    still = tmp_path / "still.txt"
-    still.write_text("pixels")
-    assert pool.run(WHERE, picture_file(still), {})["seen"] == "pixels"
     assert pool.run(WHERE, None, {})["seen"] is None
     assert pool.running() == 1
 
@@ -487,12 +482,6 @@ def test_a_step_run_here_fails_as_it_would_in_a_worker(monkeypatch: pytest.Monke
         steps.run_here(Step(PROBE, "not_a_function"), None, {})
     assert absent.value.kind == "TypeError"
     assert steps.run_here(WHERE, None, {})["pid"] == os.getpid()
-
-
-def test_a_step_run_here_reads_a_picture_named_by_its_file(tmp_path: Path) -> None:
-    still = tmp_path / "still.raw"
-    still.write_text("pixels")
-    assert steps.run_here(WHERE, picture_file(still), {})["seen"] == "pixels"
 
 
 def test_arrays_in_a_list_are_mapped_for_the_step_and_copied_out_with_its_answer() -> None:

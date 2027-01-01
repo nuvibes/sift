@@ -150,9 +150,6 @@ class WorkAhead:
             sized=counted.unread.sized,
         )
 
-    async def waiting_by_kind(self) -> dict[str, dict[str, int]]:
-        return (await self.counted()).by_kind
-
     async def waiting(self) -> dict[str, int]:
         return (await self.counted()).waiting
 

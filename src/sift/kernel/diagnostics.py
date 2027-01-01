@@ -140,10 +140,6 @@ class LoopWatchdog:
             self._collections.append((self._collecting, now, info.get("generation", 0), spent))
             self._collecting = None
 
-    def collection_during(self, since: float, until: float) -> tuple[float, int] | None:
-        cost = self.collection_cost(since, until)
-        return None if cost is None else (cost[0], cost[1])
-
     def collection_cost(self, since: float, until: float) -> tuple[float, int, float] | None:
         seconds = 0.0
         processor = 0.0

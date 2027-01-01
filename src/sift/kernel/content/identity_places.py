@@ -462,13 +462,6 @@ class Places(LocalCopies):
                 return []
         return others
 
-    async def remove_location(self, location_id: str) -> bool:
-        rows = await self._write_moving_files(_DELETE_LOCATION, (location_id,))
-        if not rows:
-            return False
-        log.info("content.location_removed", location_id=location_id)
-        return True
-
     async def remove_asset_if_unplaced(self, asset_id: str) -> bool:
         row = await self._db.fetch_one(_COUNT_LOCATIONS, (asset_id,))
         if sole_row(row)["remaining"] != 0:

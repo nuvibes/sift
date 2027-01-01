@@ -275,10 +275,6 @@ def registered_schedules() -> dict[str, ScheduledTask]:
     return dict(_REGISTRY)
 
 
-def shown_schedules() -> dict[str, ScheduledTask]:
-    return {task_id: task for task_id, task in _REGISTRY.items() if task.shown}
-
-
 def get_schedule(task_id: str) -> ScheduledTask | None:
     return _REGISTRY.get(task_id)
 

@@ -109,7 +109,6 @@ from sift.kernel.jobs.queue_reads import (
     _LIVE_TOPS,
     _NEWEST_OF_TYPE,
     _NEXT_DUE,
-    _NEXT_SCHEDULED,
     _NEXT_SCHEDULED_OF,
     _OUTSTANDING,
     _PARKED_UNTIL_UNLOCKED,
@@ -175,7 +174,6 @@ from sift.kernel.jobs.queue_rows import (
 )
 from sift.kernel.jobs.queue_runs import (
     _A_RUN_ENDED,
-    _A_RUN_IS,
     _STARTED_BY,
     _TASK_RUNS,
     ANYONE,
@@ -240,7 +238,6 @@ __all__ = [
     "_ASKED_RUNNING",
     "_ASK_TO_PAUSE",
     "_A_RUN_ENDED",
-    "_A_RUN_IS",
     "_BLOCK",
     "_BURST_START",
     "_CALL_OFF_THE_HEAD",
@@ -294,7 +291,6 @@ __all__ = [
     "_NAME_REQUESTER",
     "_NEWEST_OF_TYPE",
     "_NEXT_DUE",
-    "_NEXT_SCHEDULED",
     "_NEXT_SCHEDULED_OF",
     "_OUTSTANDING",
     "_PAGE",

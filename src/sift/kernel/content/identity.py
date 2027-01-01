@@ -27,11 +27,9 @@ from sift.kernel.content.identity_fields import (
     cleaned_song,
     music_provenance,
     seed_music_on,
-    song_and_length,
     songs_of,
     unseed_music_on,
 )
-from sift.kernel.content.identity_local_copies import _keep_under_budget
 from sift.kernel.content.identity_models import (
     PROBE_VERSION,
     PROBE_VERSION_NOT_A_JPEG,
@@ -89,7 +87,6 @@ __all__ = [
     "Verdict",
     "VerdictProduct",
     "Within",
-    "_keep_under_budget",
     "_lacking_statement",
     "_term_params",
     "asset_from_row",
@@ -105,7 +102,6 @@ __all__ = [
     "params_key",
     "picture_verdict",
     "seed_music_on",
-    "song_and_length",
     "songs_of",
     "unseed_music_on",
     "wanted_by_both",

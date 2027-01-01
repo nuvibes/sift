@@ -157,10 +157,8 @@ def test_the_interval_relaxes_only_after_the_clean_streak_and_only_above_base() 
     assert "h" not in unseen._current
 
 
-def test_set_jitter_clamps_a_negative_to_zero() -> None:
-    lim = HostRateLimiter(jitter_frac=0.3)
-    lim.set_jitter(-1.0)
-    assert lim._jitter_frac == 0.0
+def test_a_negative_jitter_is_none() -> None:
+    assert HostRateLimiter(jitter_frac=-1.0)._jitter_frac == 0.0
 
 
 def test_the_process_limiter_paces_the_free_middleman_apis() -> None:

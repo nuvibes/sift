@@ -30,10 +30,6 @@ def reading_as_admin(admin: bool) -> None:
     _ADMIN_READS.set(admin)
 
 
-def admin_reads() -> bool:
-    return _ADMIN_READS.get()
-
-
 def _for_admins(value: str | None) -> str | None:
     return value if _ADMIN_READS.get() else None
 

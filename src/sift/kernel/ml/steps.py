@@ -13,7 +13,6 @@ import subprocess
 import threading
 import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from pathlib import Path
 from typing import IO, Any, Protocol
 
 import numpy as np
@@ -21,7 +20,6 @@ import numpy as np
 from sift.kernel import foreground, long_lived
 from sift.kernel.background_group import GROUP
 from sift.kernel.log import get_logger, level_name, note_step_wait, redacts_personal
-from sift.kernel.long_paths import tool_path
 from sift.kernel.ml import shared
 from sift.kernel.ml.child import (
     ChildStopped,
@@ -53,7 +51,6 @@ __all__ = [
     "STEP_TIMEOUT_SECONDS",
     "Infer",
     "Picture",
-    "PictureFile",
     "PictureFrame",
     "SharedArray",
     "SharedBlock",
@@ -62,7 +59,6 @@ __all__ = [
     "StepPool",
     "claim",
     "perform",
-    "picture_file",
     "picture_frame",
     "place",
     "pool_size",
@@ -112,20 +108,11 @@ class Infer(Protocol):
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
-class PictureFile:
-    path: Path
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
 class PictureFrame:
     array: np.ndarray
 
 
-Picture = PictureFile | PictureFrame | SharedBlock | None
-
-
-def picture_file(path: Path | str) -> PictureFile:
-    return PictureFile(Path(path))
+Picture = PictureFrame | SharedBlock | None
 
 
 def picture_frame(array: np.ndarray) -> PictureFrame:
@@ -136,9 +123,6 @@ def picture_frame(array: np.ndarray) -> PictureFrame:
 def placed(picture: Picture) -> Iterator[dict[str, Any] | None]:
     if picture is None:
         yield None
-        return
-    if isinstance(picture, PictureFile):
-        yield {"file": tool_path(picture.path)}
         return
     if isinstance(picture, SharedBlock):
         yield _wire(picture.described)
@@ -213,8 +197,6 @@ def perform(
     try:
         if wire is None:
             picture: Any = None
-        elif "file" in wire:
-            picture = Path(str(wire["file"]))
         else:
             described = SharedArray(str(wire["shared"]), str(wire["dtype"]), tuple(wire["shape"]))
             picture = _mapped(described, held)

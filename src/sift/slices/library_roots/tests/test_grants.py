@@ -103,30 +103,7 @@ async def test_the_parent_of_one_already_handed_over_is_refused(
         await library_store.grant(tmp_path / "media")
 
 
-async def test_a_folder_can_be_taken_back(library_store: LibraryStore, tmp_path: Path) -> None:
-    media = tmp_path / "media"
-    media.mkdir()
-    grant = await library_store.grant(media)
-
-    removed = await library_store.revoke_grant(grant.id)
-
-    assert removed is not None
-    assert await library_store.grants() == []
-
-
-async def test_taking_back_something_never_given_answers_nothing(
-    library_store: LibraryStore,
-) -> None:
-    assert await library_store.revoke_grant("01KZQ438X8BDCHMA0ZKPPM9SEH") is None
-
-
-async def test_a_made_up_identifier_is_refused_before_the_query(
-    library_store: LibraryStore,
-) -> None:
-    assert await library_store.revoke_grant("../../etc") is None
-
-
-async def test_a_folder_holding_a_library_cannot_be_taken_back(
+async def test_a_folder_holding_a_library_is_not_given_back(
     library_store: LibraryStore, tmp_path: Path
 ) -> None:
     media = tmp_path / "media"
@@ -134,13 +111,11 @@ async def test_a_folder_holding_a_library_cannot_be_taken_back(
     grant = await library_store.grant(media)
     await library_store.create_root(name="clips", abs_path=media / "clips")
 
-    with pytest.raises(LibraryError) as refusal:
-        await library_store.revoke_grant(grant.id)
-
-    assert "clips" in str(refusal.value)
+    assert await library_store.release_unused_grants() == []
+    assert [one.id for one in await library_store.grants()] == [grant.id]
 
 
-async def test_the_library_being_the_granted_folder_itself_also_refuses(
+async def test_the_library_being_the_granted_folder_itself_also_keeps_it(
     library_store: LibraryStore, tmp_path: Path
 ) -> None:
     media = tmp_path / "media"
@@ -148,8 +123,8 @@ async def test_the_library_being_the_granted_folder_itself_also_refuses(
     grant = await library_store.grant(media)
     await library_store.create_root(name="media", abs_path=media)
 
-    with pytest.raises(LibraryError):
-        await library_store.revoke_grant(grant.id)
+    assert await library_store.release_unused_grants() == []
+    assert [one.id for one in await library_store.grants()] == [grant.id]
 
 
 @pytest.fixture
@@ -284,10 +259,7 @@ async def test_a_grant_holding_no_library_is_given_back(
     await library_store.create_root(name="Elsewhere", abs_path=elsewhere)
     given = await library_store.grant(granted)
 
-    taken = await library_store.revoke_grant(given.id)
-
-    assert taken is not None
-    assert taken.id == given.id
+    assert [one.id for one in await library_store.release_unused_grants()] == [given.id]
     assert await library_store.grants() == []
 
 
