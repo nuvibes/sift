@@ -8,6 +8,7 @@ import os
 import subprocess
 import sys
 import threading
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -15,7 +16,7 @@ import pytest
 from structlog.testing import capture_logs
 
 from sift.kernel import file_holders
-from sift.kernel.file_holders import Holder, described, who_holds
+from sift.kernel.file_holders import Holder, described, started_at, who_holds
 from sift.testing.eventually import EVENTUALLY_SECONDS, until
 
 pytestmark = pytest.mark.unit
@@ -227,3 +228,21 @@ def test_a_holder_is_ours_only_through_parents_older_than_it(
 
 def test_this_process_is_its_own_holder() -> None:
     assert file_holders._descends_from_us(os.getpid(), None)
+
+
+@on_windows
+def test_a_process_says_when_it_started() -> None:
+    before = datetime.now(UTC)
+    child = subprocess.Popen([sys.executable, "-c", "input()"], stdin=subprocess.PIPE)
+    try:
+        started = started_at(child.pid)
+    finally:
+        child.communicate()
+    # Windows' process clock ticks every sixteenth of a second or so.
+    assert started is not None
+    assert before - timedelta(seconds=1) <= started <= datetime.now(UTC) + timedelta(seconds=1)
+
+
+def test_a_process_windows_will_not_open_has_no_start(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(file_holders, "_facts", lambda _pid: None)
+    assert started_at(4) is None

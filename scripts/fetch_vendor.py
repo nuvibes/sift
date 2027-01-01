@@ -12,6 +12,7 @@ Usage:  python scripts/fetch_vendor.py [--verify-only | --build-missing [--wheel
 from __future__ import annotations
 
 import argparse
+import asyncio
 import contextlib
 import fnmatch
 import hashlib
@@ -30,6 +31,7 @@ import zipfile
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from sift.kernel.file_holders import started_at, who_holds
 from sift.slices.download.sources.tuning import JS_RUNTIME
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -234,7 +236,7 @@ def clear_leftovers() -> None:
 def refuse_while_in_use(*, checking_only: bool) -> None:
     """Stop before anything is replaced while a program in vendor/ is running: Windows will not
     open one for writing, and a fetch stopped part way leaves a mixture of two releases."""
-    held: list[str] = []
+    held: list[Path] = []
     programs = [] if checking_only else sorted(VENDOR.rglob("*"))
     for path in programs:
         if path.suffix.lower() not in (".exe", ".dll", ".pyd") or not path.is_file():
@@ -243,12 +245,23 @@ def refuse_while_in_use(*, checking_only: bool) -> None:
             with path.open("r+b"):
                 pass
         except OSError:
-            held.append(path.relative_to(VENDOR).as_posix())
+            held.append(path)
     if held:
         raise SystemExit(
-            f"\n  in use, so nothing was changed: {', '.join(held[:5])}\n"
-            "  Stop every Sift running from this folder, then fetch again.\n"
+            "\n  in use, so nothing was changed:\n"
+            + "".join(f"    {_shown(path)}: {_held_by(path)}\n" for path in held[:5])
+            + "  Stop every program running from this folder, then fetch again.\n"
         )
+
+
+def _held_by(path: Path) -> str:
+    """Each program holding a file, by name and process id, and when it started."""
+    found = []
+    for one in asyncio.run(who_holds(path)) or ():
+        started = started_at(one.pid)
+        since = f", started {started.astimezone():%Y-%m-%d %H:%M}" if started else ""
+        found.append(f"{one.program} (process {one.pid}{since})")
+    return "; ".join(found) or "Windows does not say by what"
 
 
 def unpack(archive: Path, mapping: dict[str, str]) -> None:

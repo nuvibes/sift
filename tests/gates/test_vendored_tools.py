@@ -17,7 +17,9 @@ import io
 import json
 import os
 import re
+import shutil
 import ssl
+import subprocess
 import sys
 import zipfile
 from email.message import Message
@@ -1448,6 +1450,33 @@ def test_a_fetch_refuses_before_changing_anything_while_a_program_is_in_use(
     with pytest.raises(SystemExit, match=r"bin/avcodec-61\.dll"):
         fetcher.refuse_while_in_use(checking_only=False)
     fetcher.refuse_while_in_use(checking_only=True)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows holds a running program's file")
+def test_a_refused_fetch_names_the_program_that_runs_from_another_copys_folder(
+    fetcher: ModuleType, tmp_path: Path
+) -> None:
+    """Every copy of the source reaches one vendor folder by a link of its own, and a program can
+    be left there started and never run."""
+    import _winapi
+
+    bin_folder = tmp_path / "vendor" / "bin"
+    bin_folder.mkdir(parents=True)
+    shutil.copyfile(Path(os.environ["SYSTEMROOT"], "System32", "ping.exe"), bin_folder / "tool.exe")
+    _winapi.CreateJunction(str(tmp_path / "vendor"), str(tmp_path / "linked"))
+    suspended = 0x4
+    left = subprocess.Popen(
+        [tmp_path / "linked" / "bin" / "tool.exe"], creationflags=suspended, stdout=subprocess.PIPE
+    )
+    try:
+        when = r"20\d\d-\d\d-\d\d \d\d:\d\d"
+        named = rf"bin/tool\.exe: tool\.exe \(process {left.pid}, started {when}\)"
+        with pytest.raises(SystemExit, match=named):
+            fetcher.refuse_while_in_use(checking_only=False)
+    finally:
+        left.kill()
+        left.communicate()
+        os.rmdir(tmp_path / "linked")
 
 
 def test_a_fetch_goes_ahead_when_no_program_is_in_use(fetcher: ModuleType, tmp_path: Path) -> None:

@@ -16,6 +16,7 @@ import sys
 import threading
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -30,6 +31,8 @@ _WINDOWS = sys.platform == "win32"
 HOLDERS_LIMIT_SECONDS = 2.0
 
 _ERROR_MORE_DATA = 234
+#: A FILETIME counts tenths of a microsecond from 1601; this many seconds of it come before 1970.
+_TICKS_A_SECOND, _BEFORE_1970 = 10_000_000, 11_644_473_600
 _PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 #: `CCH_RM_SESSION_KEY`, and the most holders read in one answer.
 _SESSION_KEY_CHARS = 32
@@ -207,6 +210,14 @@ def _ask(path: Path) -> list[Holder]:
     finally:
         rm.RmEndSession(session)
     return [_holder(int(one.Process.dwProcessId), str(one.strAppName)) for one in listed]
+
+
+def started_at(pid: int) -> datetime | None:
+    """When a process started, or None when Windows does not say. Windows only."""
+    facts = _facts(pid)
+    if facts is None or not facts[1]:
+        return None
+    return datetime.fromtimestamp(facts[1] / _TICKS_A_SECOND - _BEFORE_1970, UTC)
 
 
 def _holder(pid: int, app_name: str) -> Holder:
