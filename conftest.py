@@ -20,6 +20,7 @@ import pytest
 pytest_plugins = [
     "sift.kernel.db_memory_counter",
     "sift.testing.own_folders",
+    "sift.testing.own_children",
     "sift.testing.leaving_the_machine",
     "sift.testing.fixtures",
     "sift.testing.prepared_library",
