@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import re
 import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 
-import sift.main  # noqa: F401
+import sift.main
 from sift.kernel.db import Database
+from sift.kernel.sql_splice import splice
 
 pytestmark = pytest.mark.gate
 
@@ -147,3 +150,167 @@ def test_a_program_past_the_limit_is_refused_by_name() -> None:
         assert found == [f"{fire}: VIEWs and/or subqueries nested too deep"]
     else:
         assert found == []
+
+
+_TRIGGERS = "SELECT name, tbl_name, sql FROM sqlite_schema WHERE type = 'trigger' ORDER BY name"
+_EVENT = re.compile(
+    r"\b(BEFORE|AFTER|INSTEAD\s+OF)\s+(INSERT|DELETE|UPDATE)(?:\s+OF\s+(.*?))?\s+ON\b",
+    re.I | re.S,
+)
+_TAKES_THE_FIRST = re.compile(
+    r"\b(?:(?:INSERT|UPDATE)\s+OR\s+(?:IGNORE|REPLACE)|REPLACE)\s+(?:INTO\s+)?\"?(\w+)", re.I
+)
+_IGNORED_UPDATE = re.compile(r"\bUPDATE\s+OR\s+IGNORE\s+\"?(\w+)", re.I)
+
+
+def _triggers(connection: sqlite3.Connection) -> Iterator[tuple[str, str, re.Match[str], str, str]]:
+    for name, table, sql in connection.execute(_TRIGGERS).fetchall():
+        head, body = re.split(r"\bBEGIN\b", str(sql), maxsplit=1)
+        event = _EVENT.search(head)
+        assert event is not None, f"{name} names no event this can read"
+        yield str(name), str(table), event, head[event.end() :], body
+
+
+def _keys(connection: sqlite3.Connection, table: str) -> set[str]:
+    columns = "SELECT name FROM pragma_table_info(?) WHERE pk > 0"
+    unique = (
+        "SELECT c.name FROM pragma_index_list(?) AS i, pragma_index_info(i.name) AS c"
+        ' WHERE i."unique" = 1'
+    )
+    return {str(row[0]) for sql in (columns, unique) for row in connection.execute(sql, (table,))}
+
+
+def undone_by_an_ignored_row(connection: sqlite3.Connection, ignored: set[str]) -> list[str]:
+    found = []
+    for name, table, event, when, body in _triggers(connection):
+        timing, verb, columns = event[1].upper(), event[2].upper(), event[3]
+        if (
+            timing != "BEFORE"
+            or verb == "DELETE"
+            or not re.search(r"\bDELETE\s+FROM\b", body, re.I)
+        ):
+            continue
+        if re.search(rf'\bNOT\s+EXISTS\s*\(\s*SELECT\s+1\s+FROM\s+"?{table}"?\s', when, re.I):
+            continue
+        written = {one.strip(' "\n') for one in (columns or "").split(",")}
+        by_its_own_columns = columns is None or bool(written & _keys(connection, table))
+        if verb == "INSERT" or by_its_own_columns or table in ignored:
+            found.append(name)
+    return found
+
+
+def breaks_under_a_key_action(connection: sqlite3.Connection) -> list[str]:
+    acts = (
+        "SELECT 1 FROM pragma_foreign_key_list(?) WHERE on_delete IN ('SET NULL', 'SET DEFAULT')"
+        " OR on_update NOT IN ('NO ACTION', 'RESTRICT')"
+    )
+    found = []
+    for name, table, event, _when, body in _triggers(connection):
+        if event[2].upper() != "UPDATE" or not connection.execute(acts, (table,)).fetchone():
+            continue
+        for write in _TAKES_THE_FIRST.finditer(body):
+            emptied = rf'\bDELETE\s+FROM\s+"?{write[1]}\b'
+            if not re.search(emptied, body[: write.start()], re.I):
+                found.append(f"{name}: {write[0]}")
+    return found
+
+
+async def test_no_trigger_counts_a_row_that_is_then_ignored(tmp_path: Path) -> None:
+    ignored = {
+        table
+        for path in Path(sift.main.__file__).parent.rglob("*.py")
+        if "tests" not in path.parts
+        for table in _IGNORED_UPDATE.findall(path.read_text(encoding="utf-8"))
+    }
+    connection = sqlite3.connect(await _new_library(tmp_path))
+    try:
+        found = undone_by_an_ignored_row(connection, ignored)
+    finally:
+        connection.close()
+    assert ignored, "no statement updates a table OR IGNORE, so this looks at too little"
+    assert not found, (
+        "SQLite fires a BEFORE trigger for a row it then ignores as a duplicate, and no AFTER "
+        "trigger puts back what was taken off. Give each of these a WHEN that asks NOT EXISTS of "
+        f"its own table for every key of the row: {found}"
+    )
+
+
+async def test_no_trigger_under_a_key_action_counts_on_or_ignore(tmp_path: Path) -> None:
+    connection = sqlite3.connect(await _new_library(tmp_path))
+    try:
+        found = breaks_under_a_key_action(connection)
+    finally:
+        connection.close()
+    assert not found, (
+        "a trigger fired by ON DELETE SET NULL runs its OR IGNORE and OR REPLACE as ABORT, so the "
+        "delete of the parent fails on the first duplicate. Write ON CONFLICT DO NOTHING or "
+        f"ON CONFLICT DO UPDATE, which a key action leaves alone: {found}"
+    )
+
+
+_COUNTED = """
+CREATE TABLE things (id TEXT PRIMARY KEY, name TEXT UNIQUE, size INTEGER);
+CREATE TABLE owed (id TEXT PRIMARY KEY);
+CREATE TRIGGER planted BEFORE {{EVENT}} ON things {{WHEN}} BEGIN DELETE FROM owed; END;
+"""
+_NOT_THERE = "WHEN NOT EXISTS (SELECT 1 FROM things WHERE id = NEW.id)"
+
+
+@pytest.mark.parametrize(
+    ("event", "when", "ignored", "found"),
+    [
+        ("INSERT", "", set(), ["planted"]),
+        ("INSERT", "WHEN NEW.size > 0", set(), ["planted"]),
+        ("INSERT", _NOT_THERE, set(), []),
+        ("UPDATE", "", set(), ["planted"]),
+        ("UPDATE OF name", "", set(), ["planted"]),
+        ("UPDATE OF size", "", set(), []),
+        ("UPDATE OF size", "", {"things"}, ["planted"]),
+        ("DELETE", "", {"things"}, []),
+    ],
+)
+def test_a_trigger_an_ignored_row_sets_off_is_found(
+    event: str, when: str, ignored: set[str], found: list[str]
+) -> None:
+    connection = sqlite3.connect(":memory:")
+    try:
+        connection.executescript(splice(_COUNTED, EVENT=event, WHEN=when))
+        assert undone_by_an_ignored_row(connection, ignored) == found
+    finally:
+        connection.close()
+
+
+_PARENT_GOES = """
+PRAGMA foreign_keys = ON;
+CREATE TABLE parents (id INTEGER PRIMARY KEY);
+CREATE TABLE things (id INTEGER PRIMARY KEY, kind TEXT, parent INTEGER REFERENCES parents(id)
+  ON DELETE {{ACTION}});
+CREATE TABLE owed (kind TEXT PRIMARY KEY);
+CREATE TRIGGER planted AFTER UPDATE ON things BEGIN {{BODY}}; END;
+INSERT INTO parents VALUES (1);
+INSERT INTO things VALUES (1, 'a', 1), (2, 'a', 1);
+"""
+
+
+@pytest.mark.parametrize(
+    ("action", "body", "breaks"),
+    [
+        ("SET NULL", "INSERT OR IGNORE INTO owed VALUES (NEW.kind)", True),
+        ("SET NULL", "INSERT OR REPLACE INTO owed VALUES (NEW.kind)", True),
+        ("SET NULL", "INSERT INTO owed VALUES (NEW.kind) ON CONFLICT DO NOTHING", False),
+        ("SET NULL", "DELETE FROM owed; INSERT OR IGNORE INTO owed VALUES (NEW.kind)", False),
+        ("CASCADE", "INSERT OR IGNORE INTO owed VALUES (NEW.kind)", False),
+    ],
+)
+def test_a_trigger_found_is_one_the_engine_breaks_on(action: str, body: str, breaks: bool) -> None:
+    connection = sqlite3.connect(":memory:")
+    try:
+        connection.executescript(splice(_PARENT_GOES, ACTION=action, BODY=body))
+        assert bool(breaks_under_a_key_action(connection)) is breaks
+        if breaks:
+            with pytest.raises(sqlite3.IntegrityError):
+                connection.execute("DELETE FROM parents")
+        else:
+            connection.execute("DELETE FROM parents")
+    finally:
+        connection.close()

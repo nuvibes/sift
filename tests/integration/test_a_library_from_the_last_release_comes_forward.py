@@ -187,12 +187,60 @@ def _the_last_release(path: Path, released: Path) -> set[tuple[str, int]]:
     return fed
 
 
+def _rows_held(path: Path) -> dict[str, int]:
+    tables = (
+        "SELECT name FROM pragma_table_list WHERE schema = 'main' AND type = 'table'"
+        " AND name NOT LIKE 'sqlite_%'"
+    )
+    connection = sqlite3.connect(path)
+    try:
+        return {
+            # nosemgrep: sift-no-string-built-sql
+            str(name): int(connection.execute(f'SELECT COUNT(*) FROM "{name}"').fetchone()[0])  # noqa: S608
+            for (name,) in connection.execute(tables).fetchall()
+        }
+    finally:
+        connection.close()
+
+
+def _rows_lost(before: dict[str, int], after: dict[str, int]) -> dict[str, str]:
+    return {
+        table: f"{held} before, {after.get(table, 0)} after"
+        for table, held in before.items()
+        if after.get(table, 0) < held
+    }
+
+
+def test_a_table_rebuilt_by_drop_is_seen_to_lose_its_childrens_rows(tmp_path: Path) -> None:
+    path = tmp_path / "library.sqlite3"
+    connection = sqlite3.connect(path)
+    try:
+        connection.executescript(
+            "PRAGMA foreign_keys = ON;"
+            "CREATE TABLE songs (id TEXT PRIMARY KEY);"
+            "CREATE TABLE song_files (song_id TEXT REFERENCES songs(id) ON DELETE CASCADE);"
+            "INSERT INTO songs VALUES ('song');"
+            "INSERT INTO song_files VALUES ('song');"
+        )
+        before = _rows_held(path)
+        connection.executescript(
+            "CREATE TABLE songs_new (id TEXT PRIMARY KEY, name TEXT);"
+            "INSERT INTO songs_new (id) SELECT id FROM songs;"
+            "DROP TABLE songs;"
+            "ALTER TABLE songs_new RENAME TO songs;"
+        )
+    finally:
+        connection.close()
+    assert _rows_lost(before, _rows_held(path)) == {"song_files": "1 before, 0 after"}
+
+
 @released_library
 async def test_a_library_from_the_last_release_comes_forward_in_one_boot(
     tmp_path: Path, released: Path
 ) -> None:
     path = tmp_path / "library.sqlite3"
     fed = {component for component, _version in _the_last_release(path, released)}
+    before = _rows_held(path)
     database = Database(path)
     await database.connect()
     try:
@@ -246,6 +294,11 @@ async def test_a_library_from_the_last_release_comes_forward_in_one_boot(
             ]
     finally:
         await database.close()
+    lost = _rows_lost(before, _rows_held(path))
+    assert not lost, (
+        "a table rebuilt by DROP TABLE takes the rows of every table that points at it with "
+        f"ON DELETE CASCADE. Move those rows out first, as stash_migration/schema.py does: {lost}"
+    )
 
 
 def test_the_ledgers_owner_comes_up_before_every_component_not_beneath_it() -> None:

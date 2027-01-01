@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+from collections.abc import Collection
 from pathlib import Path
 
 import pytest
@@ -16,12 +17,6 @@ DOOR = SOURCE / "slices" / "stash_boxes" / "asking.py"
 THE_GUARD = "_nothing_leaves"
 
 THE_ADAPTER = "_adapter"
-
-ALLOWED_HOLDERS = {
-    "slices/stash_boxes/asking.py",
-    "slices/stash_boxes/adapter.py",
-    "slices/stash_boxes/__init__.py",
-}
 
 NAMES_NOTHING_LOCAL = {"check", "picture"}
 
@@ -47,13 +42,13 @@ def reaches_the_adapter(tree: ast.AST) -> bool:
     )
 
 
-def undoored_methods(source: str) -> list[str]:
+def undoored_methods(source: str, let_off: Collection[str] = NAMES_NOTHING_LOCAL) -> list[str]:
     tree = ast.parse(source)
     offenders: list[str] = []
     for node in ast.walk(tree):
         if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
             continue
-        if node.name in NAMES_NOTHING_LOCAL:
+        if node.name in let_off:
             continue
         body = ast.Module(body=node.body, type_ignores=[])
         if not reaches_the_adapter(body):
@@ -73,8 +68,7 @@ def test_only_the_service_reaches_a_stash_box() -> None:
     offenders = [
         _relative(path)
         for path in _python_files()
-        if _relative(path) not in ALLOWED_HOLDERS
-        and reaches_the_adapter(ast.parse(path.read_text(encoding="utf-8")))
+        if path != DOOR and reaches_the_adapter(ast.parse(path.read_text(encoding="utf-8")))
     ]
     assert not offenders, (
         "these hold a stash-box adapter outside the one service that has a door on it, so what "
@@ -108,3 +102,11 @@ class Service:
         return await self._adapter.search(box, "anybody")
 """
     assert undoored_methods(mended) == []
+
+
+def test_every_method_let_off_would_be_refused_without_it() -> None:
+    reaching = set(undoored_methods(DOOR.read_text(encoding="utf-8"), let_off=frozenset()))
+    assert reaching >= NAMES_NOTHING_LOCAL, (
+        "NAMES_NOTHING_LOCAL lets off methods that would pass without it; take them off: "
+        f"{NAMES_NOTHING_LOCAL - reaching}"
+    )

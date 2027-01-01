@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import textwrap
+from collections.abc import Iterable
 from pathlib import Path
 
 import pytest
@@ -18,24 +19,11 @@ GRID = "AssetGrid"
 MACHINERY = ("Selection", "ActionBar")
 
 ALLOWED: dict[str, str] = {
-    "frontend/src/routes/people/identified/+page.svelte": (
-        "A wall of faces, not of files. The things picked here are face groups, and what the bar "
-        "does to them (merge, name, set aside) has no meaning for an asset."
-    ),
-    "frontend/src/routes/people/identified/[id]/+page.svelte": (
-        "The same, for one person's faces: the rows are appearances rather than files."
-    ),
     "frontend/src/routes/downloads/+page.svelte": (
         "A queue, not a grid of files. The rows are downloads (links being fetched, some with no "
         "file yet and some that never will have one), drawn as DataRows, and what the bar does to "
         "the picked ones (pause, resume, try again, move to the front, remove from the list, "
         "cancel) is about the fetch, with no meaning for an asset."
-    ),
-    "frontend/src/routes/collections/[id]/+page.svelte": (
-        "A HAND-ARRANGED wall: the order is the collection's own and a row can be dragged to a new "
-        "place, which the shared grid has no mode for (it draws a query's order). It takes the "
-        "shared verbs, bar and tile menu from FileVerbs, so what it keeps of its own is "
-        "the arrangement alone; the day AssetGrid learns an arranged order this entry goes."
     ),
 }
 
@@ -60,18 +48,19 @@ def _imports(source: str) -> set[str]:
     return found
 
 
+def _builds_its_own(source: str) -> bool:
+    brought_in = _imports(source)
+    return all(name in brought_in for name in MACHINERY) and GRID not in brought_in
+
+
 def test_no_screen_builds_a_second_grid_of_files() -> None:
     offenders: list[str] = []
     for page in _pages():
         relative = page.relative_to(REPO).as_posix()
         if relative in ALLOWED:
             continue
-        brought_in = _imports(page.read_text(encoding="utf-8"))
-        if not all(name in brought_in for name in MACHINERY):
-            continue
-        if GRID in brought_in:
-            continue
-        offenders.append(relative)
+        if _builds_its_own(page.read_text(encoding="utf-8")):
+            offenders.append(relative)
 
     assert not offenders, textwrap.dedent(
         f"""
@@ -105,3 +94,31 @@ def test_every_screen_made_of_files_is_still_found_by_the_scan() -> None:
 
     assert len(pages) > 5
     assert any(GRID in _imports(page.read_text(encoding="utf-8")) for page in pages)
+
+
+def needless(allowed: Iterable[str], folder: Path) -> list[str]:
+    return [
+        name
+        for name in allowed
+        if not (folder / name).is_file()
+        or not _builds_its_own((folder / name).read_text(encoding="utf-8"))
+    ]
+
+
+def test_every_screen_let_off_builds_a_grid_of_its_own() -> None:
+    assert needless(ALLOWED, REPO) == [], (
+        "these entries of ALLOWED excuse nothing: the screen is gone, or draws the one grid. Take "
+        "them off the list."
+    )
+
+
+def test_a_screen_let_off_for_nothing_is_found(tmp_path: Path) -> None:
+    own = "import { ActionBar, Selection } from '$lib/components/common';\n"
+    (tmp_path / "own.svelte").write_text(own, encoding="utf-8")
+    (tmp_path / "mended.svelte").write_text(
+        own + "import AssetGrid from '$lib/components/AssetGrid.svelte';\n", encoding="utf-8"
+    )
+    assert needless(["own.svelte", "mended.svelte", "gone.svelte"], tmp_path) == [
+        "mended.svelte",
+        "gone.svelte",
+    ]
