@@ -17,6 +17,7 @@ from sift.kernel.lanes import StoppedAnswering
 from sift.kernel.long_paths import real_path, system_path
 from sift.kernel.migrations import column_exists
 from sift.kernel.paths import PathEscape, confine
+from sift.kernel.refused import Answered
 from sift.kernel.storage_waits import NOT_ANSWERING
 from sift.slices.organize.asking import ask
 
@@ -101,8 +102,8 @@ class Placed:
         return f"{self.target.rel_path}/{rest}" if self.target.rel_path else rest
 
 
-class RuleRefused(ValueError):
-    pass
+class RuleRefused(Answered, ValueError):
+    status = 409
 
 
 INSIDE_ITSELF = (

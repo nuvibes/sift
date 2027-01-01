@@ -12,6 +12,7 @@ from typing import Any
 
 from blake3 import blake3
 
+from sift.kernel.refused import Answered
 from sift.slices.faces import recognize
 from sift.slices.faces.models import Vector
 
@@ -31,8 +32,8 @@ _UNPACKED_PER_BYTE = 16
 TOO_LARGE = "This file is too large to be a facial fingerprints file, so Sift didn't import it."
 
 
-class PackError(Exception):
-    pass
+class PackError(Answered):
+    status = 400
 
 
 NOT_ONE = "That isn't a facial fingerprints file."

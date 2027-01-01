@@ -7,10 +7,11 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 
 from sift.kernel.access import Viewer
+from sift.kernel.refused import Answered
 
 
-class NotAPart(ValueError):
-    pass
+class NotAPart(Answered, ValueError):
+    status = 400
 
 
 @dataclass(frozen=True, slots=True)

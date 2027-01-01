@@ -561,12 +561,12 @@ class TestReceivingOneForAnEntity:
         async def point_at(_upload_id: str) -> bool:  # pragma: no cover
             return True
 
-        with pytest.raises(HTTPException) as refused:
+        with pytest.raises(CoverPictureRefused) as refused:
             await receive_cover(
                 pictures, _reader(b"not a picture"), before=ChosenCover(), point_at=point_at
             )
 
-        assert refused.value.status_code == 400
+        assert refused.value.status == 400
 
     async def test_a_picture_is_swept_when_the_pointer_does_not_land(self, tmp_path: Path) -> None:
         pictures = await _store(tmp_path)

@@ -7,7 +7,8 @@ import io
 import mmap
 import os
 import time
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Iterator, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, BinaryIO, Protocol, Self, cast
 
@@ -16,12 +17,27 @@ from blake3 import blake3
 from sift.kernel import lanes, uncached
 from sift.kernel.log import get_logger
 from sift.kernel.long_paths import real_path, system_path
+from sift.kernel.refused import Answered
 
 log = get_logger(__name__)
 
 NOT_ANSWERING = (
     "Sift can't connect to the library folder. Check that the drive is connected, then try again."
 )
+
+
+class DriveSilent(Answered):
+    status = 409
+    says = NOT_ANSWERING
+
+
+@contextmanager
+def said_when_silent() -> Iterator[None]:
+    try:
+        yield
+    except lanes.StoppedAnswering as silent:
+        raise DriveSilent from silent
+
 
 PAST_CACHE_STRETCH = 16 * 1024 * 1024
 

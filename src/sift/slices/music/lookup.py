@@ -23,6 +23,7 @@ from sift.kernel.jobs import (
 from sift.kernel.jobs.quiet_hours import WHEN_QUIET, WHEN_WORK
 from sift.kernel.jobs.schedules import when_key
 from sift.kernel.log import get_logger
+from sift.kernel.refused import Answered
 from sift.kernel.seams import SettingsSeam
 from sift.kernel.secret_store import SecretStore
 from sift.kernel.wiring import Part
@@ -71,8 +72,8 @@ Enqueue = Callable[..., Awaitable[str]]
 Spread = Callable[[str], Awaitable[Sequence[str]]]
 
 
-class LookupNotReady(Exception):
-    pass
+class LookupNotReady(Answered):
+    status = 409
 
 
 @dataclass(frozen=True, slots=True)

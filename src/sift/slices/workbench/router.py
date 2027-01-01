@@ -78,7 +78,7 @@ from sift.slices.workbench.models import (
     UndoneView,
 )
 from sift.slices.workbench.person_runs import ScanRuns
-from sift.slices.workbench.service import SERVICE, Board, NotFound, WorkbenchService
+from sift.slices.workbench.service import SERVICE, Board, WorkbenchService
 
 router = APIRouter(prefix="/workbench", tags=["workbench"])
 
@@ -208,10 +208,7 @@ async def undo(
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> UndoneView:
     """Put back what one decision did, and only what it did, from what it recorded."""
-    try:
-        undone = await service.undo(viewer, decision_id)
-    except NotFound as refused:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, str(refused)) from refused
+    undone = await service.undo(viewer, decision_id)
     return UndoneView(
         undone=undone.put_back > 0,
         put_back=undone.put_back,

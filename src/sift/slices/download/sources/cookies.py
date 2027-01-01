@@ -11,6 +11,8 @@ from dataclasses import dataclass
 from http.cookiejar import Cookie, MozillaCookieJar
 from pathlib import Path
 
+from sift.kernel.refused import Answered
+
 NETSCAPE_HEADER = "# Netscape HTTP Cookie File"
 
 _PAIR = re.compile(r"^\s*([^=;\s]+)=([^;]*)\s*$")
@@ -18,8 +20,8 @@ _PAIR = re.compile(r"^\s*([^=;\s]+)=([^;]*)\s*$")
 _ASSUMED_LIFETIME_SECONDS = 365 * 24 * 60 * 60
 
 
-class CookieInvalid(Exception):
-    pass
+class CookieInvalid(Answered):
+    status = 400
 
 
 @dataclass(frozen=True, slots=True)

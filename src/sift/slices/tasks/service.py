@@ -59,6 +59,7 @@ from sift.kernel.jobs.task_state import (
     record_of,
 )
 from sift.kernel.log import get_logger
+from sift.kernel.refused import Answered
 from sift.kernel.wiring import Part
 from sift.slices.tasks.jobs import TASK_DRY_RUN
 from sift.slices.tasks.parts import (
@@ -91,12 +92,13 @@ LATER_SAID = "Waiting for its scheduled time."
 KEEP_AWAKE_EVERY_SECONDS = 30.0
 
 
-class TaskRefused(Exception):
-    pass
+class TaskRefused(Answered):
+    status = 409
 
 
-class UnknownTask(LookupError):
-    pass
+class UnknownTask(Answered, LookupError):
+    status = 404
+    says = "There's no task by that name."
 
 
 @dataclass(frozen=True, slots=True)

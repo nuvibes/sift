@@ -32,7 +32,7 @@ from sift.slices.diagnosis.models import (
     RecordingStarted,
     RecordingStop,
 )
-from sift.slices.diagnosis.recorder import RECORDER, AlreadyRecording, NotRecording
+from sift.slices.diagnosis.recorder import RECORDER
 from sift.slices.diagnosis.sources import reader
 
 router = APIRouter(tags=["diagnosis"])
@@ -144,14 +144,9 @@ async def start(request: Request, _admin: Admin) -> RecordingStarted:
         pool=part_or_none(request, wiring.POOL),
         lanes=part_or_none(request, wiring.LANES),
     )
-    try:
-        running = RECORDER.start(
-            read, _finisher(data_dir), frozenset(route_templates(request.app.routes))
-        )
-    except AlreadyRecording:
-        raise HTTPException(
-            status.HTTP_409_CONFLICT, "A recording is already in progress. Stop it first."
-        ) from None
+    running = RECORDER.start(
+        read, _finisher(data_dir), frozenset(route_templates(request.app.routes))
+    )
     return RecordingStarted(
         id=running.id,
         started_at=running.started_at.isoformat(),
@@ -170,10 +165,7 @@ async def stop(
         if on_sifts_own_device(request):
             browser["device"] = sifts_own_device(part_of(request, HARDWARE)).model_dump()
     data_dir = Path(part_of(request, SETTINGS).data_dir)
-    try:
-        shown: dict[str, Any] = await RECORDER.stop(recording_id, browser, _finisher(data_dir))
-    except NotRecording:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "That recording isn't running.") from None
+    shown: dict[str, Any] = await RECORDER.stop(recording_id, browser, _finisher(data_dir))
     return shown
 
 

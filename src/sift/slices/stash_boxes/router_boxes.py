@@ -12,7 +12,6 @@ from sift.kernel.access import Repository, Viewer
 from sift.kernel.covers import SubjectCovers
 from sift.kernel.ledger import Actor, Object
 from sift.slices.auth import csrf_protect, master_key, require_admin
-from sift.slices.stash_boxes.configured import AddressRefused
 from sift.slices.stash_boxes.models import (
     AddBox,
     BoxList,
@@ -27,14 +26,12 @@ from sift.slices.stash_boxes.queue import name_of
 from sift.slices.stash_boxes.router_base import (
     _answer,
     _exists,
-    _kept_local,
     _missing,
     _needs_a_key,
     _service,
     _subject,
 )
 from sift.slices.stash_boxes.service import (
-    KeptLocal,
     StashBoxService,
 )
 
@@ -72,17 +69,14 @@ async def add_box(
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> BoxResponse:
     """Configure a stash-box. The key is sealed on the way in and never comes back out."""
-    try:
-        box_id = await service.add(
-            name=body.name,
-            endpoint=body.endpoint,
-            api_key=body.api_key,
-            master_key=_needs_a_key(key) if body.api_key else None,
-            route=body.route,
-            requests_per_minute=body.requests_per_minute,
-        )
-    except AddressRefused as refused:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(refused)) from None
+    box_id = await service.add(
+        name=body.name,
+        endpoint=body.endpoint,
+        api_key=body.api_key,
+        master_key=_needs_a_key(key) if body.api_key else None,
+        route=body.route,
+        requests_per_minute=body.requests_per_minute,
+    )
     for one in await service.boxes():
         if one.id == box_id:
             return BoxResponse(**asdict(one))
@@ -226,10 +220,7 @@ async def recognise(
     }
     if not hashes:
         return LookUpResult(answers=[])
-    try:
-        answers = await service.recognise(asset_id, hashes, key)
-    except KeptLocal:
-        raise _kept_local() from None
+    answers = await service.recognise(asset_id, hashes, key)
     return LookUpResult(answers=[_answer(one) for one in answers])
 
 
@@ -265,10 +256,7 @@ async def keep_picture(
     kind = _subject(body.subject)
     if await name_of(access, viewer, kind, body.local_id) is None:
         raise _missing()
-    try:
-        await service.nothing_applied(kind, body.local_id)
-    except KeptLocal:
-        raise _kept_local() from None
+    await service.nothing_applied(kind, body.local_id)
 
     linked = [one for one in await service.links_of(kind, body.local_id) if one.source_id == box_id]
     if not linked:

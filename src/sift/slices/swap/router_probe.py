@@ -6,10 +6,10 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 
+from sift.kernel.refused import Answered
 from sift.kernel.tunnels import TunnelError
 from sift.kernel.wiring import part_of
 from sift.slices.auth import csrf_protect, master_key, require_admin
-from sift.slices.swap import lock
 from sift.slices.swap.models import ProbeHost, ProbeHosted, ProbeReading, ProbeSend, ProbeSent
 from sift.slices.swap.session import SESSIONS, SwapSessions
 
@@ -22,6 +22,15 @@ UNREACHED = "The other device's sink couldn't be reached through this tunnel."
 
 def _sessions(request: Request) -> SwapSessions:
     return part_of(request, SESSIONS)
+
+
+class TunnelNotReady(Answered):
+    status = 409
+
+
+class SecretNotHex(Answered):
+    status = 422
+    says = "The secret isn't hex."
 
 
 @router.post("/swap/tunnels/{tunnel_id}/probe", dependencies=[Depends(csrf_protect)])
@@ -38,7 +47,7 @@ async def host_probe(
     try:
         sink = await sessions.probes.host(tunnel_id, key, body.seconds)
     except TunnelError as error:
-        raise HTTPException(status.HTTP_409_CONFLICT, str(error)) from None
+        raise TunnelNotReady(str(error)) from None
     return ProbeHosted(
         address=sink.address,
         port=sink.external_port,
@@ -93,15 +102,13 @@ async def send_probe(
     try:
         secret = bytes.fromhex(body.secret)
     except ValueError:
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT, "The secret isn't hex."
-        ) from None
+        raise SecretNotHex from None
     try:
         sent = await sessions.probes.send(
             tunnel_id, body.address, body.port, secret, body.seconds, body.streams
         )
-    except (lock.LockFailed, TunnelError) as error:
-        raise HTTPException(status.HTTP_409_CONFLICT, str(error)) from None
+    except TunnelError as error:
+        raise TunnelNotReady(str(error)) from None
     if sent.failed == sent.streams:
         raise HTTPException(status.HTTP_409_CONFLICT, UNREACHED)
     return ProbeSent(

@@ -26,6 +26,7 @@ from sift.kernel.db import Database, in_clause
 from sift.kernel.ledger import NAME_NOW
 from sift.kernel.log import get_logger, security_event
 from sift.kernel.messages import WHOLE_LIBRARY, Kind, Thing, take_back, tell
+from sift.kernel.refused import Answered
 from sift.kernel.wiring import Part
 from sift.slices.sharing.group_selection import GroupSelectionSharing
 from sift.slices.sharing.groups import GroupSharing, given, taken_back
@@ -38,20 +39,20 @@ class SharingError(Exception):
     pass
 
 
-class NoSuchSubject(SharingError):
-    pass
+class NoSuchSubject(Answered, SharingError):
+    status = 404
 
 
-class NoSuchObject(SharingError):
-    pass
+class NoSuchObject(Answered, SharingError):
+    status = 404
 
 
-class SubjectNotAGuest(SharingError):
-    pass
+class SubjectNotAGuest(Answered, SharingError):
+    status = 409
 
 
-class InertGrant(SharingError):
-    pass
+class InertGrant(Answered, SharingError):
+    status = 422
 
 
 _USER_ROLE = "SELECT role FROM users WHERE id = ?"

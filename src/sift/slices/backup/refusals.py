@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from sift.kernel.refused import Answered
 
-class BackupError(Exception):
-    pass
+
+class BackupError(Answered):
+    status = 422
 
 
 class NotABackup(BackupError):
@@ -20,15 +22,15 @@ class BackupTooOld(BackupError):
 
 
 class DestinationRefused(BackupError):
-    pass
+    status = 409
 
 
 class Busy(BackupError):
-    pass
+    status = 409
 
 
 class NotThere(BackupError):
-    pass
+    status = 404
 
 
 class NoRoomToUnpack(BackupError):

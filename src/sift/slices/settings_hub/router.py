@@ -9,15 +9,13 @@ from pydantic import ConfigDict, Field
 
 from sift.kernel.access import Viewer
 from sift.kernel.front_door import HOME_ONLY, came_from_outside
-from sift.kernel.settings_registry import Scope, SettingError, get_registered
+from sift.kernel.settings_registry import Scope, get_registered
 from sift.kernel.wire import Wire
 from sift.kernel.wiring import ON_SETTINGS_CHANGED, part_of, part_or_none
 from sift.slices.auth import csrf_protect, current_viewer, recent_password
 from sift.slices.settings_hub.service import (
     SERVICE,
-    ScopeForbidden,
     SettingsService,
-    UnknownSetting,
 )
 
 router = APIRouter(prefix="/settings", tags=["settings"])
@@ -53,14 +51,7 @@ async def update_settings(
 ) -> None:
     """Apply a batch of changes, all or none, then tell the change hook which keys moved."""
     await _from_outside(request, viewer, set(body.values))
-    try:
-        await service.apply(viewer, body.values)
-    except UnknownSetting as exc:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
-    except ScopeForbidden as exc:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, str(exc)) from exc
-    except SettingError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    await service.apply(viewer, body.values)
 
     notify = part_or_none(request, ON_SETTINGS_CHANGED)
     if notify is not None:
@@ -115,9 +106,4 @@ async def update_interface(
     service: Annotated[SettingsService, Depends(_service)],
 ) -> None:
     """Remember an arrangement, all of it or none of it; every user may write their own."""
-    try:
-        await service.arrange(viewer, body.state)
-    except UnknownSetting as exc:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
-    except SettingError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    await service.arrange(viewer, body.state)

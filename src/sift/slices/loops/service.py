@@ -15,6 +15,7 @@ from sift.kernel.changes import About, Told, telling, theirs_alone, whoever_sees
 from sift.kernel.db import Database, Row
 from sift.kernel.ids import new_id
 from sift.kernel.log import get_logger
+from sift.kernel.refused import Answered
 from sift.kernel.sql_splice import splice
 from sift.kernel.wiring import Part
 
@@ -46,8 +47,8 @@ async def _told_of(database: Database, loop_ids: Sequence[str]) -> Told:
     return _told(makers, *loop_ids)
 
 
-class Refused(ValueError):
-    pass
+class Refused(Answered, ValueError):
+    status = 422
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,7 +78,6 @@ VALUES (?, ?, ?, ?, ?, ?, ?)
 RETURNING *
 """
 _RENAME = "UPDATE loops SET name = ? WHERE id = ? RETURNING *"
-_RETIME = "UPDATE loops SET start_ms = ?, end_ms = ? WHERE id = ? RETURNING *"
 _DELETE = "DELETE FROM loops WHERE id = ?"
 
 _SUPERSEDED = splice(

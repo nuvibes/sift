@@ -24,6 +24,7 @@ from sift.kernel.content import DerivativeKind
 from sift.kernel.front_door import Pace, pace_of, too_fast
 from sift.kernel.paging import resume_at
 from sift.kernel.reach import OUT_OF_REACH, OUT_OF_REACH_MANY
+from sift.kernel.refused import Answered
 from sift.kernel.seams import FilterEngine
 from sift.kernel.serving import keeps, serve_file
 from sift.kernel.wire import filter_problems
@@ -41,13 +42,18 @@ from sift.slices.loops.models import (
     LoopWrite,
     TagOnLoop,
 )
-from sift.slices.loops.service import SERVICE, LoopService, Refused
+from sift.slices.loops.service import SERVICE, LoopService
 
 router = APIRouter(tags=["loops"])
 
 
 def _service(request: Request) -> LoopService:
     return part_of(request, SERVICE)
+
+
+class NoSuchLoop(Answered):
+    status = 404
+    says = "Sift couldn't find that Loop. It may have been deleted."
 
 
 def _missing() -> HTTPException:
@@ -218,17 +224,14 @@ async def create_loop(
     asset = await access.open_asset(viewer, body.asset_id)
     if asset is None:
         raise _missing()
-    try:
-        loop = await service.create(
-            asset_id=asset.id,
-            start_ms=body.start_ms,
-            end_ms=body.end_ms,
-            name=body.name,
-            created_by=viewer.id,
-            duration_ms=asset.duration_ms,
-        )
-    except Refused as refused:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(refused)) from refused
+    loop = await service.create(
+        asset_id=asset.id,
+        start_ms=body.start_ms,
+        end_ms=body.end_ms,
+        name=body.name,
+        created_by=viewer.id,
+        duration_ms=asset.duration_ms,
+    )
     visible = await access.visible_loop(viewer, loop.id)
     if visible is None:
         raise _missing()  # pragma: no cover
@@ -258,7 +261,7 @@ async def loop_thumb(
             viewer, loop.asset_id, DerivativeKind.THUMB, params={"at_ms": loop.start_ms}
         )
     except ValueError:
-        raise _missing() from None
+        raise NoSuchLoop from None
     if served is None:
         raise _missing()
     return await serve_file(

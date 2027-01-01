@@ -7,7 +7,6 @@ from typing import Annotated
 from fastapi import (
     APIRouter,
     Depends,
-    HTTPException,
     Query,
     Request,
     Response,
@@ -55,7 +54,6 @@ from sift.slices.people.router_base import (
     _visible_site_or_404,
 )
 from sift.slices.people.service import (
-    DuplicateAlias,
     Link,
     PeopleService,
 )
@@ -277,12 +275,7 @@ async def add_alias(
 ) -> AliasView:
     """Add an "also known as". Searchable immediately, with nothing to rebuild."""
     await _require_person(service, viewer, person_id)
-    try:
-        alias = await service.add_alias(person_id, body.alias, by=viewer)
-    except DuplicateAlias:
-        raise HTTPException(
-            status.HTTP_409_CONFLICT, "this Person already has that alias"
-        ) from None
+    alias = await service.add_alias(person_id, body.alias, by=viewer)
     await reindexer.touched_many(await service.assets_of_person(person_id))
     return _alias_view(alias)
 

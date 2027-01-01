@@ -32,6 +32,7 @@ from sift.kernel.ledger import Actor, Object
 from sift.kernel.log import get_logger
 from sift.kernel.paths import PathEscape, confine
 from sift.kernel.records import Subject
+from sift.kernel.refused import Answered
 from sift.kernel.serving import ART_KEY, CAREFUL, face_version, keeps, serve_file
 from sift.kernel.site_icons import token_of
 from sift.kernel.sizes import size_said
@@ -149,8 +150,8 @@ SELECT cover_asset_id, cover_at_ms, cover_upload_id, cover_frame FROM songs WHER
 """
 
 
-class CoverPictureRefused(Exception):
-    pass
+class CoverPictureRefused(Answered):
+    status = 400
 
 
 class CoverPictures:
@@ -483,10 +484,7 @@ async def receive_cover(
     before: ChosenCover,
     point_at: Callable[[str], Awaitable[bool]],
 ) -> None:
-    try:
-        upload_id = await pictures.receive(read)
-    except CoverPictureRefused as refusal:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(refusal)) from None
+    upload_id = await pictures.receive(read)
 
     if not await point_at(upload_id):
         await pictures.forget(upload_id)

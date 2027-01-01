@@ -10,7 +10,6 @@ from starlette.datastructures import QueryParams
 
 from sift.kernel.access import Viewer
 from sift.kernel.client import client_of
-from sift.kernel.http import IN_WORDS
 from sift.kernel.serving import face_version
 from sift.kernel.use_history import keeps_history
 from sift.kernel.wire import filter_problems
@@ -54,11 +53,9 @@ from sift.slices.search.service import (
     MAX_BAND,
     QUERY_KIND,
     SERVICE,
-    NameTaken,
     Remembered,
     SearchService,
     Suggestion,
-    TooMany,
     is_a_wall,
     is_rememberable,
 )
@@ -354,12 +351,7 @@ async def save_search(
             else f"A filter in a saved filter can have up to {most} characters. Shorten it, then"
             " save it again.",
         )
-    try:
-        await service.save_search(viewer, body.name, body.query, body.kind)
-    except TooMany as full:
-        raise HTTPException(status.HTTP_409_CONFLICT, str(full), headers=IN_WORDS) from full
-    except ValueError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    await service.save_search(viewer, body.name, body.query, body.kind)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -372,16 +364,7 @@ async def rename_saved_search(
     _: Annotated[None, Depends(csrf_protect)] = None,
 ) -> Response:
     """Change a saved search's name, keeping the query it points at."""
-    try:
-        renamed = await service.rename_saved_search(viewer, saved_id, body.name)
-    except NameTaken as taken:
-        raise HTTPException(
-            status.HTTP_409_CONFLICT,
-            f'You already have a saved filter called "{taken}".',
-            headers=IN_WORDS,
-        ) from taken
-    except ValueError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    renamed = await service.rename_saved_search(viewer, saved_id, body.name)
     if not renamed:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Sift couldn't find this saved filter")
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -396,10 +379,7 @@ async def open_wall_with(
     _: Annotated[None, Depends(csrf_protect)] = None,
 ) -> Response:
     """Open a wall with this search, or stop; the wall's other search lets go of it."""
-    try:
-        found = await service.open_wall_with(viewer, saved_id, body.wall)
-    except ValueError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    found = await service.open_wall_with(viewer, saved_id, body.wall)
     if not found:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Sift couldn't find this saved filter")
     return Response(status_code=status.HTTP_204_NO_CONTENT)

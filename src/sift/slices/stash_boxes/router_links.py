@@ -21,7 +21,6 @@ from sift.kernel.records import (
 )
 from sift.kernel.wire import made_by_wire
 from sift.slices.auth import csrf_protect, current_viewer, master_key, require_admin
-from sift.slices.stash_boxes.adapter import StashBoxUnreachable
 from sift.slices.stash_boxes.asking import kept_local_by
 from sift.slices.stash_boxes.models import (
     EnrichmentRunView,
@@ -41,7 +40,6 @@ from sift.slices.stash_boxes.router_base import (
     FOLDER,
     _answer,
     _exists,
-    _kept_local,
     _kept_local_kind,
     _may_see,
     _missing,
@@ -57,7 +55,6 @@ from sift.slices.stash_boxes.service import (
     KEPT_LOCAL_INHERITED_WHY,
     KEPT_LOCAL_WHY,
     BoxView,
-    KeptLocal,
     Linked,
     StashBoxService,
     entry_page,
@@ -168,12 +165,9 @@ async def search_boxes(
 
     `box` is the flyout's answer: ask this one, or every switched-on one. Absent is every one.
     """
-    try:
-        answers = await service.search(
-            term, key, subject=_subject(subject), about=about, only=box or None
-        )
-    except KeptLocal:
-        raise _kept_local() from None
+    answers = await service.search(
+        term, key, subject=_subject(subject), about=about, only=box or None
+    )
     return LookUpResult(answers=[_answer(one) for one in answers])
 
 
@@ -200,12 +194,7 @@ async def link_subject(
     kind = _subject(subject)
     if not await _exists(service, box_id) or not await _may_see(access, viewer, kind, local_id):
         raise _missing()
-    try:
-        held = await service.link(kind, local_id, box_id, body.remote_id, _needs_a_key(key))
-    except KeptLocal:
-        raise _kept_local() from None
-    except StashBoxUnreachable as failure:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(failure)) from None
+    held = await service.link(kind, local_id, box_id, body.remote_id, _needs_a_key(key))
     if held is None:
         box_name = next((one.name for one in await service.boxes() if one.id == box_id), None)
         raise HTTPException(
@@ -237,12 +226,7 @@ async def refresh_link(
     kind = _subject(subject)
     if not await _may_see(access, viewer, kind, local_id):
         raise _missing()
-    try:
-        held = await service.refresh(kind, local_id, box_id, _needs_a_key(key))
-    except KeptLocal:
-        raise _kept_local() from None
-    except StashBoxUnreachable as failure:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(failure)) from None
+    held = await service.refresh(kind, local_id, box_id, _needs_a_key(key))
     if held is None:
         raise _missing()
     await service.record_enrichment(kind, local_id, box_id, automatic=False, pressed_by=viewer.id)
@@ -322,10 +306,7 @@ async def take_fields(
         raise HTTPException(
             status.HTTP_409_CONFLICT, "This item isn't linked to that stash-box yet."
         )
-    try:
-        await service.nothing_applied(kind, local_id)
-    except KeptLocal:
-        raise _kept_local() from None
+    await service.nothing_applied(kind, local_id)
     takeable = {one.key for one in fields_of(kind) if one.editable}
     offered = kept.record.fields
     values = {

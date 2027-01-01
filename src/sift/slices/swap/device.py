@@ -17,6 +17,7 @@ from cryptography.hazmat.primitives.serialization import (
 )
 
 from sift.kernel.log import get_logger
+from sift.kernel.refused import Answered
 from sift.kernel.secret_store import SecretStore
 from sift.slices.swap.store import SessionStore
 
@@ -31,10 +32,13 @@ DEVICE_ID = re.compile(r"^[A-Z2-7]{4}(?:-[A-Z2-7]{4}){7}$")
 LOCKED = "Your saved keys are locked. Enter your password at the top of this page, then try again."
 
 
-class SwapRefused(Exception):
+class SwapRefused(Answered):
+    status = 409
+
     def __init__(self, message: str, *, field: str | None = None) -> None:
         super().__init__(message)
         self.field = field
+        self.headers = {"Sift-Field": field} if field else None
 
 
 class DeviceLocked(SwapRefused):

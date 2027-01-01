@@ -15,7 +15,8 @@ from sift.kernel.wiring import provide
 from sift.slices.swap import leftovers, receipt, token, undo_task
 from sift.slices.swap.device import device_id_of
 from sift.slices.swap.guest import GuestSession
-from sift.slices.swap.models import ReceiptUndo
+from sift.slices.swap.manifest import GroupNotOffered
+from sift.slices.swap.models import NotToOffer, ReceiptUndo
 from sift.slices.swap.router import BEING_UNDONE
 from sift.slices.swap.tests.test_router import world  # noqa: F401
 from sift.slices.swap.tests.test_session import VIEWER
@@ -159,10 +160,10 @@ async def test_a_group_not_in_the_offer_is_refused_by_name(
     session_id = started.json()["session_id"]
 
     def no_such_group(*_args: Any) -> Any:
-        raise ValueError("That group isn't in the offer.")
+        raise NotToOffer("That group isn't in the offer.")
 
     def no_page(*_args: Any, **_kwargs: Any) -> Any:
-        raise KeyError("site:9")
+        raise GroupNotOffered
 
     monkeypatch.setattr(sessions, "with_groups", no_such_group)
     monkeypatch.setattr(sessions, "group_files", no_page)

@@ -11,6 +11,7 @@ from fastapi import FastAPI
 
 from sift.kernel import wiring
 from sift.kernel.access import Repository, Role, Viewer
+from sift.kernel.refused import answer_with_the_errors_own
 from sift.kernel.wiring import provide
 from sift.slices.auth import csrf_protect, current_viewer
 from sift.slices.insights import recaps_router, store
@@ -36,6 +37,7 @@ def _october(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.fixture
 def app(world: World, preferences: Preferences, access: Repository) -> FastAPI:
     app = FastAPI()
+    answer_with_the_errors_own(app)
     provide(app, wiring.DATABASE, world.db)
     provide(app, wiring.ACCESS, access)
     provide(app, wiring.SETTINGS_HUB, preferences)

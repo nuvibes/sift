@@ -11,6 +11,7 @@ from sift.kernel.access import Viewer
 from sift.kernel.access.held_follows import follow_again, still_hidden_through
 from sift.kernel.db import Database
 from sift.kernel.log import security_event
+from sift.kernel.refused import Answered
 from sift.kernel.selections import Actions, actions_of
 from sift.kernel.wiring import part_of
 from sift.slices.auth import (
@@ -57,6 +58,11 @@ async def vault_state(
     )
 
 
+class HiddenLockedOut(Answered):
+    status = 429
+    says = "too many attempts, try again later"
+
+
 @router.post("/vault/unlock", dependencies=[Depends(csrf_protect)])
 async def unlock(
     body: UnlockRequest,
@@ -70,9 +76,7 @@ async def unlock(
     try:
         ok = await _auth(request).verify_pin(viewer.id, body.pin)
     except LockedOut as exc:
-        raise HTTPException(
-            status.HTTP_429_TOO_MANY_REQUESTS, "too many attempts, try again later"
-        ) from exc
+        raise HiddenLockedOut from exc
     if not ok:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "incorrect PIN")
     _auth(request).vault_unlocks.unlock(key)

@@ -37,12 +37,6 @@ from sift.slices.stash_boxes.reconcile import (
     Reconciler,
     SetAside,
 )
-from sift.slices.stash_boxes.router_base import (
-    _kept_local,
-)
-from sift.slices.stash_boxes.service import (
-    KeptLocal,
-)
 
 router = APIRouter(tags=["stash-boxes"])
 
@@ -137,10 +131,7 @@ async def settle_disagreement(
     written, nought for a keep.
     """
     if body.take_theirs:
-        try:
-            await reconciler.may_take(viewer, body.subject, body.local_id)
-        except KeptLocal:
-            raise _kept_local() from None
+        await reconciler.may_take(viewer, body.subject, body.local_id)
     found = await _waiting_row(reconciler, viewer, body)
     if not await reconciler.settle(  # pragma: no cover
         viewer, found, take_theirs=body.take_theirs

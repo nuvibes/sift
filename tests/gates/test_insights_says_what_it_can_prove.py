@@ -18,6 +18,7 @@ from sift.kernel.access import Concealment, Repository, Role, Viewer
 from sift.kernel.access.sentences import text_of
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
+from sift.kernel.refused import answer_with_the_errors_own
 from sift.kernel.sorting import sort_key
 from sift.kernel.wiring import provide
 from sift.kernel.workbench import Workbench
@@ -105,6 +106,7 @@ async def library(temp_db: Database, access: Repository) -> Library:
 @pytest.fixture
 def app(temp_db: Database, access: Repository) -> FastAPI:
     app = FastAPI()
+    answer_with_the_errors_own(app)
     provide(app, wiring.DATABASE, temp_db)
     provide(app, wiring.ACCESS, access)
     provide(app, wiring.SETTINGS_HUB, SettingsService(temp_db))

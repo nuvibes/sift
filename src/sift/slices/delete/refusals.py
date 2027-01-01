@@ -7,7 +7,8 @@ from typing import Final
 
 from sift.kernel.content.library import NotAllowed as FolderNotAllowed
 from sift.kernel.library_write import LibraryWriteRefused
-from sift.kernel.reach import ConcealedByVault
+from sift.kernel.reach import VAULT_LOCKED, ConcealedByVault
+from sift.kernel.refused import Answered
 from sift.slices.delete.unlinking import held_by_sift, held_open, silent_among
 
 INSIDE_AN_ARCHIVE: Final = (
@@ -20,16 +21,16 @@ INSIDE_AN_ARCHIVE_MANY: Final = (
 )
 
 
-class DeleteRefused(Exception):
-    pass
+class DeleteRefused(Answered):
+    status = 409
 
 
 class NotFound(DeleteRefused):
-    pass
+    status = 404
 
 
 class NotAllowed(DeleteRefused):
-    pass
+    status = 403
 
 
 class InsideAnArchive(DeleteRefused):
@@ -51,7 +52,8 @@ class KeptByItsFolder(DeleteRefused):
 
 
 class VaultLocked(NotFound, ConcealedByVault):
-    pass
+    status = 423
+    says = VAULT_LOCKED
 
 
 MOVED: Final = "Sift couldn't find that file. If you moved it, scan its new location."

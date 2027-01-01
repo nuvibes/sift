@@ -25,7 +25,6 @@ from sift.kernel.tunnels import (
     TUNNELS,
     EgressRouter,
     TunnelError,
-    TunnelHosting,
     TunnelStore,
 )
 from sift.kernel.wire import FacetCounts, FacetValue
@@ -75,7 +74,7 @@ from sift.slices.download.models import (
     TunnelCheck,
     TunnelItem,
 )
-from sift.slices.download.router_parts import _egress, _policy, _refused, _service
+from sift.slices.download.router_parts import TunnelRefused, _egress, _policy, _service
 from sift.slices.download.service import (
     PAUSED_KEY,
     DownloadNarrowing,
@@ -103,10 +102,7 @@ log = get_logger(__name__)
 
 
 def _bulk_site(url: str) -> SiteRecord:
-    try:
-        return bulk.bulk_site(url)
-    except bulk.BulkRefused as exc:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    return bulk.bulk_site(url)
 
 
 def _watching(request: Request) -> progress.Registry:
@@ -401,10 +397,8 @@ async def preview_bulk(
     try:
         async with router_.route_for(body.url) as proxy:
             found = await bulk.find_items(body.url, proxy=proxy, policy=policy)
-    except bulk.BulkRefused as exc:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
     except TunnelError as exc:
-        raise _refused(exc) from exc
+        raise TunnelRefused(str(exc)) from exc
     return BulkPreview(
         site=site.site,
         count=min(len(found), bulk.MAX_ITEMS),
@@ -428,10 +422,8 @@ async def queue_bulk(
     try:
         async with router_.route_for(body.url) as proxy:
             found = await bulk.find_items(body.url, proxy=proxy, policy=policy)
-    except bulk.BulkRefused as exc:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
     except TunnelError as exc:
-        raise _refused(exc) from exc
+        raise TunnelRefused(str(exc)) from exc
     taking = found[: bulk.MAX_ITEMS]
     choices = PasteChoices(remember=body.remember)
     for item in taking:
@@ -637,7 +629,7 @@ async def import_tunnel(
             name=body.name, config=body.config, master_key=_needs_a_key(key)
         )
     except TunnelError as exc:
-        raise _refused(exc) from exc
+        raise TunnelRefused(str(exc)) from exc
     announce_now(EVERY_ADMIN, About.SETTINGS)
     return ImportedTunnel(id=tunnel_id)
 
@@ -658,7 +650,7 @@ async def replace_tunnel_config(
     try:
         await store.replace_config(tunnel_id, config=body.config, master_key=_needs_a_key(key))
     except TunnelError as exc:
-        raise _refused(exc) from exc
+        raise TunnelRefused(str(exc)) from exc
     announce_now(EVERY_ADMIN, About.SETTINGS)
 
 
@@ -693,7 +685,7 @@ async def start_tunnel(
     try:
         await store.start(tunnel_id, _needs_a_key(key))
     except TunnelError as exc:
-        raise _refused(exc) from exc
+        raise TunnelRefused(str(exc)) from exc
     announce_now(EVERY_ADMIN, About.SETTINGS)
 
 
@@ -709,10 +701,7 @@ async def stop_tunnel(
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> None:
     """Turn a tunnel off, letting its downloads finish unless `now`; refused while hosting."""
-    try:
-        await store.stop(tunnel_id, drain=not body.now)
-    except TunnelHosting as exc:
-        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    await store.stop(tunnel_id, drain=not body.now)
     announce_now(EVERY_ADMIN, About.SETTINGS)
 
 
@@ -738,10 +727,7 @@ async def delete_tunnel(
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> None:
     """Remove a tunnel; Sites routed through it then refuse. Refused while it hosts a swap."""
-    try:
-        await store.remove(tunnel_id)
-    except TunnelHosting as exc:
-        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    await store.remove(tunnel_id)
     announce_now(EVERY_ADMIN, About.SETTINGS)
 
 

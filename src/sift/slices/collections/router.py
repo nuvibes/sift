@@ -68,6 +68,7 @@ from sift.kernel.reach import (
     naming_the_one,
     require_reachable,
 )
+from sift.kernel.refused import Answered
 from sift.kernel.seams import FilterEngine, ForgetGoneSeam, ReindexSeam, StillSeam
 from sift.kernel.selections import Actions, actions_of
 from sift.kernel.serving import face_version
@@ -111,6 +112,11 @@ def _service(request: Request) -> CollectionService:
 
 
 _OWN = frozenset({"limit", "offset", "sort", "seed", "meaning", "pinned_first"})
+
+
+class NoSuchCollection(Answered):
+    status = 404
+    says = _NOT_FOUND
 
 
 def _missing() -> HTTPException:
@@ -635,7 +641,7 @@ async def edit_items(
             await reindexer.touched_many(wanted)
         return await naming_the_one(database, BulkWriteDone.after(actionable, changed), landed)
     except IntegrityError:
-        raise _missing() from None
+        raise NoSuchCollection from None
 
 
 @router.get("/collections/{collection_id}/cover")

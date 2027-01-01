@@ -12,6 +12,7 @@ import pytest
 from fastapi import FastAPI
 
 from sift.kernel import wiring
+from sift.kernel.refused import answer_with_the_errors_own
 from sift.kernel.tunnels import TUNNELS
 from sift.kernel.wiring import RECOGNITION, provide
 from sift.slices.auth import csrf_protect, require_admin
@@ -64,6 +65,7 @@ async def world(tmp_path: Path) -> AsyncIterator[tuple[httpx.AsyncClient, SwapSe
     database = await _database(tmp_path / "swap.sqlite3")
     sessions = _sessions(database, tmp_path)
     app = FastAPI()
+    answer_with_the_errors_own(app)
     provide(app, SESSIONS, sessions)
     provide(app, TUNNELS, _Tunnels())
     app.include_router(router, prefix="/api")
@@ -146,6 +148,7 @@ async def faces(tmp_path: Path) -> AsyncIterator[tuple[httpx.AsyncClient, _Recog
     await sessions.store.move("S-OTHER", "connected", peer_device="DEVICE-TWO")
     await sessions.store.name_partner("DEVICE-ONE", "Hollis Danforth")
     app = FastAPI()
+    answer_with_the_errors_own(app)
     provide(app, RECOGNITION, recognition)
     provide(app, SESSIONS, sessions)
     app.include_router(router, prefix="/api")

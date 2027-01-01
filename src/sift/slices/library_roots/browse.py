@@ -13,6 +13,7 @@ from pathlib import Path
 
 from sift.kernel.long_paths import real_path, stat_whole, system_path
 from sift.kernel.paths import PathEscape, confine, is_writable, mount_is_readonly
+from sift.kernel.refused import Answered
 
 
 @dataclass(frozen=True, slots=True)
@@ -33,8 +34,8 @@ class Listing:
     files: tuple[Entry, ...] = ()
 
 
-class BrowseRefused(Exception):
-    pass
+class BrowseRefused(Answered):
+    status = 400
 
 
 def _entry(path: Path) -> Entry:

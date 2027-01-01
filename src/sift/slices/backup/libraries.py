@@ -46,6 +46,7 @@ from sift.kernel.ledger import Actor, record_event
 from sift.kernel.log import get_logger
 from sift.kernel.long_paths import listed, read_bytes, real_path, system_path
 from sift.kernel.paths import is_writable
+from sift.kernel.refused import Answered
 from sift.kernel.sizes import size_said
 from sift.kernel.vocabulary import VIA_BACKUP
 from sift.kernel.vocabulary import Subject as LedgerSubject
@@ -110,7 +111,7 @@ _NO_SUPERVISOR = (
 )
 
 
-class LibraryError(Exception):
+class LibraryError(Answered):
     status = 409
 
 

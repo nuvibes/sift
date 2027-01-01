@@ -18,6 +18,7 @@ from sift.kernel.changes import About, announce_now, who_may_see_this_thing
 from sift.kernel.ledger import Actor, record_event
 from sift.kernel.log import get_logger
 from sift.kernel.records import FoundRecord, Subject
+from sift.kernel.refused import Answered
 from sift.kernel.vocabulary import Subject as DecisionSubject
 from sift.slices.stash_boxes.adapter import (
     EXACT as EXACT,
@@ -57,7 +58,10 @@ def kept_local_by(named: Sequence[tuple[str, str]]) -> str:
     return f"Kept local by {_KEPT_BY.get(kind, 'the')} {name}{more}"
 
 
-class KeptLocal(Exception):
+class KeptLocal(Answered):
+    status = 409
+    says = KEPT_LOCAL
+
     def __init__(self, message: str = KEPT_LOCAL) -> None:
         super().__init__(message)
 

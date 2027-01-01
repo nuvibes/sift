@@ -18,6 +18,7 @@ from sift.kernel.ledger import Actor, Object, record_event
 from sift.kernel.log import get_logger
 from sift.kernel.records import Subject as RecordSubject
 from sift.kernel.records import field as record_field
+from sift.kernel.refused import Answered
 from sift.kernel.sorting import sort_key
 from sift.kernel.sql_splice import splice
 from sift.kernel.vocabulary import Subject
@@ -231,7 +232,10 @@ _ALIAS_HELD = "SELECT 1 FROM site_aliases WHERE site_id = ? AND alias = ? COLLAT
 _REMOVE = "DELETE FROM sites WHERE id = ? RETURNING id"
 
 
-class BothHaveALogin(Exception):
+class BothHaveALogin(Answered):
+    status = 409
+    says = "Both Sites have saved cookies, and you can only keep one set. Delete the cookies of one Site first."
+
     def __init__(self, going: str, keeping: str) -> None:
         super().__init__(f"{going} and {keeping} both hold a login")
         self.going = going

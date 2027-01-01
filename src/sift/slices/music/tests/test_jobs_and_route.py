@@ -15,6 +15,7 @@ from sift.kernel.access.sentences_pieces import Line, text_of, thing
 from sift.kernel.config import Settings
 from sift.kernel.db import Connection
 from sift.kernel.jobs import JobContext, registered_handlers, registered_job_names
+from sift.kernel.refused import answer_with_the_errors_own
 from sift.slices.auth import csrf_protect, require_admin
 from sift.slices.music import schema
 from sift.slices.music.jobs import AUDIO_FINGERPRINT, register_handlers
@@ -124,6 +125,7 @@ def _lookup_app(lookup: _Lookup, starter: _Starter, *, key: bytes | None = _KEY)
     from sift.slices.music.lookup import LOOKUP, LOOKUP_STARTER
 
     app = FastAPI()
+    answer_with_the_errors_own(app)
     app.include_router(router)
     setattr(app.state, LOOKUP.name, lookup)
     setattr(app.state, LOOKUP_STARTER.name, starter)
@@ -235,6 +237,7 @@ def _press_app(starter: _Pressed) -> TestClient:
     from sift.slices.music.lookup import LOOKUP_STARTER
 
     app = FastAPI()
+    answer_with_the_errors_own(app)
     app.include_router(router)
     setattr(app.state, LOOKUP_STARTER.name, starter)
     app.dependency_overrides[require_admin] = lambda: Viewer(id="user-1", role=Role.ADMIN)
@@ -353,6 +356,7 @@ def test_a_file_that_shares_its_song_with_nothing_answers_an_empty_strip() -> No
     from sift.slices.auth import current_viewer
 
     app = FastAPI()
+    answer_with_the_errors_own(app)
     app.include_router(router)
     setattr(app.state, SERVICE.name, _Groups())
     app.dependency_overrides[current_viewer] = lambda: Viewer(id="user-1", role=Role.GUEST)
@@ -389,6 +393,7 @@ def test_a_file_with_no_readable_copy_is_marked_among_the_same_music() -> None:
             return ["01B"]
 
     app = FastAPI()
+    answer_with_the_errors_own(app)
     app.include_router(router)
     setattr(app.state, SERVICE.name, _Groups())
     app.dependency_overrides[current_viewer] = lambda: Viewer(id="user-1", role=Role.GUEST)

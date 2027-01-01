@@ -24,6 +24,7 @@ from sift.kernel.changes import About, ChangeBus, Subscription
 from sift.kernel.db import Database
 from sift.kernel.front_door import TOO_FAST
 from sift.kernel.ids import new_id
+from sift.kernel.refused import answer_with_the_errors_own
 from sift.kernel.tunnels import TunnelError
 from sift.kernel.wiring import provide
 from sift.slices.auth import csrf_protect, current_viewer, master_key
@@ -33,6 +34,7 @@ from sift.slices.swap import lock, requests, router_requests
 from sift.slices.swap.device import ensure_device
 from sift.slices.swap.handshake import LOCKED, REASON_DONE
 from sift.slices.swap.models import Chosen
+from sift.slices.swap.requests import RequestRefused
 from sift.slices.swap.router import router
 from sift.slices.swap.router_requests import REQUESTS, answers
 from sift.slices.swap.session import SESSIONS, SwapSessions
@@ -133,6 +135,7 @@ async def rig(
     sessions.sent_whole = service.sent_whole
     HOLDS[requests.ABOUT] = service.asked_said
     app = FastAPI()
+    answer_with_the_errors_own(app)
     provide(app, REQUESTS, service)
     provide(app, SESSIONS, sessions)
     app.include_router(router, prefix="/api")
@@ -878,9 +881,9 @@ async def test_approve_with_the_keys_locked_says_so_and_the_request_waits(rig: R
     approve, _ = answers(
         lambda: rig.requests, lambda: cast(Any, tunnels), lambda _user: None, _no_default
     )
-    with pytest.raises(HTTPException) as pressed:
+    with pytest.raises(RequestRefused) as pressed:
         await approve(admin, asked)
-    assert (pressed.value.status_code, pressed.value.detail) == (409, LOCKED)
+    assert (pressed.value.status, pressed.value.told()) == (409, LOCKED)
     assert rig.sessions._live == {}, "no swap is opened"
     (row,) = await rig.listed()
     assert (row["state"], row["session_id"]) == ("waiting", None)

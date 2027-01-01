@@ -16,6 +16,7 @@ from sift.kernel.content import ContentStore, VerdictProduct
 from sift.kernel.hardware import HardwareReport
 from sift.kernel.log import get_logger
 from sift.kernel.memo import PacedAnswer
+from sift.kernel.refused import Answered
 from sift.kernel.sampling import FACE_SAMPLING_VERSION
 from sift.kernel.seams import ReindexSeam
 from sift.kernel.threads import in_turn
@@ -37,8 +38,12 @@ def _face_answered(person_id: str, asset_id: str, how: str) -> dict[str, str]:
     return {"person_id": person_id, "asset_id": asset_id, "how": how}
 
 
-class FacesDisabled(Exception):
-    pass
+FACES_SWITCHED_OFF = "Facial recognition is off. Turn it on in Settings > Faces."
+
+
+class FacesDisabled(Answered):
+    status = 409
+    says = FACES_SWITCHED_OFF
 
 
 class SettingsReader(Protocol):
@@ -124,9 +129,6 @@ def status_of(tracks: int, identified: int) -> ScanStatus:
     if identified >= tracks:
         return ScanStatus.ALL_IDENTIFIED
     return ScanStatus.SOME_IDENTIFIED
-
-
-FACES_SWITCHED_OFF = "Facial recognition is off. Turn it on in Settings > Faces."
 
 
 @dataclass(frozen=True, slots=True)

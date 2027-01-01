@@ -12,6 +12,7 @@ from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore, LibraryStore, UserStateStore
 from sift.kernel.db import Database
 from sift.kernel.enrichment import Enricher, Naming
+from sift.kernel.refused import Answered
 from sift.kernel.seams import PhotoSetSeam
 from sift.kernel.whole_file import write_json_whole
 from sift.slices.stash_migration.ports import StashDoors
@@ -33,7 +34,9 @@ MOMENT_TAG = "From a Stash marker"
 SOURCE = "stash"
 
 
-class StashRefused(Exception):
+class StashRefused(Answered):
+    status = 409
+
     def __init__(self, message: str, *, status: int = 409) -> None:
         super().__init__(message)
         self.status = status

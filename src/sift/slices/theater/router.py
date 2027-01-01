@@ -26,12 +26,9 @@ from sift.slices.theater.service import (
     SERVICE,
     Arrangement,
     Cell,
-    NameTaken,
     Shape,
     Slot,
     TheaterService,
-    TooMany,
-    Unusable,
 )
 from sift.slices.theater.sessions import record_session
 
@@ -69,10 +66,6 @@ def _shape(body: ArrangementBody) -> Shape | None:
             for one in body.shape.slots
         ),
     )
-
-
-def name_taken(name: str) -> str:
-    return f'You already have a Saved Layout called "{name}".'
 
 
 def _out(arrangement: Arrangement) -> ArrangementOut:
@@ -131,14 +124,7 @@ async def save_arrangement(
     several cells' worth of setting up thrown away, so it is done deliberately by updating the one
     that was meant, not by matching a name.
     """
-    try:
-        saved = await service.save(viewer, body.name, body.layout, _shape(body), _cells(body))
-    except TooMany as full:
-        raise HTTPException(status.HTTP_409_CONFLICT, str(full)) from full
-    except NameTaken as taken:
-        raise HTTPException(status.HTTP_409_CONFLICT, name_taken(str(taken))) from taken
-    except Unusable as unusable:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(unusable)) from unusable
+    saved = await service.save(viewer, body.name, body.layout, _shape(body), _cells(body))
     return _out(saved)
 
 
@@ -155,19 +141,14 @@ async def update_arrangement(
     Scoped to the asker: an id belonging to another user names no row, and comes back as a plain
     not-found rather than as a refusal that would confirm the row exists.
     """
-    try:
-        changed = await service.update(
-            viewer,
-            arrangement_id,
-            body.name,
-            body.layout,
-            _shape(body),
-            _cells(body),
-        )
-    except NameTaken as taken:
-        raise HTTPException(status.HTTP_409_CONFLICT, name_taken(str(taken))) from taken
-    except Unusable as unusable:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(unusable)) from unusable
+    changed = await service.update(
+        viewer,
+        arrangement_id,
+        body.name,
+        body.layout,
+        _shape(body),
+        _cells(body),
+    )
     if changed is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Sift couldn't find this Saved Layout")
     return _out(changed)

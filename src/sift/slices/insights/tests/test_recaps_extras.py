@@ -19,6 +19,7 @@ from sift.kernel import wiring
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.config import Settings
 from sift.kernel.media import Encoder, FFmpegError
+from sift.kernel.refused import answer_with_the_errors_own
 from sift.kernel.subprocess import Priority
 from sift.kernel.wiring import provide
 from sift.slices.auth import csrf_protect, current_viewer, require_admin
@@ -44,6 +45,7 @@ FILE_A, FILE_B, FILE_C = (f"01HX00000000000000000000F{n}" for n in "ABC")
 @pytest.fixture
 def app(world: World, access: Repository) -> FastAPI:
     app = FastAPI()
+    answer_with_the_errors_own(app)
     provide(app, wiring.DATABASE, world.db)
     provide(app, wiring.ACCESS, access)
     provide(app, wiring.SETTINGS, Settings())

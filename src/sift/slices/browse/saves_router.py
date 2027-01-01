@@ -15,11 +15,12 @@ from sift.kernel.access import Repository, Viewer
 from sift.kernel.ingress import media_name
 from sift.kernel.long_paths import system_path
 from sift.kernel.reach import refuse_one
+from sift.kernel.refused import Answered
 from sift.kernel.storage_waits import HeardPath, heard
 from sift.kernel.wiring import SETTINGS_HUB, part_of
 from sift.slices.auth import current_viewer, require_admin
 from sift.slices.browse.models import SaveLogResponse, SaveRecord
-from sift.slices.browse.router import _missing, _service, log
+from sift.slices.browse.router import NoSuchFile, _missing, _service, log
 from sift.slices.browse.service import BrowseService
 
 router = APIRouter(tags=["browse"])
@@ -72,9 +73,9 @@ async def save_to_device(
         try:
             await heard(path, lambda waited: places.places_in(HeardPath(path, waited)))
         except places.CannotRemovePlaces as refusal:
-            raise _cannot_take_the_place_out() from refusal
+            raise PlaceStaysIn from refusal
         except lanes.StoppedAnswering:
-            raise _missing() from None
+            raise NoSuchFile from None
         return FileResponse(system_path(path), media_type="application/octet-stream")
 
     try:
@@ -83,9 +84,9 @@ async def save_to_device(
             path, lambda waited: places_kept.kept_copy(HeardPath(path, waited), outgoing)
         )
     except places.CannotRemovePlaces as refusal:
-        raise _cannot_take_the_place_out() from refusal
+        raise PlaceStaysIn from refusal
     except lanes.StoppedAnswering:
-        raise _missing() from None
+        raise NoSuchFile from None
 
     await service.record_save(viewer, asset_id)
     log.info("browse.saved_to_device", viewer_id=viewer.id, asset_id=asset_id)
@@ -96,11 +97,11 @@ async def save_to_device(
     )
 
 
-def _cannot_take_the_place_out() -> HTTPException:
-    return HTTPException(
-        status.HTTP_422_UNPROCESSABLE_CONTENT,
-        "Sift didn't save this file to your device, because it couldn't remove the file's"
-        " GPS location.",
+class PlaceStaysIn(Answered):
+    status = 422
+    says = (
+        "Sift didn't save this file to your device, because it couldn't remove the file's GPS"
+        " location."
     )
 
 

@@ -28,7 +28,6 @@ from sift.slices.backup.libraries import (
     LibrariesService,
     library_id,
 )
-from sift.slices.backup.libraries_router import _refusal
 from sift.slices.backup.service import SERVICE as BACKUP
 from sift.slices.backup.service import Busy, NotABackup
 from sift.testing.auth import establish_session
@@ -223,8 +222,8 @@ def test_opening_the_running_library_writes_no_line(app: TestClient) -> None:
 
 
 def test_a_busy_library_is_a_conflict_and_any_other_backup_refusal_is_the_files_fault() -> None:
-    assert _refusal(Busy("A backup is running.")).status_code == 409
-    assert _refusal(NotABackup("That file isn't a Sift backup.")).status_code == 422
+    assert Busy("A backup is running.").status == 409
+    assert NotABackup("That file isn't a Sift backup.").status == 422
 
 
 def test_an_uploaded_backup_becomes_a_library_and_the_upload_is_not_kept(app: TestClient) -> None:

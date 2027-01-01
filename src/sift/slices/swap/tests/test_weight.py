@@ -6,7 +6,6 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
-from fastapi import HTTPException
 
 from sift.kernel.access import Role, Viewer
 from sift.kernel.access.catalog import (
@@ -17,7 +16,15 @@ from sift.kernel.access.catalog import (
 )
 from sift.kernel.access.viewer import Concealment
 from sift.slices.swap import refusal
-from sift.slices.swap.models import Chosen, KeptOutFile, KeptOutFiles, Offer, RefusedBy, WeighSwap
+from sift.slices.swap.models import (
+    Chosen,
+    KeptOutFile,
+    KeptOutFiles,
+    NotToOffer,
+    Offer,
+    RefusedBy,
+    WeighSwap,
+)
 from sift.slices.swap.router import left_out_of_picks, weigh_picks
 from sift.slices.swap.router_keep_out import kept_from_swaps
 from sift.slices.swap.tests.test_offer import Library, _NoFilters, _SavedFilters, library  # noqa: F401
@@ -276,9 +283,9 @@ async def test_the_route_reads_a_page_of_the_files_left_out(library: Library) ->
     assert answer.total == 7
     assert asked == [(library.admin, ["p"], {"offset": 5, "limit": 20})]
     two = WeighSwap(chosen=[Chosen(kind="filter", id="a"), Chosen(kind="filter", id="b")])
-    with pytest.raises(HTTPException) as refused:
+    with pytest.raises(NotToOffer) as refused:
         await left_out_of_picks(two, _Sessions(), library.admin, 0, 20)  # type: ignore[arg-type]
-    assert refused.value.status_code == 422
+    assert refused.value.status == 422
 
 
 async def test_a_pick_that_is_gone_is_neither_named_nor_counted(library: Library) -> None:  # noqa: F811

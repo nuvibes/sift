@@ -18,6 +18,7 @@ from sift.kernel.log import get_logger
 from sift.kernel.public_net import UrlRejected
 from sift.kernel.ratelimit import HostRateLimiter, parse_retry_after
 from sift.kernel.records import FoundRecord, Subject
+from sift.kernel.refused import Answered
 from sift.slices.stash_boxes.reading import USERNAME_REFS as USERNAME_REFS
 from sift.slices.stash_boxes.reading import _evidence as _evidence
 from sift.slices.stash_boxes.reading import (
@@ -77,8 +78,8 @@ async def _no_tunnels(route: str | None) -> AsyncIterator[str | None]:
     yield None
 
 
-class StashBoxUnreachable(Exception):
-    pass
+class StashBoxUnreachable(Answered):
+    status = 502
 
 
 class StashBoxRefused(StashBoxUnreachable):

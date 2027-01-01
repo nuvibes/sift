@@ -21,9 +21,7 @@ from sift.slices.swap.requests import (
     LISTED,
     MOST_FILES,
     MOST_THINGS,
-    NO_REQUEST,
     AskedFile,
-    RequestMissing,
     RequestRefused,
     SentFile,
     ShownRequest,
@@ -186,12 +184,6 @@ def the_requests(request: Request) -> SwapRequests:
     return part_of(request, REQUESTS)
 
 
-def refusal(error: Exception) -> HTTPException:
-    if isinstance(error, RequestMissing):
-        return HTTPException(status.HTTP_404_NOT_FOUND, NO_REQUEST)
-    return HTTPException(status.HTTP_409_CONFLICT, str(error))
-
-
 def _file(one: AskedFile) -> dict[str, object]:
     return {
         "id": one.id,
@@ -270,11 +262,8 @@ async def ask_for_swap(
     refused = too_fast(pace, viewer.id)
     if refused is not None:
         raise refused
-    try:
-        things = [(one.kind, one.id) for one in body.things]
-        asked, waiting = await requests.ask(viewer, body.asset_ids, things)
-    except RequestRefused as error:
-        raise refusal(error) from None
+    things = [(one.kind, one.id) for one in body.things]
+    asked, waiting = await requests.ask(viewer, body.asset_ids, things)
     ((shown,), _total) = await requests.mine(access, viewer, only=asked)
     return _mine(requests, shown).model_copy(update={"already_waiting": waiting})
 
@@ -301,10 +290,7 @@ async def files_of_a_swap_request(
     offset: Offset = 0,
 ) -> RequestedFiles:
     """The next page of a request's files: any request's for an admin, the asker's own otherwise."""
-    try:
-        return _files(await requests.files(access, viewer, request_id, offset))
-    except RequestMissing as error:
-        raise refusal(error) from None
+    return _files(await requests.files(access, viewer, request_id, offset))
 
 
 @router.get("/swap/requests/{request_id}/sent")
@@ -316,10 +302,7 @@ async def sent_before_of_a_swap_request(
     offset: Offset = 0,
 ) -> SentFiles:
     """The files of a request its guest was sent in an earlier swap, a page at a time."""
-    try:
-        return _sent(await requests.sent_before(access, viewer, request_id, offset))
-    except RequestMissing as error:
-        raise refusal(error) from None
+    return _sent(await requests.sent_before(access, viewer, request_id, offset))
 
 
 @router.get("/swap/sent")
@@ -369,10 +352,7 @@ async def withdraw_swap_request(
     viewer: Annotated[Viewer, Depends(current_viewer)],
 ) -> Response:
     """Withdraw one of the asker's own requests while it waits."""
-    try:
-        await requests.withdraw(viewer, request_id)
-    except (RequestMissing, RequestRefused) as error:
-        raise refusal(error) from None
+    await requests.withdraw(viewer, request_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -416,10 +396,7 @@ async def decline_swap_request(
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> Response:
     """Decline a waiting request; the guest is told it was declined and nothing more."""
-    try:
-        await requests.decline(viewer, request_id)
-    except (RequestMissing, RequestRefused) as error:
-        raise refusal(error) from None
+    await requests.decline(viewer, request_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -434,10 +411,7 @@ async def undo_declining_swap_request(
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> Response:
     """Put a declined request back to waiting, with the files and the last day it had."""
-    try:
-        await requests.put_back(viewer, request_id)
-    except (RequestMissing, RequestRefused) as error:
-        raise refusal(error) from None
+    await requests.put_back(viewer, request_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -454,8 +428,8 @@ async def _approve(
         await requests.approve(
             viewer, request_id, tunnel_id=tunnel_id, master_key=key, send_again=send_again
         )
-    except (RequestMissing, RequestRefused, SwapRefused) as error:
-        raise refusal(error) from None
+    except SwapRefused as error:
+        raise RequestRefused(str(error)) from None
 
 
 def default_cannot_host(name: str) -> str:
@@ -493,9 +467,6 @@ def answers(
         await _approve(requests(), viewer, request_id, tunnel_id, key_of(viewer.id))
 
     async def decline(viewer: Viewer, request_id: str) -> None:
-        try:
-            await requests().decline(viewer, request_id)
-        except (RequestMissing, RequestRefused) as error:
-            raise refusal(error) from None
+        await requests().decline(viewer, request_id)
 
     return approve, decline

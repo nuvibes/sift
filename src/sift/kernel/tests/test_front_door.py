@@ -18,6 +18,7 @@ from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 from sift.kernel import body_cap, front_door
 from sift.kernel.body_cap import BodyCap
 from sift.kernel.front_door import FRONT_DOOR, FrontDoor, Guard, Pace, Reach, host_from, reach_of
+from sift.kernel.refused import answer_with_the_errors_own
 from sift.kernel.wiring import SETTINGS, Part, provide
 
 HOST = "sift.example.com"
@@ -37,6 +38,7 @@ def outside(caller: str = CALLER, **more: str) -> dict[str, str]:
 @pytest.fixture
 def app() -> FastAPI:
     made = FastAPI()
+    answer_with_the_errors_own(made)
 
     @made.get("/_app/immutable/app.js")
     async def kept_forever() -> Response:
@@ -476,6 +478,7 @@ def test_password_checks_on_a_session_are_limited_apart_from_the_rest(
 def test_one_kind_of_write_is_paced_per_user() -> None:
     part: Part[Pace] = Part("test_pace")
     app = FastAPI()
+    answer_with_the_errors_own(app)
     connection = Request({"type": "http", "app": app, "headers": []})
     pace = front_door.pace_of(connection, part, per_second=0.1, burst=2)
     assert front_door.pace_of(connection, part, per_second=9, burst=9) is pace

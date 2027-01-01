@@ -52,6 +52,10 @@ if TYPE_CHECKING:
 log = get_logger(__name__)
 
 
+class LibraryFolderMoving(LibraryError):
+    status = 409
+
+
 def _inside(base: Path, rel_path: str) -> Path:
     return confine(base, base / rel_path) if rel_path else confine(base, base)
 
@@ -292,7 +296,7 @@ class LibraryService:
         if root is None:
             return False
         if await self._library.folder_moving(root_id):
-            raise LibraryError(FOLDER_STILL_MOVING)
+            raise LibraryFolderMoving(FOLDER_STILL_MOVING)
 
         folder_ids = await self._library.folder_ids_in_root(root_id)
         await self._access.keep_what_folders_held(folder_ids, root_id=root_id)

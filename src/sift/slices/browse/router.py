@@ -53,6 +53,7 @@ from sift.kernel.log import get_logger
 from sift.kernel.mp4 import NEEDS_REPAIR_BYTES
 from sift.kernel.paging import MAX_PAGE_SIZE, resume_at
 from sift.kernel.partial_write import UNCHANGED
+from sift.kernel.refused import Answered
 from sift.kernel.sampling import sprite_frames
 from sift.kernel.seams import DisagreementSeam, FilterEngine, Narrowed, ReindexSeam
 from sift.kernel.selections import SELECTIONS, Selections
@@ -103,6 +104,11 @@ def _filters(request: Request) -> FilterEngine:
 
 async def _repairing(request: Request) -> bool:
     return bool(await part_of(request, SETTINGS_HUB).get_app(REPAIR_PLAYBACK_KEY))
+
+
+class NoSuchFile(Answered):
+    status = 404
+    says = _NOT_FOUND
 
 
 def _missing() -> HTTPException:
@@ -685,7 +691,7 @@ async def _serve_derivative(
         )
     except ValueError:
         log.warning("browse.derivative_unusable", asset_id=asset_id, kind=kind.value)
-        raise _missing() from None
+        raise NoSuchFile from None
     if served is None:
         raise _missing()
     return await serve_file(

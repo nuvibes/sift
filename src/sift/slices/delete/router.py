@@ -20,11 +20,10 @@ from sift.kernel.log import get_logger
 from sift.kernel.reach import (
     MOST_LEFT_NAMED,
     BulkWriteDone,
-    ConcealedByVault,
     FileLeft,
     files_left,
-    vault_locked,
 )
+from sift.kernel.refused import Answered
 from sift.kernel.seams import ForgetGoneSeam
 from sift.kernel.selections import SELECTIONS, FilesAsked, Selections
 from sift.kernel.wire import Wire
@@ -54,22 +53,16 @@ router = APIRouter(tags=["delete"])
 MAX_BULK_ASSETS = 500
 
 
+class NotRemoved(Answered):
+    status = 409
+
+
 def _deleter(request: Request) -> Deleter:
     return part_of(request, DELETER)
 
 
 def _selections(request: Request) -> Selections:
     return part_of(request, SELECTIONS)
-
-
-def _refusal(error: DeleteRefused) -> HTTPException:
-    if isinstance(error, ConcealedByVault):
-        return vault_locked()
-    if isinstance(error, NotFound):
-        return HTTPException(status.HTTP_404_NOT_FOUND, str(error))
-    if isinstance(error, NotAllowed):
-        return HTTPException(status.HTTP_403_FORBIDDEN, str(error))
-    return HTTPException(status.HTTP_409_CONFLICT, str(error))
 
 
 @router.delete("/assets/{asset_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -102,7 +95,7 @@ async def delete_asset(
             kept = Removal(0, 1, str(refused), str(refused), False, moved=int(moved), stayed=named)
             kept.kept[asset_id] = "moved" if moved else "other"
             await write_down(kept)
-        raise _refusal(refused) from refused
+        raise
     except OSError as error:
         held = held_open(error)
         said, _ = why_kept([error])
@@ -110,7 +103,7 @@ async def delete_asset(
         kept = replace(kept, in_use_by_sift=held_by_sift([error]))
         kept.kept[asset_id] = "in_use" if held else "other"
         await write_down(kept)
-        raise HTTPException(status.HTTP_409_CONFLICT, said) from error
+        raise NotRemoved(said) from error
     extra = sum(extra_of.values())
     went = Removal(1, 0, None, None, False, went=named, ended=(asset_id,))
     await write_down(replace(went, extra=extra, extra_of=extra_of))
@@ -312,23 +305,20 @@ async def delete_folder(
     """Delete a folder from the disk: every file Sift indexed under it, then the directories. A
     large one is handed to a task."""
     under = await _subfolders(library, folder_id)
-    try:
-        files = await deleter.files_in_folder(folder_id, actor=viewer)
-        if len(files) > MOST_WHILE_WAITING:
-            job_id = await start_folder_task(
-                queue, folder_id, files=files, inside=under, deleter=deleter, actor=viewer
-            )
-            log.info("delete.folder_handed_to_task", files=len(files))
-            return FolderDeleted(
-                files=len(files),
-                copies=sum(len(copies) for copies in files.values()),
-                directories=0,
-                left_behind=False,
-                job_id=job_id,
-            )
-        cleared = await deleter.remove_folder(folder_id, actor=viewer)
-    except DeleteRefused as refused:
-        raise _refusal(refused) from refused
+    files = await deleter.files_in_folder(folder_id, actor=viewer)
+    if len(files) > MOST_WHILE_WAITING:
+        job_id = await start_folder_task(
+            queue, folder_id, files=files, inside=under, deleter=deleter, actor=viewer
+        )
+        log.info("delete.folder_handed_to_task", files=len(files))
+        return FolderDeleted(
+            files=len(files),
+            copies=sum(len(copies) for copies in files.values()),
+            directories=0,
+            left_behind=False,
+            job_id=job_id,
+        )
+    cleared = await deleter.remove_folder(folder_id, actor=viewer)
     await forgets.forget_gone("folder", folder_id, name=None, by=viewer, also=under)
     return FolderDeleted(
         files=cleared.assets,

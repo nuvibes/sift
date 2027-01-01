@@ -13,6 +13,7 @@ from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, telling
 from sift.kernel.db import Connection, IntegrityError
 from sift.kernel.ids import new_id
+from sift.kernel.refused import Answered
 from sift.kernel.sql_splice import splice
 
 MAX_NAME = 60
@@ -81,8 +82,9 @@ SELECT COUNT(DISTINCT a.subject_user_id) AS guests,
 )
 
 
-class GroupNameTaken(ValueError):
-    pass
+class GroupNameTaken(Answered, ValueError):
+    status = 409
+    says = "You already have a group with that name."
 
 
 @dataclass(frozen=True, slots=True)

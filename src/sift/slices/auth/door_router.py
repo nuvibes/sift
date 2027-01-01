@@ -11,16 +11,6 @@ from sift.kernel.access import Viewer
 from sift.kernel.config import Settings
 from sift.kernel.front_door import HOME_ONLY, came_from_outside
 from sift.slices.auth.crypto import hash_token
-from sift.slices.auth.errors import (
-    CodeAlreadyOn,
-    InvalidCredentials,
-    MasterKeyCorrupted,
-    MasterKeyShared,
-    NoMasterKey,
-    NoSuchInvite,
-    NoSuchUser,
-    NotAGuestUser,
-)
 from sift.slices.auth.models import (
     AgainRequest,
     AgainState,
@@ -38,7 +28,6 @@ from sift.slices.auth.models import (
     SignedInResponse,
     ViewerResponse,
 )
-from sift.slices.auth.passwords import PasswordPolicyError
 from sift.slices.auth.service import AuthService
 from sift.slices.auth.sessions import (
     begin_session,
@@ -58,34 +47,18 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 Service = Annotated[AuthService, Depends(service_of)]
 
-_LINK_GONE = "That link doesn't work. It may have been used already, or it expired."
-
-
-def _wrong_password() -> HTTPException:
-    return HTTPException(status.HTTP_401_UNAUTHORIZED, "Incorrect password.")
-
-
-def _already_on() -> HTTPException:
-    return HTTPException(status.HTTP_409_CONFLICT, "Sign-in codes are already on.")
-
 
 Config = Annotated[Settings, Depends(wiring.settings)]
 
 
 async def _password(service: AuthService, viewer: Viewer, password: str) -> None:
-    try:
-        await service.password_given(viewer.id, password)
-    except InvalidCredentials as exc:
-        raise _wrong_password() from exc
+    await service.password_given(viewer.id, password)
 
 
 async def _moved(
     request: Request, response: Response, settings: Settings, service: AuthService
 ) -> str:
-    try:
-        moved = await service.move(token_from(request))
-    except InvalidCredentials as exc:
-        raise _wrong_password() from exc
+    moved = await service.move(token_from(request))
     move_session(request, response, settings, moved)
     return moved.session_token
 
@@ -147,11 +120,8 @@ async def offer_codes(
     """What an authenticator app scans. Codes are on only once one has been given back."""
     response.headers["Cache-Control"] = "no-store"
     await _password(service, viewer, body.password)
-    try:
-        username = await service.username_of(viewer.id) or ""
-        offered = await service.codes.offer(viewer.id, username, body.password)
-    except CodeAlreadyOn as exc:
-        raise _already_on() from exc
+    username = await service.username_of(viewer.id) or ""
+    offered = await service.codes.offer(viewer.id, username, body.password)
     await _moved(request, response, settings, service)
     return CodeOfferResponse(address=offered.address, typed=offered.typed)
 
@@ -168,12 +138,9 @@ async def turn_codes_on(
     """Turn codes on with the first one the app shows; the backup codes are in this reply only."""
     response.headers["Cache-Control"] = "no-store"
     await _password(service, viewer, body.password)
-    try:
-        made = await service.codes.confirm(
-            viewer.id, body.password, body.code, session=hash_token(token_from(request))
-        )
-    except CodeAlreadyOn as exc:
-        raise _already_on() from exc
+    made = await service.codes.confirm(
+        viewer.id, body.password, body.code, session=hash_token(token_from(request))
+    )
     if made is None:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -202,12 +169,6 @@ async def turn_codes_off(
     await _moved(request, response, settings, service)
 
 
-_KEY_NOT_CHANGED = (
-    "Sift couldn't change the key that protects your saved cookies and keys. The old"
-    " key still works."
-)
-
-
 @router.post("/master-key", dependencies=[Depends(csrf_protect)])
 async def change_master_key(
     body: AgainRequest,
@@ -216,12 +177,7 @@ async def change_master_key(
 ) -> MasterKeyChanged:
     """Seal every saved secret under a new master key, the password given. The front door
     refuses it from outside."""
-    try:
-        done = await service.change_master_key(viewer.id, body.password)
-    except InvalidCredentials as exc:
-        raise _wrong_password() from exc
-    except (NoMasterKey, MasterKeyShared, MasterKeyCorrupted) as exc:
-        raise HTTPException(status.HTTP_409_CONFLICT, _KEY_NOT_CHANGED) from exc
+    done = await service.change_master_key(viewer.id, body.password)
     return MasterKeyChanged(sealed=done.sealed, unreadable=done.unreadable)
 
 
@@ -271,14 +227,7 @@ async def sign_out_user(
 ) -> None:
     """End every session a guest has. Their password still works."""
     del admin
-    try:
-        await service.sign_out_user(user_id)
-    except NoSuchUser as exc:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "there's no such user") from exc
-    except NotAGuestUser as exc:
-        raise HTTPException(
-            status.HTTP_403_FORBIDDEN, "you can only manage guest users here"
-        ) from exc
+    await service.sign_out_user(user_id)
 
 
 @router.post(
@@ -319,14 +268,7 @@ async def make_invite(
     """A link for a guest to choose their own password from, once; it replaces the last one."""
     del admin
     response.headers["Cache-Control"] = "no-store"
-    try:
-        made = await service.invite(user_id)
-    except NoSuchUser as exc:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "there's no such user") from exc
-    except NotAGuestUser as exc:
-        raise HTTPException(
-            status.HTTP_403_FORBIDDEN, "you can only manage guest users here"
-        ) from exc
+    made = await service.invite(user_id)
     return InviteResponse(token=made.token, expires_at=made.expires_at)
 
 
@@ -340,23 +282,13 @@ async def cancel_invite(
 ) -> None:
     """End a guest's unused invite link."""
     del admin
-    try:
-        await service.cancel_invite(user_id)
-    except NoSuchUser as exc:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "there's no such user") from exc
-    except NotAGuestUser as exc:
-        raise HTTPException(
-            status.HTTP_403_FORBIDDEN, "you can only manage guest users here"
-        ) from exc
+    await service.cancel_invite(user_id)
 
 
 @router.post("/invite/look")
 async def look_at_invite(body: InviteLookRequest, service: Service) -> InviteLookResponse:
     """Who a link is for, so the page can say the username it will sign in."""
-    try:
-        return InviteLookResponse(username=(await service.invited(body.token)).username)
-    except NoSuchInvite as exc:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, _LINK_GONE) from exc
+    return InviteLookResponse(username=(await service.invited(body.token)).username)
 
 
 @router.post("/invite")
@@ -369,14 +301,9 @@ async def accept_invite(
 ) -> ViewerResponse:
     """Set the password a guest chose, use the link up, and sign them in."""
     seconds = await session_seconds(request)
-    try:
-        result = await service.accept_invite(
-            body.token, body.password, ttl_seconds=seconds, outside=came_from_outside(request)
-        )
-    except (NoSuchInvite, InvalidCredentials) as exc:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, _LINK_GONE) from exc
-    except PasswordPolicyError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    result = await service.accept_invite(
+        body.token, body.password, ttl_seconds=seconds, outside=came_from_outside(request)
+    )
     await service.logout(token_from(request))
     begin_session(request, response, settings, result, seconds)
     await service.signed_in_here(

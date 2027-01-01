@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
 
+from sift.kernel.refused import Answered
 from sift.slices.swap.models import (
     GROUP_SAMPLE,
     GroupKind,
@@ -13,6 +14,7 @@ from sift.slices.swap.models import (
     HeldReason,
     ManifestFile,
     ManifestGroup,
+    NotToOffer,
     Offer,
     OfferedFile,
     PersonRow,
@@ -22,6 +24,11 @@ SONGS = "songs"
 LOOSE = "loose"
 
 _HELD_AS: Mapping[HeldReason, HeldAs] = {"same": "same", "near": "look"}
+
+
+class GroupNotOffered(Answered):
+    status = 404
+    says = "That group isn't in the offer."
 
 
 def person_key(index: int) -> str:
@@ -118,6 +125,8 @@ def files_of_group(
     offset: int,
     limit: int,
 ) -> tuple[list[ManifestFile], int]:
+    if key not in groups.members:
+        raise GroupNotOffered
     members = groups.members[key]
     page = members[max(0, offset) : max(0, offset) + max(0, limit)]
     return [file_of(offer.files[n], held) for n in page], len(members)
@@ -130,7 +139,7 @@ def keys_skipped(
     unticked: set[str] = set()
     for key in skipped:
         if key not in groups.members:
-            raise ValueError("That group isn't in the offer.")
+            raise NotToOffer("That group isn't in the offer.")
         index = index_of(key)
         if index is not None:
             people.add(index)

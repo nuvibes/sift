@@ -3,23 +3,25 @@
 from __future__ import annotations
 
 from sift.kernel.jobs import JobFailedPermanently
-from sift.kernel.reach import ConcealedByVault
+from sift.kernel.reach import VAULT_LOCKED, ConcealedByVault
+from sift.kernel.refused import Answered
 
 
-class Refused(ValueError):
-    pass
+class Refused(Answered, ValueError):
+    status = 409
 
 
 class NotFound(Refused):
-    pass
+    status = 404
 
 
 class NotAllowed(Refused):
-    pass
+    status = 403
 
 
 class VaultLocked(NotFound, ConcealedByVault):
-    pass
+    status = 423
+    says = VAULT_LOCKED
 
 
 class ProductionFailed(JobFailedPermanently):

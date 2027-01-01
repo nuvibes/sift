@@ -25,6 +25,7 @@ from sift.kernel.jobs import PRESSED_PRIORITY, JobQueue, JobState
 from sift.kernel.log import get_logger
 from sift.kernel.long_paths import read_bytes, real_path, system_path, write_bytes
 from sift.kernel.media import Accelerator, Encoder
+from sift.kernel.refused import Answered
 from sift.kernel.threads import on_serving_thread
 from sift.kernel.wiring import Part
 from sift.slices.player import policy, tuning
@@ -47,8 +48,9 @@ def segments_at_once(encoder: Encoder) -> int:
     return 1 if encoder is Encoder.CPU else tuning.HARDWARE_SEGMENT_JOBS
 
 
-class SegmentUnavailable(Exception):
-    pass
+class SegmentUnavailable(Answered):
+    status = 503
+    says = "Sift couldn't load the next part of the video. Try again."
 
 
 _RANGE = re.compile(r"^bytes=(\d*)-(\d*)$")

@@ -29,11 +29,9 @@ from sift.slices.faces.models_http import (
 )
 from sift.slices.faces.router_common import (
     _missing,
-    _off,
     _service,
 )
 from sift.slices.faces.service import (
-    FacesDisabled,
     FaceService,
 )
 
@@ -120,10 +118,7 @@ async def confirm_face(
         raise _missing()
     if not await service.may_see_crop(viewer, track_id):
         raise _missing()
-    try:
-        await service.confirm(track_id, body.person_id, viewer=viewer)
-    except FacesDisabled:
-        raise _off() from None
+    await service.confirm(track_id, body.person_id, viewer=viewer)
     await ask_for_rematching(queue)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -145,10 +140,7 @@ async def reject_face(
         raise _missing()
     if not await service.may_see_crop(viewer, track_id):
         raise _missing()
-    try:
-        done = await service.refuse_face(viewer, track_id, body.person_id)
-    except FacesDisabled:
-        raise _off() from None
+    done = await service.refuse_face(viewer, track_id, body.person_id)
     return FacesRefused(changed=done.changed, decision_id=done.decision_id or None)
 
 
@@ -159,10 +151,7 @@ async def pile_tracks(
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> PileTracks:
     """Every face in this pile this user may see, by id. See `PileTracks`."""
-    try:
-        ids = await service.pile_track_ids(viewer, pile_id)
-    except FacesDisabled:
-        raise _off() from None
+    ids = await service.pile_track_ids(viewer, pile_id)
     if ids is None:
         raise _missing()
     return PileTracks(track_ids=ids, total=len(ids))
@@ -178,10 +167,7 @@ async def ignore_group(
 
     The address keeps the stored word, `ignore` (`queue.IGNORED`).
     """
-    try:
-        recorded = await service.ignore(pile_id, viewer)
-    except FacesDisabled:
-        raise _off() from None
+    recorded = await service.ignore(pile_id, viewer)
     if recorded is None:
         raise _missing()
     return GroupSetAside(settled=True, decision_id=recorded)
@@ -194,9 +180,6 @@ async def restore_group(
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> Response:
     """Bring a discarded pile back, with its faces."""
-    try:
-        if not await service.restore(pile_id):
-            raise _missing()
-    except FacesDisabled:
-        raise _off() from None
+    if not await service.restore(pile_id):
+        raise _missing()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

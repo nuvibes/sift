@@ -30,7 +30,6 @@ from sift.kernel.config import Settings
 from sift.kernel.content import FolderRow, LibraryError, LibraryStore, Root, RootKind
 from sift.kernel.content.library import (
     FolderMissing,
-    FolderNotAnswering,
     FolderSilent,
     named_after,
 )
@@ -42,6 +41,7 @@ from sift.kernel.library_write import LibraryWriteRefused, check_folder_may_chan
 from sift.kernel.log import get_logger
 from sift.kernel.long_paths import stat_whole
 from sift.kernel.paths import PathEscape, Presence, confine, is_writable, presence
+from sift.kernel.refused import Answered
 from sift.kernel.seams import SettingsSeam
 from sift.kernel.told_outside import answering_outside, folder_by_name
 from sift.kernel.vocabulary import Subject
@@ -51,7 +51,7 @@ from sift.kernel.workbench import Recorder
 from sift.slices.auth import csrf_protect, current_viewer, require_admin, require_vault_pin
 from sift.slices.library_roots import quarantine
 from sift.slices.library_roots import queue as queues
-from sift.slices.library_roots.browse import BrowseRefused, look, machine_roots
+from sift.slices.library_roots.browse import look, machine_roots
 from sift.slices.library_roots.jobs import SCAN, queue_scan, scan_shape
 from sift.slices.library_roots.models import (
     BringBack,
@@ -85,6 +85,11 @@ from sift.slices.library_roots.watcher import WATCHER
 log = get_logger(__name__)
 
 router = APIRouter(prefix="/library", tags=["library"])
+
+
+class FolderNotThere(Answered):
+    status = 404
+    says = "That folder isn't in your library anymore."
 
 
 def _service(request: Request) -> LibraryService:
@@ -128,12 +133,6 @@ async def _why_not_written(path: Path) -> str | None:
 async def _refusing(roots: Sequence[Root]) -> dict[str, str | None]:
     said = await asyncio.gather(*(_why_not_written(Path(one.abs_path)) for one in roots))
     return dict(zip((one.id for one in roots), said, strict=True))
-
-
-def _refused(refusal: LibraryError) -> HTTPException:
-    silent = isinstance(refusal, FolderNotAnswering)
-    code = status.HTTP_409_CONFLICT if silent else status.HTTP_400_BAD_REQUEST
-    return HTTPException(code, str(refusal))
 
 
 def _root_view(
@@ -235,10 +234,7 @@ async def add_grant(
 ) -> GrantView:
     """Record a folder chosen in the operating system's folder dialog; refusals are 400s with their
     sentence."""
-    try:
-        grant = await library.grant(Path(body.path))
-    except LibraryError as refusal:
-        raise _refused(refusal) from refusal
+    grant = await library.grant(Path(body.path))
     return GrantView(id=grant.id, path=grant.abs_path, granted_at=grant.granted_at)
 
 
@@ -263,10 +259,7 @@ async def browse(
         roots = await machine_roots()
     else:
         roots = await _places(library)
-    try:
-        listing = await look(roots, Path(path) if path else None, names)
-    except BrowseRefused as refusal:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(refusal)) from refusal
+    listing = await look(roots, Path(path) if path else None, names)
 
     return BrowseView(
         path=listing.path,
@@ -362,10 +355,7 @@ async def add_root(
     PIN."""
     if body.vault:
         await require_vault_pin(request, viewer)
-    try:
-        root = await service.add_root(abs_path=Path(body.abs_path))
-    except LibraryError as refusal:
-        raise _refused(refusal) from refusal
+    root = await service.add_root(abs_path=Path(body.abs_path))
     await _rewatch(request)
     react = part_or_none(request, wiring.ON_FOLDER_ADDED)
     taken_over = await react(root.id, viewer.id, body.scan) if react is not None else False
@@ -420,10 +410,7 @@ async def remove_root(
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> None:
     """Forget a root and everything indexed under it. Deletes no file."""
-    try:
-        removed = await service.remove_root(root_id, actor=Actor.user(viewer.id))
-    except LibraryError as refusal:
-        raise HTTPException(status.HTTP_409_CONFLICT, str(refusal)) from refusal
+    removed = await service.remove_root(root_id, actor=Actor.user(viewer.id))
     if not removed:
         raise HTTPException(
             status.HTTP_404_NOT_FOUND, "That library folder isn't in your library anymore."
@@ -798,9 +785,7 @@ async def folder_properties(
     try:
         directory, created_at = await _on_the_disk(Path(root.abs_path), folder.rel_path)
     except (LibraryError, OSError, ValueError, PathEscape):
-        raise HTTPException(
-            status.HTTP_404_NOT_FOUND, "That folder isn't in your library anymore."
-        ) from None
+        raise FolderNotThere from None
 
     contents = await access.folder_contents(viewer, folder, copies=copies)
     counted = contents or FolderContents(files=0, bytes=0, folders=0)
@@ -855,10 +840,7 @@ async def make_folder(
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> FolderView:
     """Create a folder inside a library; refusals are 400s with their sentence."""
-    try:
-        folder = await service.create_folder(parent_id=body.parent_id, name=body.name)
-    except LibraryWriteRefused as refusal:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(refusal)) from refusal
+    folder = await service.create_folder(parent_id=body.parent_id, name=body.name)
     return _written(folder)
 
 
@@ -869,10 +851,7 @@ async def place_folder(
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> FolderView:
     """The folder with this name inside another, recorded if on the disk and created if not."""
-    try:
-        folder = await service.place_folder(parent_id=body.parent_id, name=body.name)
-    except LibraryWriteRefused as refusal:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(refusal)) from refusal
+    folder = await service.place_folder(parent_id=body.parent_id, name=body.name)
     return _written(folder)
 
 
@@ -884,15 +863,12 @@ async def change_folder(
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> FolderView:
     """Rename a folder or move it, on the disk and in the tree together; it keeps its id."""
-    try:
-        folder = await service.move_folder(
-            folder_id=folder_id,
-            parent_id=body.parent_id,
-            name=body.name,
-            actor=Actor.user(viewer.id),
-        )
-    except LibraryWriteRefused as refusal:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(refusal)) from refusal
+    folder = await service.move_folder(
+        folder_id=folder_id,
+        parent_id=body.parent_id,
+        name=body.name,
+        actor=Actor.user(viewer.id),
+    )
     return _written(folder)
 
 
@@ -907,10 +883,7 @@ async def root_moved(
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> RootView:
     """Tell Sift where a library folder is now, after it was moved or renamed outside Sift."""
-    try:
-        root = await service.repoint_root(root_id, Path(body.abs_path))
-    except LibraryError as refusal:
-        raise _refused(refusal) from refusal
+    root = await service.repoint_root(root_id, Path(body.abs_path))
     if root is None:
         raise HTTPException(
             status.HTTP_404_NOT_FOUND, "That library folder isn't in your library anymore."

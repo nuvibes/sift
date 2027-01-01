@@ -20,7 +20,6 @@ from sift.slices.faces.models_subscriptions import (
 from sift.slices.faces.router_common import _off, log
 from sift.slices.faces.service_subscriptions import (
     SUBSCRIPTIONS,
-    SubscriptionRefused,
     Subscriptions,
 )
 
@@ -80,12 +79,9 @@ async def subscribe(
     check's job."""
     if key is None:
         raise HTTPException(status.HTTP_409_CONFLICT, LOCKED)
-    try:
-        subscription_id = await subscriptions.subscribe(
-            name=body.name, address=body.address, master_key=key
-        )
-    except SubscriptionRefused as refused:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(refused)) from None
+    subscription_id = await subscriptions.subscribe(
+        name=body.name, address=body.address, master_key=key
+    )
     if not await subscriptions.faces_on():
         return FingerprintSubscriptionAsked(job_id=None)
     job_id = await subscriptions.ask_now(subscription_id, by=viewer.id)

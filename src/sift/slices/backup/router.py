@@ -5,13 +5,12 @@ from __future__ import annotations
 import asyncio
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
+from fastapi import APIRouter, Depends, File, Query, Request, UploadFile, status
 from fastapi.responses import FileResponse
 
 from sift.kernel.access import Viewer
 from sift.kernel.jobs.clock import reschedule
 from sift.kernel.long_paths import system_path
-from sift.kernel.settings_registry import SettingError
 from sift.kernel.wiring import QUEUE, part_of
 from sift.slices.auth import SERVICE as AUTH
 from sift.slices.auth import csrf_protect, require_admin, token_from
@@ -44,11 +43,7 @@ from sift.slices.backup.service import (
     MONTHLY_KEY,
     SERVICE,
     WEEKLY_KEY,
-    BackupError,
     BackupService,
-    Busy,
-    DestinationRefused,
-    NotThere,
 )
 
 router = APIRouter(prefix="/backup", tags=["backup"])
@@ -58,14 +53,6 @@ _CHUNK = 1024 * 1024
 
 def _service(request: Request) -> BackupService:
     return part_of(request, SERVICE)
-
-
-def _refusal(error: BackupError) -> HTTPException:
-    if isinstance(error, (DestinationRefused, Busy)):
-        return HTTPException(status.HTTP_409_CONFLICT, str(error))
-    if isinstance(error, NotThere):
-        return HTTPException(status.HTTP_404_NOT_FOUND, str(error))
-    return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error))
 
 
 @router.post(
@@ -83,10 +70,7 @@ async def export_now(
     202: the backup is a task, minutes long on a large library, which the screen follows. A
     backup already asked for, or other work holding the library, is a 409 with its sentence.
     """
-    try:
-        job_id = await ask_to_save(_service(request), part_of(request, QUEUE), admin)
-    except BackupError as error:
-        raise _refusal(error) from error
+    job_id = await ask_to_save(_service(request), part_of(request, QUEUE), admin)
     return BackupStarted(job_id=job_id)
 
 
@@ -97,10 +81,7 @@ async def copy_of(
     _admin: Annotated[Viewer, Depends(require_admin)],
 ) -> FileResponse:
     """A copy of one listed backup for a browser on another device; any other name is a 404."""
-    try:
-        found = await _service(request).left_alone_file(name)
-    except BackupError as error:
-        raise _refusal(error) from error
+    found = await _service(request).left_alone_file(name)
     kind = "application/zip" if found.suffix == ".zip" else "application/octet-stream"
     return FileResponse(system_path(found), media_type=kind, filename=found.name)
 
@@ -140,8 +121,6 @@ async def restore(
         manifest = await service.restore(
             staged, admin, signed_in=lambda: auth_service.after_restore(kept)
         )
-    except BackupError as error:
-        raise _refusal(error) from error
     finally:
         await service.discard(staged)
 
@@ -184,28 +163,23 @@ async def update_schedule(
 ) -> ScheduleView:
     """Save the schedule, checking the folder now as well as at run time."""
     service = _service(request)
-    try:
-        figures = {
-            key: value
-            for key, value in (
-                (KEEP_KEY, body.keep),
-                (DAILY_KEY, body.daily),
-                (WEEKLY_KEY, body.weekly),
-                (MONTHLY_KEY, body.monthly),
-            )
-            if value is not None
-        }
-        await service.set_schedule(
-            admin,
-            figures=figures,
-            folder=body.folder,
-            every_days=body.every_days,
-            at=body.at,
+    figures = {
+        key: value
+        for key, value in (
+            (KEEP_KEY, body.keep),
+            (DAILY_KEY, body.daily),
+            (WEEKLY_KEY, body.weekly),
+            (MONTHLY_KEY, body.monthly),
         )
-    except BackupError as error:
-        raise _refusal(error) from error
-    except SettingError as error:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from error
+        if value is not None
+    }
+    await service.set_schedule(
+        admin,
+        figures=figures,
+        folder=body.folder,
+        every_days=body.every_days,
+        at=body.at,
+    )
 
     await reschedule("backup")
     return await _schedule_view(service)
@@ -250,10 +224,7 @@ async def delete_unmarked(
 ) -> UnmarkedBackupsView:
     """Delete one unmarked backup by the name the list showed, and answer the list as it stands."""
     service = _service(request)
-    try:
-        await service.delete_unmarked(name, admin)
-    except BackupError as error:
-        raise _refusal(error) from error
+    await service.delete_unmarked(name, admin)
     return await _unmarked_view(service)
 
 
@@ -310,10 +281,5 @@ async def prune(
     404 when the folder cannot be read. Nothing is deleted on any refusal."""
     service = _service(request)
     tiers = Tiers(daily=body.daily, weekly=body.weekly, monthly=body.monthly, newest=body.keep)
-    try:
-        keeping = await service.prune(admin, tiers, body.going)
-    except BackupError as error:
-        raise _refusal(error) from error
-    except SettingError as error:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from error
+    keeping = await service.prune(admin, tiers, body.going)
     return _keeping_view(keeping)

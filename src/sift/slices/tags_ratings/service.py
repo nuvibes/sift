@@ -60,6 +60,7 @@ from sift.kernel.ledger import (
     taken_back,
 )
 from sift.kernel.log import get_logger
+from sift.kernel.refused import Answered
 from sift.kernel.sorting import sort_key
 from sift.kernel.sql_splice import splice
 from sift.kernel.vocabulary import Subject
@@ -77,8 +78,9 @@ def _and_the_actor(told: Audience, actor: Actor) -> Audience:
     return told
 
 
-class TagLoop(Exception):
-    pass
+class TagLoop(Answered):
+    status = 422
+    says = "A Tag can't belong to itself, or to a Tag that belongs to it. Choose a different Tag."
 
 
 class DuplicateTag(Exception):

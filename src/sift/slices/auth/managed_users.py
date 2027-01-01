@@ -20,6 +20,7 @@ from sift.slices.auth.errors import (
     NoSuchUser,
     NotAGuestUser,
     TooManyRenames,
+    UnusableGuestName,
     UnusableUsername,
     UsernameTaken,
 )
@@ -97,12 +98,12 @@ _RESET_RENAME_WINDOW = "UPDATE users SET renames = 1, renames_since = ? WHERE id
 _DELETE_USER = "DELETE FROM users WHERE id = ?"
 
 
-def clean_username(username: str) -> str:
+def clean_username(username: str, unusable: type[UnusableUsername] = UnusableGuestName) -> str:
     cleaned = username.strip()
     if not cleaned:
-        raise UnusableUsername("Enter a username.")
+        raise unusable("Enter a username.")
     if holds_line_break(cleaned):
-        raise UnusableUsername("A username can't contain a line break.")
+        raise unusable("A username can't contain a line break.")
     return cleaned
 
 

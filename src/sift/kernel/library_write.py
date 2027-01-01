@@ -24,12 +24,15 @@ from sift.kernel.filenames import InvalidFilename, check_folder_name
 from sift.kernel.log import get_logger
 from sift.kernel.long_paths import refused_for_length, system_path, too_long
 from sift.kernel.paths import Making, may_delete
+from sift.kernel.refused import Answered
 from sift.kernel.storage_waits import NOT_ANSWERING, or_undone
 
 log = get_logger(__name__)
 
 
-class LibraryWriteRefused(Exception):
+class LibraryWriteRefused(Answered):
+    status = 400
+
     for_a_person = True
 
     def __init__(

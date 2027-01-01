@@ -52,14 +52,6 @@ def _missing() -> HTTPException:
     return HTTPException(status.HTTP_404_NOT_FOUND, _NOT_FOUND)
 
 
-def _site_loop() -> HTTPException:
-    return HTTPException(
-        status.HTTP_422_UNPROCESSABLE_CONTENT,
-        "A Site can't belong to itself, or to a Site that belongs to it. Choose a different Site.",
-        headers={"Sift-Field": "parent"},
-    )
-
-
 def _person_card(
     person: Person,
     *,

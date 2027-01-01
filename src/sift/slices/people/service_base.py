@@ -35,6 +35,7 @@ from sift.kernel.covers import chosen_from_row, cover_change
 from sift.kernel.db import Connection, Database, Row
 from sift.kernel.ids import new_id
 from sift.kernel.ledger import ACTOR_SIFT, ACTOR_USER, Actor, Object, record_event
+from sift.kernel.refused import Answered
 from sift.kernel.sorting import sort_key
 from sift.kernel.vocabulary import MADE_VIAS, Subject, SubjectKind
 from sift.kernel.when import today as machine_today
@@ -69,12 +70,20 @@ _IS_A_RECORD_ID = re.compile(
 )
 
 
-class SiteLoop(Exception):
-    pass
+UNDER_ITS_PARENT = {"Sift-Field": "parent"}
 
 
-class DuplicateAlias(Exception):
-    pass
+class SiteLoop(Answered):
+    status = 422
+    says = (
+        "A Site can't belong to itself, or to a Site that belongs to it. Choose a different Site."
+    )
+    headers = UNDER_ITS_PARENT
+
+
+class DuplicateAlias(Answered):
+    status = 409
+    says = "this Person already has that alias"
 
 
 PROMOTED: tuple[tuple[str, str], ...] = (

@@ -24,6 +24,7 @@ from sift.kernel.access.catalog import people_kept_local_among
 from sift.kernel.db import Database
 from sift.kernel.jobs import JobQueue
 from sift.kernel.paging import MAX_PAGE_SIZE
+from sift.kernel.refused import Answered
 from sift.kernel.serving import face_version
 from sift.slices.auth import csrf_protect, require_admin
 from sift.slices.faces.jobs import (
@@ -67,6 +68,10 @@ from sift.slices.faces.service_references import band_of
 from sift.slices.faces.weights import CATALOG, WeightError, installed
 
 router = APIRouter(tags=["faces"])
+
+
+class ModelsNotReady(Answered):
+    status = 409
 
 
 def _pack_filename(name: str) -> str:
@@ -268,13 +273,13 @@ async def import_pack(
     try:
         outcome = await service.import_pack(await file.read(), while_off=True)
     except WeightError as error:
-        raise HTTPException(status.HTTP_409_CONFLICT, str(error)) from error
-    except PackError as error:
+        raise ModelsNotReady(str(error)) from error
+    except PackError:
         log.info("faces.pack.rejected", reason="pack")
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(error)) from error
+        raise
     except (ValueError, KeyError, OSError) as error:
         log.info("faces.pack.rejected", reason=type(error).__name__)
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, NOT_ONE) from error
+        raise PackError(NOT_ONE) from error
     if outcome.added and recognizing:
         await ask_for_fingerprints(queue, delay=0)
     return PackImported(added=outcome.added, people=len(outcome.held), recognizing=recognizing)

@@ -15,6 +15,7 @@ from sift.kernel.access import Role, Viewer
 from sift.kernel.config import Settings
 from sift.kernel.content import LibraryStore
 from sift.kernel.db import Database
+from sift.kernel.refused import answer_with_the_errors_own
 from sift.kernel.wiring import part_of_app_or_none, provide
 from sift.kernel.workbench import Workbench
 from sift.slices.auth import csrf_protect, current_viewer
@@ -38,6 +39,7 @@ async def people(temp_db: Database) -> AsyncIterator[dict[str, Viewer]]:
 @pytest.fixture
 def app(temp_db: Database, people: dict[str, Viewer], settings: Settings) -> FastAPI:
     app = FastAPI()
+    answer_with_the_errors_own(app)
     board = Workbench()
     board.register(Pile("folders", 25, verb="folders to name"))
     provide(app, wiring.DATABASE, temp_db)
@@ -97,6 +99,7 @@ async def test_the_service_is_built_on_first_use_and_held_for_every_request(
     temp_db: Database, people: dict[str, Viewer], settings: Settings
 ) -> None:
     app = FastAPI()
+    answer_with_the_errors_own(app)
     provide(app, wiring.DATABASE, temp_db)
     provide(app, wiring.WORKBENCH, Workbench())
     provide(app, wiring.LIBRARY, LibraryStore(temp_db, settings))

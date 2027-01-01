@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, Query, Request, status
 
 from sift.kernel import wiring
 from sift.kernel.access import Viewer
@@ -78,7 +78,8 @@ async def read_stash(
     try:
         return StashRead(**await _service(request).read(body.path))
     except StashRefused as refused:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(refused)) from refused
+        refused.status = status.HTTP_422_UNPROCESSABLE_CONTENT
+        raise
 
 
 @router.post(
@@ -100,7 +101,8 @@ async def run_stash(
             admin, part_of(request, QUEUE), pictures=chosen.pictures, blobs=chosen.blobs
         )
     except StashRefused as refused:
-        raise HTTPException(status.HTTP_409_CONFLICT, str(refused)) from refused
+        refused.status = status.HTTP_409_CONFLICT
+        raise
     return StashRunStarted(job_id=job_id)
 
 
@@ -120,10 +122,7 @@ async def new_library_from_stash(
 
     202: the switch is arranged, not done, as when a library is made from the libraries list.
     """
-    try:
-        made = await _service(request).bring_into_new(
-            body.name, admin, pictures=body.pictures, blobs=body.blobs
-        )
-    except StashRefused as refused:
-        raise HTTPException(refused.status, str(refused)) from refused
+    made = await _service(request).bring_into_new(
+        body.name, admin, pictures=body.pictures, blobs=body.blobs
+    )
     return StashSwitch(switching=True, library=made)

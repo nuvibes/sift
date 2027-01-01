@@ -18,6 +18,7 @@ from sift.kernel.db import Connection, in_clause
 from sift.kernel.ids import new_id
 from sift.kernel.ledger import Actor, Object, record_event
 from sift.kernel.partial_write import UNCHANGED, Unchanged
+from sift.kernel.refused import Answered
 from sift.kernel.sorting import sort_key
 from sift.kernel.vocabulary import Subject
 from sift.slices.people.service_base import JoinReceipt, PeopleBase, UsernameFacts
@@ -31,6 +32,10 @@ from sift.slices.people.service_statements import (
     _USERNAME_FACTS,
     _USERNAME_NAME,
 )
+
+
+class OnePersonWanted(Answered, ValueError):
+    status = 400
 
 
 class UsernamesMixin(PeopleBase):
@@ -70,7 +75,7 @@ class UsernamesMixin(PeopleBase):
         receipt: JoinReceipt | None = None,
     ) -> str | None:
         if (person_id is None) == (new_person_name is None):
-            raise ValueError("choose a person or enter a new person's name, not both")
+            raise OnePersonWanted("choose a person or enter a new person's name, not both")
 
         row = await self._db.fetch_one(_USERNAME_NAME, (username_id,))
         if row is None:
@@ -121,7 +126,7 @@ class UsernamesMixin(PeopleBase):
     async def _new_person_named(self, new_person_name: str | None, by_user: str | None) -> str:
         name = (new_person_name or "").strip()
         if not name:
-            raise ValueError("a new person needs a name")
+            raise OnePersonWanted("a new person needs a name")
         async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
             made = list(
                 await connection.execute_fetchall(

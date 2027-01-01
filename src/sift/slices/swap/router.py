@@ -88,14 +88,6 @@ def _sessions(request: Request) -> SwapSessions:
     return part_of(request, SESSIONS)
 
 
-def _refused(error: SwapRefused) -> HTTPException:
-    return HTTPException(
-        status.HTTP_409_CONFLICT,
-        str(error),
-        headers={"Sift-Field": error.field} if error.field else None,
-    )
-
-
 def _directions(
     row: SessionRow, facts: LiveFacts | None
 ) -> tuple[SwapDirection | None, SwapDirection | None]:
@@ -263,10 +255,7 @@ async def start_swap(
 ) -> SwapStarted:
     """Start a swap: restart the chosen tunnel with a listener, and answer the token. A swap
     that sends and receives names the folder of this library its received files go in."""
-    try:
-        chosen = chosen_list([one.model_dump() for one in body.chosen])
-    except ValueError as error:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from None
+    chosen = chosen_list([one.model_dump() for one in body.chosen])
     if body.takes and (
         body.dest_folder_id is None or await library.get_folder(body.dest_folder_id) is None
     ):
@@ -278,20 +267,17 @@ async def start_swap(
     partner = None if body.for_device is None else await sessions.store.partner(body.for_device)
     if body.for_device is not None and partner is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, _NO_PARTNER)
-    try:
-        started = await sessions.start(
-            viewer=viewer,
-            chosen=chosen,
-            tunnel_id=body.tunnel_id,
-            share_boxes=body.share_boxes,
-            master_key=key,
-            two_way=body.takes,
-            receive=body.receive,
-            dest_folder_id=body.dest_folder_id if body.takes else None,
-            for_device=body.for_device,
-        )
-    except SwapRefused as error:
-        raise _refused(error) from None
+    started = await sessions.start(
+        viewer=viewer,
+        chosen=chosen,
+        tunnel_id=body.tunnel_id,
+        share_boxes=body.share_boxes,
+        master_key=key,
+        two_way=body.takes,
+        receive=body.receive,
+        dest_folder_id=body.dest_folder_id if body.takes else None,
+        for_device=body.for_device,
+    )
     return SwapStarted(
         session_id=started.session_id,
         token=started.token.text,
@@ -325,16 +311,13 @@ async def join_swap(
         raise HTTPException(
             status.HTTP_409_CONFLICT, NO_TUNNEL, headers={"Sift-Field": TUNNEL_FIELD}
         )
-    try:
-        session_id = await sessions.join(
-            viewer_id=viewer.id,
-            token_text=body.token,
-            dest_folder_id=body.dest_folder_id,
-            master_key=key,
-            tunnel_id=body.tunnel_id,
-        )
-    except SwapRefused as error:
-        raise _refused(error) from None
+    session_id = await sessions.join(
+        viewer_id=viewer.id,
+        token_text=body.token,
+        dest_folder_id=body.dest_folder_id,
+        master_key=key,
+        tunnel_id=body.tunnel_id,
+    )
     return SwapJoined(session_id=session_id)
 
 
@@ -362,16 +345,10 @@ async def answer_code(
     of a swap that sends and receives, the guest's own offer, of what the body chose."""
     if await sessions.row(session_id) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Sift couldn't find that Swap.")
-    try:
-        chosen = chosen_list([one.model_dump() for one in body.chosen]) if body.chosen else ()
-    except ValueError as error:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from None
-    try:
-        await sessions.answer_code(
-            session_id, body.match, viewer=viewer, chosen=chosen, share_boxes=body.share_boxes
-        )
-    except SwapRefused as error:
-        raise _refused(error) from None
+    chosen = chosen_list([one.model_dump() for one in body.chosen]) if body.chosen else ()
+    await sessions.answer_code(
+        session_id, body.match, viewer=viewer, chosen=chosen, share_boxes=body.share_boxes
+    )
     return await _session_view(sessions, session_id, request)
 
 
@@ -415,10 +392,7 @@ async def reset_swap_device(
         raise HTTPException(
             status.HTTP_409_CONFLICT, "End the Swap before you reset your device ID."
         )
-    try:
-        return SwapDevice(device_id=await device.reset(sessions.store, sessions.secrets, key))
-    except device.DeviceLocked as error:
-        raise _refused(error) from None
+    return SwapDevice(device_id=await device.reset(sessions.store, sessions.secrets, key))
 
 
 def _tunnels(request: Request) -> TunnelStore:
@@ -440,10 +414,7 @@ async def take_offer(
     that sends and receives). What is taken starts arriving."""
     if await sessions.row(session_id) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Sift couldn't find that Swap.")
-    try:
-        await sessions.take(session_id, _taken(sessions, session_id, body))
-    except SwapRefused as error:
-        raise _refused(error) from None
+    await sessions.take(session_id, _taken(sessions, session_id, body))
     return await _session_view(sessions, session_id, request)
 
 
@@ -453,10 +424,7 @@ def _taken(sessions: SwapSessions, session_id: str, body: TakeOffer) -> Taken:
         unticked=frozenset(body.unticked),
         ticked=frozenset(body.ticked),
     )
-    try:
-        return sessions.with_groups(session_id, taken, body.skipped_groups)
-    except ValueError as error:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from None
+    return sessions.with_groups(session_id, taken, body.skipped_groups)
 
 
 @router.post("/swap/sessions/{session_id}/weigh", dependencies=[Depends(csrf_protect)])
@@ -470,12 +438,7 @@ async def weigh_answer(
     bytes, by the same rule the answer itself is made by. Changes nothing."""
     if await sessions.row(session_id) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Sift couldn't find that Swap.")
-    try:
-        files, size, room = await sessions.weigh_answer(
-            session_id, _taken(sessions, session_id, body)
-        )
-    except SwapRefused as error:
-        raise _refused(error) from None
+    files, size, room = await sessions.weigh_answer(session_id, _taken(sessions, session_id, body))
     return SwapWeight(files=files, bytes=size, room=room)
 
 
@@ -488,10 +451,7 @@ async def weigh_picks(
     """What the picks would offer, as files and bytes, before Start: read as this admin with
     Hidden open, through the same read the offer makes, so the figure is the offer's. A POST
     because the picks are a body (up to `MAX_CHOSEN` of them); it changes nothing."""
-    try:
-        chosen = chosen_list([one.model_dump() for one in body.chosen])
-    except ValueError as error:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from None
+    chosen = chosen_list([one.model_dump() for one in body.chosen])
     weight = await sessions.weigh(viewer, chosen)
     return SwapWeight(
         files=weight.files,
@@ -518,10 +478,7 @@ async def left_out_of_picks(
 ) -> KeptOutFiles:
     """A page of the files the picks leave out by a mark on something else, each by name with what
     keeps it out: what the count under the figure opens. A POST for the reason `weigh_picks` is."""
-    try:
-        chosen = chosen_list([one.model_dump() for one in body.chosen])
-    except ValueError as error:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from None
+    chosen = chosen_list([one.model_dump() for one in body.chosen])
     return await sessions.left_out_files(viewer, chosen, offset=offset, limit=limit)
 
 
@@ -649,12 +606,7 @@ async def group_files(
     the first few the session view carries."""
     if await sessions.row(session_id) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Sift couldn't find that Swap.")
-    try:
-        files, total = sessions.group_files(session_id, key, offset=offset, limit=limit)
-    except SwapRefused as error:
-        raise _refused(error) from None
-    except KeyError:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "That group isn't in the offer.") from None
+    files, total = sessions.group_files(session_id, key, offset=offset, limit=limit)
     return GroupFiles(files=files, total=total)
 
 
@@ -714,7 +666,7 @@ async def read_token(
     try:
         token = parse(body.token, sessions.now())
     except TokenRefused as error:
-        raise _refused(SwapRefused(str(error), field=PASTED_FIELD)) from None
+        raise SwapRefused(str(error), field=PASTED_FIELD) from None
     return TokenRead(
         device_id=token.host_device,
         device_name=await _name_of(sessions, token.host_device),
@@ -733,10 +685,7 @@ async def retry_swap(
     """Try now: the guest of a swap a tunnel cut off dials again immediately."""
     if await sessions.row(session_id) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Sift couldn't find that Swap.")
-    try:
-        sessions.try_now(session_id)
-    except SwapRefused as error:
-        raise _refused(error) from None
+    sessions.try_now(session_id)
     return await _session_view(sessions, session_id, request)
 
 

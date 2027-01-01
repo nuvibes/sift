@@ -14,6 +14,7 @@ from sift.kernel.access import Repository, Role
 from sift.kernel.access.catalog import files_kept_from_swaps, refused_here, refused_over
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
+from sift.kernel.refused import answer_with_the_errors_own
 from sift.slices.auth import csrf_protect, require_admin
 from sift.slices.swap import refusal
 from sift.slices.swap.models import RefusedBy
@@ -180,6 +181,7 @@ async def test_a_file_is_named_in_the_file_pages_order_for_its_history_line(
 async def client(temp_db: Database, access: Repository) -> AsyncIterator[httpx.AsyncClient]:
     admin = await create_user(temp_db, Role.ADMIN)
     app = FastAPI()
+    answer_with_the_errors_own(app)
     app.include_router(router, prefix="/api")
     app.dependency_overrides[require_admin] = lambda: admin
     app.dependency_overrides[csrf_protect] = lambda: None

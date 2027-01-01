@@ -16,6 +16,7 @@ from sift.kernel.access.sentences import departures_kept, text_of
 from sift.kernel.client import Client
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id, timestamp_ms
+from sift.kernel.refused import answer_with_the_errors_own
 from sift.kernel.use_history import RECORD_KEY, clear_history_of
 from sift.slices.auth import csrf_protect, current_viewer
 from sift.slices.insights import capture, capture_router, metrics, schema
@@ -368,6 +369,7 @@ async def test_one_person_can_write_only_so_many_visits(
 
     monkeypatch.setattr(capture_router, "record_visits", counted)
     made = FastAPI()
+    answer_with_the_errors_own(made)
     made.include_router(capture_router.router)
     made.dependency_overrides[csrf_protect] = lambda: None
     for part in (wiring.database, wiring.access, wiring.settings_hub):

@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
 
+from sift.kernel.refused import Answered
 from sift.kernel.version import release_of
 
 Validator = Callable[[Any], Any]
@@ -46,8 +47,8 @@ SECTIONS: tuple[str, ...] = (
 )
 
 
-class SettingError(ValueError):
-    pass
+class SettingError(Answered, ValueError):
+    status = 422
 
 
 class ReadBy(StrEnum):

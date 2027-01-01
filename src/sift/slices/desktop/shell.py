@@ -9,6 +9,7 @@ import aiohttp
 
 from sift.kernel.config import Settings
 from sift.kernel.log import get_logger
+from sift.kernel.refused import Answered
 
 log = get_logger(__name__)
 
@@ -21,12 +22,14 @@ UPDATE_SECONDS = 900.0
 Scope = Literal["private", "any"]
 
 
-class NoShell(Exception):
-    pass
+class NoShell(Answered):
+    status = 409
+    says = "You can't change this from here, because the computer running Sift isn't using the Sift app."
 
 
-class ShellUnreachable(Exception):
-    pass
+class ShellUnreachable(Answered):
+    status = 503
+    says = "The Sift app on the computer running Sift didn't respond. Try again."
 
 
 @dataclass(frozen=True)

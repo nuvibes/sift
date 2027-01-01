@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from fastapi import HTTPException, Request, status
+from fastapi import Request
 
+from sift.kernel.refused import Answered
 from sift.kernel.tunnels import (
     EGRESS,
     EgressRouter,
-    TunnelError,
 )
 from sift.kernel.wiring import SETTINGS_HUB, part_of
 from sift.slices.download.service import (
@@ -30,5 +30,5 @@ async def _policy(request: Request) -> RunPolicy:
     return await read_policy(part_of(request, SETTINGS_HUB).get_app)
 
 
-def _refused(exc: TunnelError) -> HTTPException:
-    return HTTPException(status.HTTP_400_BAD_REQUEST, str(exc))
+class TunnelRefused(Answered):
+    status = 400

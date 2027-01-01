@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from sift.kernel.log import get_logger
+from sift.kernel.refused import Answered
 from sift.slices.download.sources import argv, subproc
 from sift.slices.download.sources.errors import PRIVATE_NETWORK_REFUSED
 from sift.slices.download.sources.registry import match_site
@@ -17,8 +18,8 @@ _LISTING_TIMEOUT_SECONDS = 120.0
 MAX_ITEMS = 500
 
 
-class BulkRefused(Exception):
-    pass
+class BulkRefused(Answered):
+    status = 400
 
 
 def bulk_site(url: str) -> SiteRecord:

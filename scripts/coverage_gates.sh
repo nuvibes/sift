@@ -456,6 +456,7 @@ _cov_budget() { _cov src/sift/kernel/tests/test_budget.py --cov=sift.kernel.budg
 _cov_settings() { _cov src/sift/kernel/tests/test_config.py --cov=sift.kernel.config; }
 _cov_log_settings() { _cov src/sift/kernel/tests/test_log_settings.py --cov=sift.kernel.log_settings; }
 _cov_http() { _cov src/sift/kernel/tests/test_http.py --cov=sift.kernel.http; }
+_cov_refused() { _cov src/sift/kernel/tests/test_refused.py --cov=sift.kernel.refused; }
 _cov_told_outside() { _cov src/sift/kernel/tests/test_told_outside.py --cov=sift.kernel.told_outside; }
 _cov_wire() { _cov src/sift/kernel/tests/test_wire.py src/sift/kernel/tests/test_wire_admin_reads.py --cov=sift.kernel.wire; }
 _cov_ids() { _cov src/sift/kernel/tests/test_ids.py --cov=sift.kernel.ids; }
@@ -607,6 +608,7 @@ COV_LABELS=(
   "coverage: settings/config gate"
   "coverage: log settings gate"
   "coverage: http contract gate"
+  "coverage: refused gate"
   "coverage: told outside gate"
   "coverage: wire base gate"
   "coverage: enrichment rules gate"
@@ -764,6 +766,7 @@ COV_FNS=(
   _cov_settings
   _cov_log_settings
   _cov_http
+  _cov_refused
   _cov_told_outside
   _cov_wire
   _cov_enrichment

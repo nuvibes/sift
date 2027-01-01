@@ -47,11 +47,12 @@ from sift.slices.auth.errors import (
     CodeNeeded,
     InvalidCredentials,
     LockedOut,
-    MasterKeyCorrupted,
+    MasterKeyNotCarried,
     NoSuchInvite,
     OnlyFromHome,
     SetupAlreadyDone,
     SignInBusy,
+    UnusableUsername,
     WrongCode,
 )
 from sift.slices.auth.everyone import KeptSignIn, end_everyone_else, put_back, read_kept
@@ -203,6 +204,9 @@ def _made_aside(make: Callable[[], str]) -> Future[str]:
     return made
 
 
+WRONG_ONE_GIVEN = "Incorrect password."
+
+
 class AuthService(ManagedUsers):
     def __init__(
         self,
@@ -287,7 +291,7 @@ class AuthService(ManagedUsers):
     ) -> Authenticated:
         if await self._user_count() > 0:
             raise SetupAlreadyDone("a user already exists; setup cannot run again")
-        username = clean_username(username)
+        username = clean_username(username, UnusableUsername)
         validate_password(password)
         master_key = generate_master_key()
         wrapped = await self._hash(wrap_master_key, master_key, password)
@@ -518,7 +522,7 @@ class AuthService(ManagedUsers):
                 await connection.execute_fetchall(_PROVE_SESSION, (hash_token(fresh), now, old))
             )
         if not moved:
-            raise InvalidCredentials("the session has ended")
+            raise InvalidCredentials(WRONG_ONE_GIVEN)
         self._vault_unlocks.carry(old, hash_token(fresh))
         self._retired.keep(hash_token(fresh), derive_csrf_token(token))
         return Moved(fresh, derive_csrf_token(fresh), max(0, int(moved[0]["expires_at"]) - now))
@@ -526,13 +530,15 @@ class AuthService(ManagedUsers):
     def retired_csrf(self, token: str) -> str | None:
         return self._retired.get(hash_token(token))
 
-    async def _password_again(self, user_id: str, password: str) -> Row:
+    async def _password_again(
+        self, user_id: str, password: str, *, wrong: str = WRONG_ONE_GIVEN
+    ) -> Row:
         key = f"again:{user_id}"
         await self._sleep(self._login_tarpit.reserve(key))
         row = await self._db.fetch_one(_USER_BY_ID, (user_id,))
         if row is None or not await self._hash(self._hasher.verify, row["password_hash"], password):
             security_event("password_again.failed", user_id=user_id)
-            raise InvalidCredentials("Incorrect password.")
+            raise InvalidCredentials(wrong)
         self._login_tarpit.record_success(key)
         return row
 
@@ -678,7 +684,9 @@ class AuthService(ManagedUsers):
         *,
         current_token: str | None = None,
     ) -> None:
-        row = await self._password_again(user_id, old_password)
+        row = await self._password_again(
+            user_id, old_password, wrong="That isn't your current password."
+        )
         validate_password(new_password)
         resealed = await self.codes.resealed(user_id, old_password, new_password)
         new_hash = await self._hash(self._hasher.hash, new_password)
@@ -690,7 +698,7 @@ class AuthService(ManagedUsers):
             wrapped = WrappedKey(row["mk_wrapped"], row["mk_nonce"], row["mk_kdf_salt"])
             rewrapped = await self._hash(rewrap_master_key, wrapped, old_password, new_password)
             if rewrapped is None:
-                raise MasterKeyCorrupted("the stored key could not be re-wrapped")
+                raise MasterKeyNotCarried("the stored key could not be re-wrapped")
             change = (
                 _REHASH_AND_REWRAP,
                 (new_hash, rewrapped.ciphertext, rewrapped.nonce, rewrapped.salt, user_id),
@@ -745,7 +753,10 @@ class AuthService(ManagedUsers):
         row = await self._db.fetch_one(_USER_BY_ID, (found.user_id,))
         if row is None or row["disabled"]:
             raise NoSuchInvite("that link doesn't work")
-        return await self._admit(row, password, ttl_seconds, home_only=False, outside=outside)
+        try:
+            return await self._admit(row, password, ttl_seconds, home_only=False, outside=outside)
+        except InvalidCredentials as overtaken:
+            raise NoSuchInvite("that link doesn't work") from overtaken
 
     async def unlock_secrets(self, user_id: str, password: str) -> bool:
         try:

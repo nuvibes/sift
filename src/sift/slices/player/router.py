@@ -37,6 +37,7 @@ from sift.kernel.long_paths import system_path
 from sift.kernel.media_sources import CopiesAway, MissingAsset, NoReadableCopy, resolve
 from sift.kernel.mp4 import NEEDS_REPAIR_BYTES
 from sift.kernel.reach import refuse_one
+from sift.kernel.refused import Answered
 from sift.kernel.serving import keeps, serve_file
 from sift.kernel.storage_waits import HeardPath, heard
 from sift.kernel.threads import on_serving_thread
@@ -47,7 +48,14 @@ from sift.slices import media_jobs
 from sift.slices.auth import csrf_protect, current_viewer, viewer_on
 from sift.slices.player import policy, router_hls, router_sittings, tuning
 from sift.slices.player.qualities import Quality, _qualities
-from sift.slices.player.router_common import _CACHE_PRIVATE, _missing, _open, _player, log
+from sift.slices.player.router_common import (
+    _CACHE_PRIVATE,
+    NoSuchFile,
+    _missing,
+    _open,
+    _player,
+    log,
+)
 from sift.slices.player.router_sittings import _resume_where
 from sift.slices.player.service import (
     ByteRange,
@@ -233,7 +241,7 @@ async def _unreadable(content: ContentStore, asset_id: str) -> Literal["gone", "
         async with asyncio.timeout(_REACH_SECONDS):
             await resolve(content, asset_id)
     except MissingAsset:
-        raise _missing() from None
+        raise NoSuchFile from None
     except (CopiesAway, TimeoutError):
         return "away"
     except NoReadableCopy:
@@ -402,9 +410,9 @@ async def local_file(
     try:
         unplaced = await _heard(located, places.size_without_places)
     except places.CannotRemovePlaces as refusal:
-        raise _cannot_take_the_place_out() from refusal
+        raise PlaceStaysIn from refusal
     except (OSError, lanes.StoppedAnswering):
-        raise _missing() from None
+        raise NoSuchFile from None
     if unplaced is not None:
         return LocalFile(
             filename=filename,
@@ -431,11 +439,9 @@ async def _may_take_it_out(request: Request, viewer: Viewer) -> None:
         raise HTTPException(status.HTTP_403_FORBIDDEN, SAVING_TURNED_OFF)
 
 
-def _cannot_take_the_place_out() -> HTTPException:
-    return HTTPException(
-        status.HTTP_422_UNPROCESSABLE_CONTENT,
-        "Sift couldn't remove this file's GPS location, so you can't save it to your device.",
-    )
+class PlaceStaysIn(Answered):
+    status = 422
+    says = "Sift couldn't remove this file's GPS location, so you can't save it to your device."
 
 
 @router.get("/assets/{asset_id}/outgoing")
@@ -460,9 +466,9 @@ async def outgoing(
         if request.method == "HEAD":
             await _heard(path, places.places_in)
     except places.CannotRemovePlaces as refusal:
-        raise _cannot_take_the_place_out() from refusal
+        raise PlaceStaysIn from refusal
     except lanes.StoppedAnswering:
-        raise _missing() from None
+        raise NoSuchFile from None
     unplaced = None if request.method == "HEAD" else await _the_copy(request, path)
     return FileResponse(
         system_path(unplaced or path), media_type=media_type, headers=dict(_CACHE_PRIVATE)
@@ -607,9 +613,9 @@ async def _unplaced(
     except places_served.NeedsACopy:
         return None, await _the_copy(request, path)
     except places.CannotRemovePlaces as refusal:
-        raise _cannot_take_the_place_out() from refusal
+        raise PlaceStaysIn from refusal
     except (OSError, lanes.StoppedAnswering):
-        raise _missing() from None
+        raise NoSuchFile from None
 
 
 async def _the_copy(request: Request, path: Path) -> Path | None:
@@ -617,9 +623,9 @@ async def _the_copy(request: Request, path: Path) -> Path | None:
     try:
         return await _heard(path, lambda asked: places_kept.kept_copy(asked, folder))
     except places.CannotRemovePlaces as refusal:
-        raise _cannot_take_the_place_out() from refusal
+        raise PlaceStaysIn from refusal
     except lanes.StoppedAnswering:
-        raise _missing() from None
+        raise NoSuchFile from None
 
 
 async def _while_allowed(
@@ -675,7 +681,7 @@ async def rendition(
     try:
         served = await access.serve_derivative(viewer, asset_id, DerivativeKind.RENDITION)
     except ValueError:
-        raise _missing() from None
+        raise NoSuchFile from None
     if served is None or served.path.suffix.lower() != ".jpg":
         raise _missing()
     return await serve_file(

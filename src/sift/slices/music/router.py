@@ -22,7 +22,6 @@ from sift.slices.music.lookup import (
     LOOKUP,
     LOOKUP_STARTER,
     NOTHING_TO_ASK_AGAIN,
-    LookupNotReady,
     LookupSettings,
     LookupStarter,
 )
@@ -185,12 +184,9 @@ async def look_up_files(
     """Enrich files with AcoustID now; files this user cannot act on are counted, never sent."""
     actionable = await access.actionable_of(viewer, body.asset_ids)
     allowed = list(actionable.allowed)
-    try:
-        job_id, asking = await starter.start_for_files(
-            allowed, requested_by=viewer.id, again=body.again
-        )
-    except LookupNotReady as refused:
-        raise HTTPException(status.HTTP_409_CONFLICT, str(refused)) from refused
+    job_id, asking = await starter.start_for_files(
+        allowed, requested_by=viewer.id, again=body.again
+    )
     queued = len(asking)
     left = len(dict.fromkeys(body.asset_ids)) - queued
     pieces: Line = ()
@@ -222,10 +218,7 @@ async def ask_again(
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> LookupPressed:
     """Ask AcoustID again about files it did not know, past `ASK_AGAIN_AFTER_DAYS`. Admin-only."""
-    try:
-        job_id, queued = await starter.start_again(requested_by=viewer.id)
-    except LookupNotReady as refused:
-        raise HTTPException(status.HTTP_409_CONFLICT, str(refused)) from refused
+    job_id, queued = await starter.start_again(requested_by=viewer.id)
     words = f"Asking AcoustID again about {_files(queued)}." if queued else NOTHING_TO_ASK_AGAIN
     return LookupPressed(job_id=job_id, queued=queued, said=words)
 

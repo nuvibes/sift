@@ -18,14 +18,13 @@ from sift.kernel.settings_registry import get_registered
 from sift.kernel.wire import DiskPath, MayQuoteAPath, Wire
 from sift.kernel.wiring import part_of, part_or_none
 from sift.slices.auth import csrf_protect, require_admin
-from sift.slices.tasks.parts import DryReport, NotAPart
+from sift.slices.tasks.parts import DryReport
 from sift.slices.tasks.service import (
     SERVICE,
     LastRun,
     TaskRefused,
     TasksService,
     TaskState,
-    UnknownTask,
 )
 from sift.slices.tasks.settings import KEEP_AWAKE_KEY
 
@@ -450,15 +449,8 @@ async def run_task(
     `parts` and `locations` run part of it, each checked against what the task declares (a 400
     names what is wrong); `dry` queues its dry run instead, which changes nothing.
     """
-    try:
-        only = await service.selection(task_id, body.parts, body.locations)
-        ids, starts = await service.run(task_id, at=body.at, viewer=viewer, only=only, dry=body.dry)
-    except UnknownTask as exc:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no task by that name.") from exc
-    except NotAPart as exc:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
-    except TaskRefused as exc:
-        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    only = await service.selection(task_id, body.parts, body.locations)
+    ids, starts = await service.run(task_id, at=body.at, viewer=viewer, only=only, dry=body.dry)
     task = get_schedule(task_id)
     return TaskStarted(
         job_ids=ids,

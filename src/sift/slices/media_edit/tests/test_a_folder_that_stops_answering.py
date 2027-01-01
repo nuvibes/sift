@@ -16,11 +16,11 @@ from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore
 from sift.kernel.db import Database
 from sift.kernel.jobs import JobQueue
-from sift.kernel.storage_waits import NOT_ANSWERING
+from sift.kernel.storage_waits import NOT_ANSWERING, DriveSilent
 from sift.kernel.tests.silent_disk import SilentDisk
 from sift.slices.media_edit import jobs as job_module
 from sift.slices.media_edit.editor import EditService
-from sift.slices.media_edit.router import _refusal
+from sift.slices.media_edit.router import _refused_in_words
 from sift.slices.media_edit.tests.conftest import FakeDuplicates, FakeReindexer, Library
 from sift.slices.media_edit.tests.test_edit_job import CORPUS, FakeFfmpeg, run_edit, step
 from sift.slices.organize.service import Organizer
@@ -93,5 +93,6 @@ async def test_an_edit_given_up_on_leaves_the_name_free_for_its_next_run(
 
 
 def test_a_request_is_refused_in_a_sentence() -> None:
-    refused = _refusal(lanes.StoppedAnswering(Path("a"), "share"))
-    assert (refused.status_code, refused.detail) == (409, NOT_ANSWERING)
+    with pytest.raises(DriveSilent) as refused, _refused_in_words():
+        raise lanes.StoppedAnswering(Path("a"), "share")
+    assert (refused.value.status, refused.value.told()) == (409, NOT_ANSWERING)

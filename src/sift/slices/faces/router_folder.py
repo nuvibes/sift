@@ -23,10 +23,11 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from sift.kernel import wiring
 from sift.kernel.access import Viewer
-from sift.kernel.content import LibraryError, LibraryStore, resolve_directory
-from sift.kernel.content.library import FolderNotAnswering, ask_folder
+from sift.kernel.content import LibraryStore, resolve_directory
+from sift.kernel.content.library import ask_folder
 from sift.kernel.db import Database
 from sift.kernel.jobs import JobQueue
+from sift.kernel.refused import Answered
 from sift.kernel.wire import Wire
 from sift.slices.auth import csrf_protect, require_admin
 from sift.slices.faces import folder_import
@@ -72,16 +73,17 @@ class FolderUpload:
     files: list[StarletteUpload]
 
 
+class TooManyFiles(Answered):
+    status = 413
+
+
 async def _read_folder_form(request: Request) -> AsyncIterator[FolderUpload]:
     # quirk: FastAPI parses a declared form with the default cap of a thousand files, and cannot be told another
     try:
         form = await request.form(max_files=folder_import.MAX_FOLDER_FILES + 1, max_fields=8)
     except StarletteHTTPException as error:
         if "too many files" in str(error.detail).casefold():
-            raise HTTPException(
-                status.HTTP_413_CONTENT_TOO_LARGE,
-                _too_many_files(),
-            ) from error
+            raise TooManyFiles(_too_many_files()) from error
         raise
     try:
         files = [one for one in form.getlist("files") if isinstance(one, StarletteUpload)]
@@ -149,12 +151,7 @@ async def import_reference_folder_by_path(
     """
     if not await service.enabled():
         raise _off()
-    try:
-        folder = await ask_folder(Path(body.path), partial(resolve_directory, Path(body.path)))
-    except FolderNotAnswering as silent:
-        raise HTTPException(status.HTTP_409_CONFLICT, str(silent)) from silent
-    except LibraryError as refusal:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(refusal)) from refusal
+    folder = await ask_folder(Path(body.path), partial(resolve_directory, Path(body.path)))
     covering = [
         grant
         for grant in await library.grants()

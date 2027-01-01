@@ -15,10 +15,10 @@ from sift.kernel.db import Database
 from sift.kernel.jobs import JobQueue
 from sift.kernel.lanes import StoppedAnswering
 from sift.kernel.log import get_logger
-from sift.kernel.reach import ConcealedByVault, files_left, vault_locked
+from sift.kernel.reach import ConcealedByVault, files_left
 from sift.kernel.seams import ReindexSeam
 from sift.kernel.selections import SELECTIONS, SelectionAsked, Selections
-from sift.kernel.storage_waits import NOT_ANSWERING
+from sift.kernel.storage_waits import NOT_ANSWERING, said_when_silent
 from sift.kernel.wiring import part_of
 from sift.kernel.workbench import Recorder
 from sift.slices.auth import csrf_protect, current_viewer, require_admin
@@ -52,8 +52,6 @@ from sift.slices.organize.moving import LEFT_AFTER_UNDO, MOVER, Mover, undo_move
 from sift.slices.organize.rules import Placed, Rule, RuleRefused, Spot, Timing
 from sift.slices.organize.service import (
     ORGANIZER,
-    NotAllowed,
-    NotFound,
     Organizability,
     Organized,
     Organizer,
@@ -76,18 +74,6 @@ def _selections(request: Request) -> Selections:
 
 def _mover(request: Request) -> Mover:
     return part_of(request, MOVER)
-
-
-def _refusal(error: OrganizeRefused | StoppedAnswering) -> HTTPException:
-    if isinstance(error, StoppedAnswering):
-        return HTTPException(status.HTTP_409_CONFLICT, NOT_ANSWERING)
-    if isinstance(error, ConcealedByVault):
-        return vault_locked()
-    if isinstance(error, NotFound):
-        return HTTPException(status.HTTP_404_NOT_FOUND, str(error))
-    if isinstance(error, NotAllowed):
-        return HTTPException(status.HTTP_403_FORBIDDEN, str(error))
-    return HTTPException(status.HTTP_409_CONFLICT, str(error))
 
 
 def _done(result: Organized) -> OrganizeDone:
@@ -114,10 +100,8 @@ async def options(
     file stored in more than one place they act on. On a folder that was not handed over
     read-write the actions are left off the menu entirely rather than shown and refusing.
     """
-    try:
+    with said_when_silent():
         answer = await organizer.organizability(asset_id, actor=viewer)
-    except (OrganizeRefused, StoppedAnswering) as refused:
-        raise _refusal(refused) from refused
     copies: list[OrganizeCopy] = []
     if located := await organizer.copies(asset_id, actor=viewer):
         said = await wiring.whereabouts(request, viewer)
@@ -154,7 +138,7 @@ async def rename(
     body: RenameRequest | None = None,
 ) -> OrganizeDone:
     """Give a file a different name, in the folder it is already in."""
-    try:
+    with said_when_silent():
         with waiting_for_held():
             organized = await organizer.rename(
                 asset_id,
@@ -164,8 +148,6 @@ async def rename(
             )
         await reindexer.touched(asset_id)
         return _done(organized)
-    except (OrganizeRefused, StoppedAnswering) as refused:
-        raise _refusal(refused) from refused
 
 
 @dataclass
@@ -209,10 +191,7 @@ async def _move_each(organizer: Organizer, body: MoveManyRequest, *, by: Viewer)
 async def _move_whole(
     mover: Mover, selections: Selections, selection: SelectionAsked, folder_id: str, *, by: Viewer
 ) -> str:
-    try:
-        return await mover.queue_whole(selections, selection, folder_id, by=by)
-    except OrganizeRefused as refused:
-        raise _refusal(refused) from refused
+    return await mover.queue_whole(selections, selection, folder_id, by=by)
 
 
 @router.post("/assets/move", dependencies=[Depends(csrf_protect)])
@@ -327,7 +306,7 @@ async def preview_batch(
     answered in the rows, so without the door a guest would be answered 200 about files it may
     not touch. A POST because the batch is a list of up to a thousand ids.
     """
-    try:
+    with said_when_silent():
         planned = await renamer.plan(
             body.asset_ids,
             body.template,
@@ -335,8 +314,6 @@ async def preview_batch(
             actor=viewer,
             location_id=body.location_id,
         )
-    except StoppedAnswering as stopped:
-        raise _refusal(stopped) from stopped
     return RenamePreview(
         rows=[
             RenameRow(
@@ -370,17 +347,14 @@ async def rename_batch(
     One receipt for the whole batch, whose Undo puts every file back. A large batch, or one on a
     folder served from another machine, is handed to a task and the answer names it instead.
     """
-    try:
-        with waiting_for_held():
-            applied = await renamer.apply(
-                body.asset_ids,
-                body.template,
-                on_clash=body.on_clash,
-                actor=viewer,
-                location_id=body.location_id,
-            )
-    except StoppedAnswering as stopped:
-        raise _refusal(stopped) from stopped
+    with said_when_silent(), waiting_for_held():
+        applied = await renamer.apply(
+            body.asset_ids,
+            body.template,
+            on_clash=body.on_clash,
+            actor=viewer,
+            location_id=body.location_id,
+        )
     return RenameBatchDone(
         renamed=applied.renamed,
         skipped=applied.skipped,
@@ -418,13 +392,11 @@ async def undo(
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> OrganizeDone:
     """Put a file back at the name and folder it had before its last rename or move."""
-    try:
+    with said_when_silent():
         with waiting_for_held():
             organized = await organizer.undo(move_id, actor=viewer)
         await reindexer.touched(organized.asset_id)
         return _done(organized)
-    except (OrganizeRefused, StoppedAnswering) as refused:
-        raise _refusal(refused) from refused
 
 
 async def _view(
@@ -485,11 +457,8 @@ async def rule_into_sight(
 ) -> IntoSightView:
     """Whom a rule between these two folders would bring files into sight for, asked before it is
     saved. Writes nothing; a POST because it names folders on the disk."""
-    try:
-        source = await mover.rules.spot_at(body.folder_path)
-        target = await mover.rules.spot_at(body.target_path)
-    except RuleRefused as refused:
-        raise HTTPException(status.HTTP_409_CONFLICT, str(refused)) from refused
+    source = await mover.rules.spot_at(body.folder_path)
+    target = await mover.rules.spot_at(body.target_path)
     if source is None:
         return IntoSightView()
     answer = await sight_of_a_rule(
@@ -511,22 +480,15 @@ async def put_rule(
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> MoveRuleView:
     """Give a folder its rule, or change the one it has."""
-    try:
-        source = await mover.rules.folder_at(body.folder_path)
-    except RuleRefused as refused:
-        raise HTTPException(status.HTTP_409_CONFLICT, str(refused)) from refused
+    source = await mover.rules.folder_at(body.folder_path)
     try:
         target = await mover.rules.folder_at(body.target_path)
     except RuleRefused as refused:
-        raise HTTPException(
-            status.HTTP_409_CONFLICT, str(refused), headers={"Sift-Field": "target_path"}
-        ) from refused
-    try:
-        rule = await mover.rules.put(
-            source, target, Timing(body.timing), now=mover.now(), checked=body.checked
-        )
-    except RuleRefused as refused:
-        raise HTTPException(status.HTTP_409_CONFLICT, str(refused)) from refused
+        refused.headers = {"Sift-Field": "target_path"}
+        raise
+    rule = await mover.rules.put(
+        source, target, Timing(body.timing), now=mover.now(), checked=body.checked
+    )
     log.info("organize.rule_set", rule_id=rule.id, timing=rule.timing.value)
     return await _view(request, viewer, mover, rule, await mover.rules.every_placed())
 
@@ -571,9 +533,7 @@ async def change_folder_location(
     files moved there by a task; refused in one sentence where it can't go."""
     if mover.changer is None:  # pragma: no cover
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Sift can't find that folder.")
-    try:
+    with said_when_silent():
         job_id = await mover.changer.start(folder_id, body.target, by=viewer.id)
-    except (OrganizeRefused, StoppedAnswering) as refused:
-        raise _refusal(refused) from refused
     log.info("organize.folder_change_queued", folder_id=folder_id, job_id=job_id)
     return FolderLocationStarted(job_id=job_id)

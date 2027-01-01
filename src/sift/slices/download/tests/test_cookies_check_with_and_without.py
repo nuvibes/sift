@@ -9,11 +9,11 @@ from typing import Any
 
 import pytest
 from aiohttp import web
-from fastapi import HTTPException
 from structlog.testing import capture_logs
 
 from sift.kernel.public_net import address_is_public
 from sift.kernel.tunnels import TunnelError
+from sift.slices.download.router_parts import TunnelRefused
 from sift.slices.download.sources import net
 from sift.slices.download.tests.api_support import _Direct, download_api
 
@@ -234,10 +234,10 @@ async def test_a_check_through_a_tunnel_that_is_down_is_refused_by_the_tunnels_n
             raise TunnelError("Sweden is not connected.")
 
     site = await _stand_walled(standing, _forbidden)
-    with pytest.raises(HTTPException) as refused:
+    with pytest.raises(TunnelRefused) as refused:
         await _ask(site, router_=_DownTunnel())
-    assert refused.value.status_code == 400
-    assert refused.value.detail == "Sweden is not connected."
+    assert refused.value.status == 400
+    assert refused.value.told() == "Sweden is not connected."
     assert site.heard == []
 
 

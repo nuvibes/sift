@@ -7,6 +7,7 @@ import pytest
 from sift.slices.swap.manifest import (
     LOOSE,
     SONGS,
+    GroupNotOffered,
     Progress,
     files_of_group,
     grouping,
@@ -179,7 +180,7 @@ def test_a_big_group_carries_a_few_and_pages_the_rest() -> None:
     page, total = files_of_group(offer, groups, LOOSE, held=None, offset=10, limit=5)
     assert total == GROUP_SAMPLE + 7 and [one.key for one in page] == ["file10", "file11"]
     assert files_of_group(offer, groups, LOOSE, held=None, offset=-3, limit=1)[0][0].key == "file0"
-    with pytest.raises(KeyError):
+    with pytest.raises(GroupNotOffered):
         files_of_group(offer, groups, "site:7", held=None, offset=0, limit=5)
 
 

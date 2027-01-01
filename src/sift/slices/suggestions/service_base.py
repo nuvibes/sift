@@ -18,6 +18,7 @@ from sift.kernel.content import FolderNode
 from sift.kernel.cover_frame import CoverFrame
 from sift.kernel.db import Connection
 from sift.kernel.ledger import Object as LedgerObject
+from sift.kernel.refused import Answered
 from sift.kernel.seams import FaceEvidenceSeam, SettingsSeam
 from sift.kernel.vocabulary import Subject
 from sift.kernel.workbench import Recorder
@@ -56,12 +57,12 @@ SHOWN_PER_USERNAME = 24
 MAX_OUTSTANDING = 500
 
 
-class SuggestionError(Exception):
-    pass
+class SuggestionError(Answered):
+    status = 400
 
 
 class NotFound(SuggestionError):
-    pass
+    status = 404
 
 
 @dataclass(frozen=True, slots=True)

@@ -12,7 +12,7 @@ from sift.slices.auth.crypto import WrappedKey, open_for_codes, seal_for_codes
 from sift.slices.auth.errors import (
     CodeAlreadyOn,
     CodeNeeded,
-    LockedOut,
+    CodesLocked,
     OnlyFromHome,
     WrongCode,
 )
@@ -149,7 +149,7 @@ class SecondStep:
             raise CodeNeeded("a code is needed")
         if self._throttle.locked(user_id):
             security_event("login.codes_locked", user_id=user_id)
-            raise LockedOut("too many attempts")
+            raise CodesLocked("too many attempts")
         self._throttle.record_failure(user_id)
         if not await self._spend(user_id, password, code):
             security_event("login.wrong_code", user_id=user_id)

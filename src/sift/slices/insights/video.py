@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from sift.kernel.media import BASE_FLAGS, Accelerator, Encoder, run
+from sift.kernel.refused import Answered
 from sift.kernel.subprocess import Priority
 
 FPS = 30
@@ -29,8 +30,13 @@ _HEAD = struct.Struct(">IH")
 _QUALITY = 20
 
 
-class NotAFilm(ValueError):
-    pass
+class NotMade(Answered):
+    status = 500
+    says = "Sift couldn't create the video."
+
+
+class NotAFilm(Answered, ValueError):
+    status = 400
 
 
 @dataclass(frozen=True, slots=True)

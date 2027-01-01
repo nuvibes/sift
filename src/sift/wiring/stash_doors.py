@@ -223,8 +223,10 @@ class StashDoorsFromApp:
         libraries = wiring.part_of_app(self._app, backup.LIBRARIES)
         try:
             made = await libraries.create(name, actor, seed=seed)
-        except (backup.LibraryError, backup.BackupError) as refused:
-            raise StashRefused(str(refused), status=getattr(refused, "status", 409)) from refused
+        except backup.LibraryError as refused:
+            raise StashRefused(str(refused), status=refused.status) from refused
+        except backup.BackupError as refused:
+            raise StashRefused(str(refused), status=409) from refused
         return made.id
 
 

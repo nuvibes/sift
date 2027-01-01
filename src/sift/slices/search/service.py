@@ -19,9 +19,11 @@ from sift.kernel.audience import Audience
 from sift.kernel.changes import About, telling
 from sift.kernel.client import UNKNOWN, Client
 from sift.kernel.db import Connection, Database
+from sift.kernel.http import IN_WORDS
 from sift.kernel.ids import is_id, new_id
 from sift.kernel.jobs import JobQueue
 from sift.kernel.ledger import Actor, Object, record_event
+from sift.kernel.refused import Answered
 from sift.kernel.use_history import register_clearing
 from sift.kernel.vocabulary import Subject, SubjectKind
 from sift.kernel.wire import PastThe
@@ -41,12 +43,21 @@ from sift.slices.search.suggestions import Suggestion as Suggestion
 from sift.slices.search.suggestions import SuggestionsMixin
 
 
-class NameTaken(Exception):
-    pass
+class NameTaken(Answered):
+    status = 409
+    headers = IN_WORDS
+
+    def told(self) -> str:
+        return f'You already have a saved filter called "{self}".'
 
 
-class TooMany(Exception):
-    pass
+class TooMany(Answered):
+    status = 409
+    headers = IN_WORDS
+
+
+class NotToSave(Answered, ValueError):
+    status = 422
 
 
 MAX_HISTORY = 50
@@ -409,7 +420,7 @@ class SearchService(SuggestionsMixin):
         cleaned_query = " ".join(query.split())
         cleaned_kind = kind.strip() or ASSET_WALL
         if not cleaned_name:
-            raise ValueError("a saved search needs a name")
+            raise NotToSave("a saved search needs a name")
         if cleaned_kind == ASSET_WALL:
             cleaned_query = await as_kept(self._compiler, viewer, cleaned_query)
         async with telling(self._db, Audience.of_user(viewer.id), About.MINE) as connection:
@@ -480,7 +491,7 @@ class SearchService(SuggestionsMixin):
     async def rename_saved_search(self, viewer: Viewer, saved_id: str, name: str) -> bool:
         cleaned = " ".join(name.split())
         if not cleaned:
-            raise ValueError("a saved search needs a name")
+            raise NotToSave("a saved search needs a name")
         async with telling(self._db, Audience.of_user(viewer.id), About.MINE) as connection:
             taken = list(
                 await connection.execute_fetchall(
@@ -501,7 +512,7 @@ class SearchService(SuggestionsMixin):
                 return False
             if wall is not None:
                 if not opens(str(rows[0]["kind"]), wall):
-                    raise ValueError(f"a saved filter of this kind can't open {wall!r}")
+                    raise NotToSave(f"a saved filter of this kind can't open {wall!r}")
                 await connection.execute(_LET_GO_OF_WALL, (viewer.id, wall, saved_id))
             await connection.execute(_OPEN_WALL, (wall, viewer.id, saved_id))
         return True

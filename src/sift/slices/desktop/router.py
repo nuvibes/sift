@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import ValidationError
 
 from sift.kernel.access import Viewer
@@ -36,12 +36,6 @@ log = get_logger(__name__)
 
 router = APIRouter(prefix="/desktop", tags=["desktop"])
 
-NO_SHELL = (
-    "You can't change this from here, because the computer running Sift isn't using the Sift app."
-)
-
-NO_ANSWER = "The Sift app on the computer running Sift didn't respond. Try again."
-
 
 Device = Annotated[str | None, Query(max_length=256)]
 
@@ -54,12 +48,6 @@ def _database(request: Request) -> Database:
     return part_of(request, DATABASE)
 
 
-def _unanswered(error: Exception) -> HTTPException:
-    if isinstance(error, NoShell):
-        return HTTPException(status.HTTP_409_CONFLICT, NO_SHELL)
-    return HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, NO_ANSWER)
-
-
 def _described(facts: dict[str, Any]) -> DesktopView:
     try:
         return DesktopView(
@@ -69,14 +57,14 @@ def _described(facts: dict[str, Any]) -> DesktopView:
             sharing=ShellSharing.model_validate(facts.get("sharing")),
         )
     except ValidationError as error:
-        raise _unanswered(ShellUnreachable()) from error
+        raise ShellUnreachable from error
 
 
 def _checked[W: Wire](shape: type[W], answer: dict[str, Any]) -> W:
     try:
         return shape.model_validate(answer)
     except ValidationError as error:
-        raise _unanswered(ShellUnreachable()) from error
+        raise ShellUnreachable from error
 
 
 def _firewall(report: dict[str, Any]) -> FirewallView:
@@ -114,8 +102,6 @@ async def describe(
         facts = await _link(request).facts()
     except NoShell:
         return DesktopView(has_app=False, machine=None, starts_with_windows=None, sharing=None)
-    except ShellUnreachable as error:
-        raise _unanswered(error) from error
     return _described(facts)
 
 
@@ -130,11 +116,8 @@ async def start_with_windows(
     true there afterwards, which is Windows' answer rather than the word that was sent, and History
     says it only where Windows took it."""
     link = _link(request)
-    try:
-        await link.start_with_windows(body.on)
-        facts = await link.facts()
-    except (NoShell, ShellUnreachable) as error:
-        raise _unanswered(error) from error
+    await link.start_with_windows(body.on)
+    facts = await link.facts()
     log.info("desktop.start_with_windows", on=body.on)
     described = _described(facts)
     if described.starts_with_windows is body.on:
@@ -159,10 +142,7 @@ async def read_firewall(
     async def ask() -> FirewallView:
         return _firewall(await link.firewall())
 
-    try:
-        return await kept_for(link.url).read(ask)
-    except (NoShell, ShellUnreachable) as error:
-        raise _unanswered(error) from error
+    return await kept_for(link.url).read(ask)
 
 
 @router.post("/firewall", response_model=FirewallView, dependencies=[Depends(csrf_protect)])
@@ -179,10 +159,7 @@ async def open_firewall(
     waits while they walk over, and answers the state afterwards, which is the same true answer
     for an approval, a refusal and nobody coming.
     """
-    try:
-        report = await _link(request).open_firewall(body.scope)
-    except (NoShell, ShellUnreachable) as error:
-        raise _unanswered(error) from error
+    report = await _link(request).open_firewall(body.scope)
     log.info("desktop.open_firewall", scope=body.scope, state=report.get("state"))
     opened = kept_for(_link(request).url).keep(_firewall(report))
     if opened.state == "open":
@@ -199,10 +176,7 @@ async def change_sharing(
 ) -> ActTaken:
     """Offer the library to the network there, or stop. Sift restarts there to listen on the
     other address, so turning it off cuts off every other computer, the one asking included."""
-    try:
-        answer = await _link(request).set_sharing(body.on)
-    except (NoShell, ShellUnreachable) as error:
-        raise _unanswered(error) from error
+    answer = await _link(request).set_sharing(body.on)
     log.info("desktop.sharing_asked", on=body.on, taken=answer.get("ok"))
     taken = _checked(ActTaken, answer)
     if taken.ok:
@@ -217,10 +191,7 @@ async def read_storage(
     _admin: Annotated[Viewer, Depends(require_admin)],
 ) -> StorageView:
     """Where Sift keeps its two folders on the computer running it, and how big they are."""
-    try:
-        answer = await _link(request).storage()
-    except (NoShell, ShellUnreachable) as error:
-        raise _unanswered(error) from error
+    answer = await _link(request).storage()
     return _checked(StorageView, _camel(answer, _STORAGE))
 
 
@@ -237,10 +208,7 @@ async def move_storage(
     in use BEFORE it stops anything. Taken on, Sift stops there, moves, and starts again, which
     takes as long as copying the library does across drives.
     """
-    try:
-        answer = await _link(request).move_storage(body.folder)
-    except (NoShell, ShellUnreachable) as error:
-        raise _unanswered(error) from error
+    answer = await _link(request).move_storage(body.folder)
     log.info("desktop.move_asked", taken=answer.get("ok"))
     taken = _checked(ActTaken, answer)
     if taken.ok:
@@ -261,10 +229,7 @@ async def install_update(
     an update is already under way. It answers once the installer is checked, then stops Sift and
     runs the installer with no window, which opens Sift again when it has finished.
     """
-    try:
-        answer = await _link(request).update()
-    except (NoShell, ShellUnreachable) as error:
-        raise _unanswered(error) from error
+    answer = await _link(request).update()
     log.info("desktop.update_asked", ok=answer.get("ok"), reason=answer.get("reason"))
     taken = _checked(
         UpdateTaken,
@@ -287,10 +252,7 @@ async def read_app_log(
     lines: Annotated[int, Query(ge=1, le=2000)] = 500,
 ) -> AppLog:
     """The end of the Sift app's own log on the computer running Sift."""
-    try:
-        answer = await _link(request).log(lines)
-    except (NoShell, ShellUnreachable) as error:
-        raise _unanswered(error) from error
+    answer = await _link(request).log(lines)
     return _checked(AppLog, answer)
 
 
@@ -300,10 +262,7 @@ async def read_remembered(
     _admin: Annotated[Viewer, Depends(require_admin)],
 ) -> RememberedLibraries:
     """Every library the Sift app on the computer running Sift has opened, and the one open."""
-    try:
-        answer = await _link(request).libraries()
-    except (NoShell, ShellUnreachable) as error:
-        raise _unanswered(error) from error
+    answer = await _link(request).libraries()
     listed = answer.get("libraries")
     return _checked(
         RememberedLibraries,
@@ -331,11 +290,8 @@ async def open_remembered(
     History names the library by the name the app lists it under, read BEFORE the ask: once the
     app has taken it on, Sift there stops, and a read after would reach nobody."""
     link = _link(request)
-    try:
-        called = await _library_called(link, body.data_dir)
-        answer = await link.open_library(body.data_dir)
-    except (NoShell, ShellUnreachable) as error:
-        raise _unanswered(error) from error
+    called = await _library_called(link, body.data_dir)
+    answer = await link.open_library(body.data_dir)
     log.info("desktop.library_asked", taken=answer.get("ok"))
     taken = _checked(ActTaken, answer)
     if taken.ok:

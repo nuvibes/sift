@@ -59,6 +59,7 @@ from sift.kernel.reach import (
     naming_the_one,
     require_reachable,
 )
+from sift.kernel.refused import Answered
 from sift.kernel.seams import DisagreementSeam, ForgetGoneSeam, ReindexSeam, StillSeam
 from sift.kernel.selections import Actions, actions_of
 from sift.kernel.serving import face_version
@@ -87,7 +88,7 @@ from sift.slices.tags_ratings.models import (
     TagWrite,
     VaultWrite,
 )
-from sift.slices.tags_ratings.service import SERVICE, DuplicateTag, Tag, TagLoop, TagService
+from sift.slices.tags_ratings.service import SERVICE, DuplicateTag, Tag, TagService
 from sift.slices.tags_ratings.whole_selection import FAVORITE, PIN, RATING, TAGS
 
 router = APIRouter(tags=["tags"])
@@ -107,10 +108,12 @@ def _missing() -> HTTPException:
     return HTTPException(status.HTTP_404_NOT_FOUND, _NOT_FOUND)
 
 
-def _taken(name: str) -> HTTPException:
-    return HTTPException(
-        status.HTTP_409_CONFLICT, f'You already have a Tag called "{name}"', headers=IN_WORDS
-    )
+class TagNameTaken(Answered):
+    status = 409
+    headers = IN_WORDS
+
+    def told(self) -> str:
+        return f'You already have a Tag called "{self}"'
 
 
 def _loop() -> HTTPException:
@@ -374,7 +377,7 @@ async def create_tag(
     try:
         tag = await service.create(body.name, made=made_by_user(viewer.id))
     except DuplicateTag:
-        raise _taken(body.name) from None
+        raise TagNameTaken(body.name) from None
     return _view(tag)
 
 
@@ -395,7 +398,7 @@ async def undo_tag_rename(
     try:
         tag_id = await service.rename_back(event_id)
     except DuplicateTag as taken:
-        raise _taken(str(taken)) from None
+        raise TagNameTaken(str(taken)) from None
     if tag_id is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "You can't undo that rename anymore.")
     await reindexer.queue_many(await service.assets_with(tag_id))
@@ -423,32 +426,24 @@ async def update_tag(
 ) -> TagView:
     """Rename, and write the record fields the caller sent."""
     if "parent" in body.model_fields_set and body.parent:
-        try:
-            await service.refuse_a_loop(tag_id, body.parent)
-        except TagLoop:
-            raise _loop() from None
+        await service.refuse_a_loop(tag_id, body.parent)
     try:
         tag = await service.update(viewer, tag_id, body.name)
     except DuplicateTag:
-        raise _taken(body.name) from None
+        raise TagNameTaken(body.name) from None
     if tag is None:
         raise _missing()
     sent = body.model_fields_set
     if {"description", "category", "aliases", "parent"} & sent:
         held = await service.record_of(tag_id)
-        try:
-            await service.set_record(
-                tag_id,
-                description=body.description
-                if "description" in sent
-                else _text(held, "description"),
-                category=body.category if "category" in sent else _text(held, "category"),
-                aliases=(body.aliases or []) if "aliases" in sent else _words(held, "aliases"),
-                parent=body.parent if "parent" in sent else _text(held, "parent"),
-                actor=Actor.user(viewer.id),
-            )
-        except TagLoop:
-            raise _loop() from None
+        await service.set_record(
+            tag_id,
+            description=body.description if "description" in sent else _text(held, "description"),
+            category=body.category if "category" in sent else _text(held, "category"),
+            aliases=(body.aliases or []) if "aliases" in sent else _words(held, "aliases"),
+            parent=body.parent if "parent" in sent else _text(held, "parent"),
+            actor=Actor.user(viewer.id),
+        )
     await reindexer.queue_many(await service.assets_with(tag_id))
     marks = await access.visible_marks(viewer, ObjectType.TAG, [tag.id])
     return _view(tag, mark=marks.get(tag.id)).model_copy(
@@ -674,7 +669,7 @@ async def assign_tags(
                 viewer, body.new_name, make=bool(actionable.allowed)
             )
         except DuplicateTag:
-            raise _taken(body.new_name) from None
+            raise TagNameTaken(body.new_name) from None
     press = await press_putting_on(
         database,
         TAGS_ON_FILES_QUEUE,

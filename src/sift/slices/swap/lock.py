@@ -9,6 +9,7 @@ from collections.abc import Callable
 from urllib.parse import urlsplit
 
 from sift.kernel.log import get_logger
+from sift.kernel.refused import Answered
 
 log = get_logger(__name__)
 
@@ -31,8 +32,8 @@ PSK_AVAILABLE = sys.version_info >= (3, 13) and hasattr(ssl.SSLContext, "set_psk
 NOT_HERE = "This copy of Sift can't lock a Swap. Update Sift, then try again."
 
 
-class LockFailed(ConnectionError):
-    pass
+class LockFailed(Answered, ConnectionError):
+    status = 409
 
 
 class ProxyFailed(LockFailed):

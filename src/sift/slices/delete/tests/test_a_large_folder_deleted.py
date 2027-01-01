@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from fastapi import HTTPException
 
 import sift.main  # noqa: F401
 from sift.kernel.access import Repository, Role, Viewer
@@ -224,7 +223,7 @@ async def test_a_file_in_a_locked_hidden_refuses_the_press_and_the_task(
     await press(folder, admin)
     await hide(temp_db, "asset", ids[0], admin.id)
 
-    with pytest.raises(HTTPException) as refused:
+    with pytest.raises(DeleteRefused) as refused:
         await press(folder, admin)
     with pytest.raises(
         JobFailedPermanently,
@@ -234,7 +233,7 @@ async def test_a_file_in_a_locked_hidden_refuses_the_press_and_the_task(
 
     assert (
         "That folder contains hidden items. Unlock Hidden to see what you're deleting, then try again."
-        in str(refused.value.detail)
+        in str(refused.value.told())
     )
     assert await deleter.gone_of(ids) == []
 

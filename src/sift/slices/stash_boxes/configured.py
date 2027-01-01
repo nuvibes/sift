@@ -17,6 +17,7 @@ from sift.kernel.ledger import Actor, Object, record_event
 from sift.kernel.log import get_logger
 from sift.kernel.public_net import refusal_of
 from sift.kernel.records import SourceAnswer, SourceLink, Subject
+from sift.kernel.refused import Answered
 from sift.kernel.secret_store import SecretStore
 from sift.kernel.urls import stash_box_page
 from sift.kernel.vocabulary import Subject as DecisionSubject
@@ -67,8 +68,8 @@ _REFUSED = {
 _NOT_AN_ADDRESS = "That isn't a valid web address. Enter one that starts with https://."
 
 
-class AddressRefused(ValueError):
-    pass
+class AddressRefused(Answered, ValueError):
+    status = 422
 
 
 @dataclass(frozen=True, slots=True)

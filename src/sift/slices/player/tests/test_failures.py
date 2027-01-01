@@ -308,9 +308,8 @@ async def test_a_file_deleted_while_its_plan_is_made_is_not_found(
 ) -> None:
     from importlib import import_module
 
-    from fastapi import HTTPException
-
     from sift.kernel.media_sources import MissingAsset
+    from sift.slices.player.router_common import NoSuchFile
 
     router = import_module("sift.slices.player.router")
 
@@ -318,6 +317,6 @@ async def test_a_file_deleted_while_its_plan_is_made_is_not_found(
         raise MissingAsset("asset a1 no longer exists")
 
     monkeypatch.setattr(router, "resolve", deleted)
-    with pytest.raises(HTTPException) as raised:
+    with pytest.raises(NoSuchFile) as raised:
         await router._unreadable(cast(Any, None), "a1")
-    assert raised.value.status_code == 404
+    assert raised.value.status == 404

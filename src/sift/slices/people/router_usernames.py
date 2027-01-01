@@ -248,18 +248,15 @@ async def merge_username_into_person(
     await _visible_username_or_404(access, viewer, username_id)
     if body.person_id is not None and not await access.visible_person(viewer, body.person_id):
         raise _missing()
-    try:
-        landed = await service.attach_username(
-            username_id,
-            person_id=body.person_id,
-            new_person_name=body.new_person_name,
-            as_alias=body.as_alias,
-            by_user=viewer.id,
-            actor=Actor.user(viewer.id),
-            receipt=join_receipt(recorder, viewer.id, made=body.person_id is None),
-        )
-    except ValueError as refusal:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(refusal)) from refusal
+    landed = await service.attach_username(
+        username_id,
+        person_id=body.person_id,
+        new_person_name=body.new_person_name,
+        as_alias=body.as_alias,
+        by_user=viewer.id,
+        actor=Actor.user(viewer.id),
+        receipt=join_receipt(recorder, viewer.id, made=body.person_id is None),
+    )
     if landed is None:  # pragma: no cover
         raise _missing()
     if body.new_person_name is not None:

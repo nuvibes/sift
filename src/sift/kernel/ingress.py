@@ -24,6 +24,7 @@ from sift.kernel.log import get_logger, hashed, security_event
 from sift.kernel.long_paths import real_path, system_path, tool_path, write_bytes
 from sift.kernel.numbers import as_int
 from sift.kernel.paths import O_NONBLOCK
+from sift.kernel.refused import Answered
 from sift.kernel.subprocess import Priority, SubprocessError
 from sift.kernel.subprocess import run as run_tool
 from sift.kernel.subprocess_policy import refused_format
@@ -128,8 +129,8 @@ class IngressResult:
     origin: Origin
 
 
-class NoDestination(LookupError):
-    pass
+class NoDestination(Answered, LookupError):
+    status = 400
 
 
 TRANSIENT_REASONS: frozenset[Reason] = frozenset(

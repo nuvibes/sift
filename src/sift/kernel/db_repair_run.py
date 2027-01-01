@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Literal
 
 from sift.kernel import lifecycle
 from sift.kernel.log import get_logger, security_event
+from sift.kernel.refused import Answered
 from sift.kernel.sizes import size_said
 from sift.kernel.wiring import Part
 
@@ -26,8 +27,8 @@ State = Literal["idle", "running", "done", "failed"]
 REPAIR: Part[RepairRun] = Part("library repair")
 
 
-class RepairRefused(RuntimeError):
-    pass
+class RepairRefused(Answered, RuntimeError):
+    status = 409
 
 
 @dataclass(frozen=True)

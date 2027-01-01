@@ -12,6 +12,7 @@ from typing import Any
 
 from sift.kernel.ids import new_id
 from sift.kernel.log import get_logger, hold_detailed, listen, set_write_sink, tag_requests
+from sift.kernel.refused import Answered
 from sift.slices.diagnosis.capture import Listener, Reader, Window
 
 log = get_logger(__name__)
@@ -23,12 +24,14 @@ SAMPLE_SECONDS = 1.0
 GRACE_SECONDS = 30.0
 
 
-class AlreadyRecording(Exception):
-    pass
+class AlreadyRecording(Answered):
+    status = 409
+    says = "A recording is already in progress. Stop it first."
 
 
-class NotRecording(Exception):
-    pass
+class NotRecording(Answered):
+    status = 404
+    says = "That recording isn't running."
 
 
 @dataclass

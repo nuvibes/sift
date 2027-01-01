@@ -61,7 +61,6 @@ from sift.slices.people.router_base import (
     _missing,
     _service,
     _site_from_suggestion,
-    _site_loop,
     _site_scoped,
     _site_written,
     _visible_site_or_404,
@@ -331,11 +330,8 @@ async def update_site(
     sent = body.model_fields_set - {"name"}
     if "parent" in sent and body.parent:
         if _one_site_name(body.parent) == _one_site_name(body.name):
-            raise _site_loop()
-        try:
-            await service.refuse_a_site_loop(site_id, body.parent)
-        except SiteLoop:
-            raise _site_loop() from None
+            raise SiteLoop
+        await service.refuse_a_site_loop(site_id, body.parent)
     with told_whole(await service.who_sees_site(site_id)):
         updated = await service.update_site(viewer, site_id, body.name)
         if updated.name != body.name:
@@ -368,12 +364,9 @@ async def _write_site_details(
     if "links" in sent:
         await service.set_site_links(site_id, body.links or [], actor=actor)
     if "aliases" in sent or "parent" in sent:
-        try:
-            await service.set_site_record(
-                site_id, aliases=body.aliases or [], parent=body.parent, actor=actor, by=viewer
-            )
-        except SiteLoop:  # pragma: no cover
-            raise _site_loop() from None
+        await service.set_site_record(
+            site_id, aliases=body.aliases or [], parent=body.parent, actor=actor, by=viewer
+        )
 
 
 @router.put(

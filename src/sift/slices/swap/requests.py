@@ -19,6 +19,7 @@ from sift.kernel.changes import About, announce
 from sift.kernel.db import Database, Row, in_clause
 from sift.kernel.ids import new_id
 from sift.kernel.log import get_logger
+from sift.kernel.refused import Answered
 from sift.slices.swap import sent_to_guests
 from sift.slices.swap.models import MAX_CHOSEN, MAX_OFFER_FILES, Chosen
 from sift.slices.swap.offer import reach_of
@@ -118,12 +119,13 @@ def too_many_files(guest: str) -> str:
     )
 
 
-class RequestMissing(Exception):
-    pass
+class RequestMissing(Answered):
+    status = 404
+    says = NO_REQUEST
 
 
-class RequestRefused(Exception):
-    pass
+class RequestRefused(Answered):
+    status = 409
 
 
 _SEEN = (

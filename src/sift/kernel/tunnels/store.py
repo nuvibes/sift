@@ -15,6 +15,7 @@ from sift.kernel.changes import About, telling
 from sift.kernel.db import Connection, Database, in_clause
 from sift.kernel.ids import new_id
 from sift.kernel.log import get_logger
+from sift.kernel.refused import Answered
 from sift.kernel.secret_store import SecretStore
 from sift.kernel.tunnels.client import client_fault
 from sift.kernel.tunnels.egress import DIRECT
@@ -122,8 +123,8 @@ def _free_udp_port() -> int:
 END_THE_SWAP_FIRST = "End the Swap first."
 
 
-class TunnelHosting(TunnelError):
-    pass
+class TunnelHosting(Answered, TunnelError):
+    status = 409
 
 
 class TunnelStore:

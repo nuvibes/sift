@@ -20,6 +20,7 @@ from sift.kernel.content.library import FolderNotAnswering, ask_folder
 from sift.kernel.jobs import JobQueue
 from sift.kernel.log import get_logger
 from sift.kernel.paths import is_writable
+from sift.kernel.refused import Answered
 from sift.kernel.seams import SettingsSeam
 from sift.kernel.where import blurred, profile_to_blur
 from sift.kernel.wire import details_on, pieces_of
@@ -37,7 +38,7 @@ from sift.slices.library_roots.models import (
     LocationPlanView,
     PlannedFolderView,
 )
-from sift.slices.library_roots.router import _refused, _rewatch, _root_view, _service
+from sift.slices.library_roots.router import _rewatch, _root_view, _service
 from sift.slices.library_roots.service import LibraryService
 
 if TYPE_CHECKING:
@@ -53,6 +54,14 @@ BACKUP_FOLDER_KEY = "backup.folder"
 DRIVE_ANSWER_SECONDS = 10.0
 
 
+class ShareNotTold(Answered):
+    status = 400
+    says = (
+        "Sift couldn't tell which network share that drive letter uses. Choose the network share"
+        " instead."
+    )
+
+
 async def _offered(viewer: Viewer, library: LibraryStore, asked: LocationChange) -> list[Planned]:
     from sift.slices.library_roots import relocating
 
@@ -65,14 +74,8 @@ async def _offered(viewer: Viewer, library: LibraryStore, asked: LocationChange)
             ),
             DRIVE_ANSWER_SECONDS,
         )
-    except LibraryError as refusal:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(refusal)) from refusal
     except TimeoutError as silent:
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST,
-            "Sift couldn't tell which network share that drive letter uses. Choose the"
-            " network share instead.",
-        ) from silent
+        raise ShareNotTold from silent
 
 
 async def _which(
@@ -252,12 +255,9 @@ async def change_location(
     knows about every file; then scan them, which finds what the check found."""
     check = service.relocations.get(body.check_id)
     old_start = check.old_start if check is not None else ""
-    try:
-        moved = await service.relocations.apply(
-            body.check_id, body.root_ids, go_on=body.go_on, moved_by=viewer.id
-        )
-    except LibraryError as refusal:
-        raise _refused(refusal) from refusal
+    moved = await service.relocations.apply(
+        body.check_id, body.root_ids, go_on=body.go_on, moved_by=viewer.id
+    )
     await _rewatch(request)
     await _grants_follow(library, moved)
     notes = [

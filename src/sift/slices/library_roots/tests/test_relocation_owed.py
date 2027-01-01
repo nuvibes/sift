@@ -9,7 +9,6 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path, PureWindowsPath
 
 import pytest
-from fastapi import HTTPException
 
 from sift.kernel.content import LibraryStore, Root
 from sift.kernel.db import Database
@@ -222,5 +221,7 @@ async def test_a_drive_letter_that_will_not_say_its_share_refuses_the_plan(
         id = "admin"
 
     asked = LocationChange(old_start="Z:\\Stash", new_start="Y:\\Stash")
-    with pytest.raises(HTTPException, match="share"):
+    with pytest.raises(relocation_routes.ShareNotTold) as refused:
         await relocation_routes._offered(Admin(), library_store, asked)  # type: ignore[arg-type]
+    assert refused.value.status == 400
+    assert "share" in refused.value.told()

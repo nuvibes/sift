@@ -12,6 +12,7 @@ import pytest
 from fastapi import FastAPI
 
 from sift.kernel import wiring
+from sift.kernel.refused import answer_with_the_errors_own
 from sift.kernel.tunnels import TUNNELS, TunnelError
 from sift.kernel.wiring import provide
 from sift.slices.auth import csrf_protect, master_key, require_admin
@@ -55,6 +56,7 @@ async def world(
 
     sessions = _sessions(database, tmp_path, hoster=hoster, read_route=read_route)
     app = FastAPI()
+    answer_with_the_errors_own(app)
     provide(app, SESSIONS, sessions)
     provide(app, wiring.LIBRARY, _Library())
     provide(app, TUNNELS, _NoTunnels())
@@ -322,7 +324,7 @@ async def test_two_saved_filters_are_refused_at_they_match_and_before_start_with
 
     for refused in (code, weighed):
         assert refused.status_code == 422
-        assert refused.json()["detail"] == "A swap can offer one saved filter."
+        assert refused.json()["detail"] == "A Swap can offer one saved filter."
     assert sessions.facts(session_id).code is None, "nothing was answered"
     await client.post(f"/api/swap/sessions/{session_id}/end")
 

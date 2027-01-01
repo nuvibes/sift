@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from fastapi import Depends, FastAPI, HTTPException, Request, Response, status
+from fastapi import Depends, FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 
 from sift import client
 from sift.kernel import lifecycle, subprocess_confine, wiring
 from sift.kernel.access import Viewer
-from sift.kernel.db_repair_run import REPAIR, RepairRefused, RepairState
+from sift.kernel.db_repair_run import REPAIR, RepairState
 from sift.kernel.serving import serve_file
 from sift.kernel.told_outside import named_by_path_told
 from sift.kernel.wire import Wire
@@ -230,10 +230,7 @@ def build_routes(app: FastAPI) -> None:
     ) -> RepairView:
         """Repair the damaged library: closed, rebuilt, proven, swapped, and opened again."""
         run = wiring.part_of(request, REPAIR)
-        try:
-            run.start(by=admin.id)
-        except RepairRefused as refused:
-            raise HTTPException(status.HTTP_409_CONFLICT, str(refused)) from refused
+        run.start(by=admin.id)
         return RepairView.of(run.state())
 
     _mount_slices(app)

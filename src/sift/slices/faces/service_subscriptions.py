@@ -9,6 +9,7 @@ from random import SystemRandom
 from sift.kernel.jobs import JobQueue
 from sift.kernel.log import get_logger
 from sift.kernel.public_net import UrlRejected
+from sift.kernel.refused import Answered
 from sift.kernel.secret_store import SecretStore
 from sift.kernel.wiring import Part
 from sift.slices.faces.jobs import ask_for_fingerprints
@@ -56,8 +57,8 @@ class Unsubscribed:
     decision_id: str | None = None
 
 
-class SubscriptionRefused(ValueError):
-    pass
+class SubscriptionRefused(Answered, ValueError):
+    status = 422
 
 
 class Subscriptions:

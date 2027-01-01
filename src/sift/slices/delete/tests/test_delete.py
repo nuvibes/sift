@@ -8,7 +8,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, cast
+from typing import Any
 
 import pytest
 
@@ -654,14 +654,12 @@ async def test_a_file_that_is_simply_not_there_stays_an_undifferentiated_absence
 
 
 def test_the_vault_is_the_status_a_refusal_carries_and_the_others_keep_their_own() -> None:
-    from fastapi import status
+    from sift.kernel.reach import VAULT_LOCKED
+    from sift.slices.delete.refusals import VaultLocked
 
-    from sift.kernel.reach import ConcealedByVault
-    from sift.slices.delete.router import _refusal
-
-    assert _refusal(cast(Any, ConcealedByVault("shut"))).status_code == status.HTTP_423_LOCKED
-    assert _refusal(NotFound("no such file")).status_code == status.HTTP_404_NOT_FOUND
-    assert _refusal(NotAllowed("not yours")).status_code == status.HTTP_403_FORBIDDEN
+    assert (VaultLocked("shut").status, VaultLocked("shut").told()) == (423, VAULT_LOCKED)
+    assert NotFound("no such file").status == 404
+    assert NotAllowed("not yours").status == 403
 
 
 async def test_a_guest_is_refused_a_whole_selection_before_any_file_is_read(

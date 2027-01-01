@@ -10,7 +10,6 @@ from fastapi import (
     Depends,
     File,
     Form,
-    HTTPException,
     Query,
     Request,
     UploadFile,
@@ -25,7 +24,6 @@ from sift.slices.backup.libraries import (
     LIBRARIES,
     MAX_NAME,
     LibrariesService,
-    LibraryError,
 )
 from sift.slices.backup.models import (
     DeleteLibrary,
@@ -41,7 +39,6 @@ from sift.slices.backup.models import (
     SwitchView,
 )
 from sift.slices.backup.service import SERVICE as BACKUP
-from sift.slices.backup.service import BackupError, Busy
 
 router = APIRouter(prefix="/libraries", tags=["libraries"])
 
@@ -50,16 +47,6 @@ _CHUNK = 1024 * 1024
 
 def _service(request: Request) -> LibrariesService:
     return part_of(request, LIBRARIES)
-
-
-def _refusal(error: LibraryError | BackupError) -> HTTPException:
-    if isinstance(error, LibraryError):
-        code = error.status
-    elif isinstance(error, Busy):
-        code = status.HTTP_409_CONFLICT
-    else:
-        code = status.HTTP_422_UNPROCESSABLE_CONTENT
-    return HTTPException(code, str(error))
 
 
 @router.get("", response_model=LibrariesView)
@@ -88,10 +75,7 @@ async def choose_opening(
 ) -> LibrariesView:
     """Say which library opens when Sift starts, or null for whichever was open last."""
     service = _service(request)
-    try:
-        await service.choose_opening(body.library)
-    except (LibraryError, BackupError) as error:
-        raise _refusal(error) from error
+    await service.choose_opening(body.library)
     return await _the_list(service)
 
 
@@ -107,10 +91,7 @@ async def delete_library(
     library points at: those are not in its folder.
     """
     service = _service(request)
-    try:
-        await service.delete(body.library, body.name)
-    except (LibraryError, BackupError) as error:
-        raise _refusal(error) from error
+    await service.delete(body.library, body.name)
     return await _the_list(service)
 
 
@@ -122,10 +103,7 @@ async def forget_library(
 ) -> LibrariesView:
     """Take a library kept elsewhere off the list. Its folder is left exactly as it is."""
     service = _service(request)
-    try:
-        await service.forget(body.library)
-    except (LibraryError, BackupError) as error:
-        raise _refusal(error) from error
+    await service.forget(body.library)
     return await _the_list(service)
 
 
@@ -146,10 +124,7 @@ async def create_library(
     included, and then stops to be started on the new library. The screen waits for a different
     run of the server to answer, as the restart on the Performance screen does.
     """
-    try:
-        made = await _service(request).create(body.name, admin, place=body.folder)
-    except (LibraryError, BackupError) as error:
-        raise _refusal(error) from error
+    made = await _service(request).create(body.name, admin, place=body.folder)
     return SwitchView(switching=True, library=made.id)
 
 
@@ -175,12 +150,9 @@ async def open_library(
     nothing, because nothing changed.
     """
     service = _service(request)
-    try:
-        called = await service.name_of(body.library)
-        checking = await service.brought_forward(body.library)
-        switching = await service.open(body.library, upgrade=body.upgrade)
-    except (LibraryError, BackupError) as error:
-        raise _refusal(error) from error
+    called = await service.name_of(body.library)
+    checking = await service.brought_forward(body.library)
+    switching = await service.open(body.library, upgrade=body.upgrade)
     if switching:
         named = {"library": called} if called else {}
         await record_act(part_of(request, DATABASE), admin, "library_opened", device, **named)
@@ -213,8 +185,6 @@ async def import_library(
             while chunk := await file.read(_CHUNK):
                 await asyncio.to_thread(sink.write, chunk)
         made = await service.import_file(staged, name, chosen=file.filename)
-    except (LibraryError, BackupError) as error:
-        raise _refusal(error) from error
     finally:
         await backup.discard(staged)
     return SwitchView(
@@ -250,10 +220,7 @@ async def duplicate_library(
     that can refuse now (the name, room, other work on the library) is refused here with its own
     sentence; the task checks again when it runs.
     """
-    try:
-        job_id = await _service(request).ask_to_duplicate(
-            body.name, pictures=body.pictures, actor=admin, queue=part_of(request, QUEUE)
-        )
-    except (LibraryError, BackupError) as error:
-        raise _refusal(error) from error
+    job_id = await _service(request).ask_to_duplicate(
+        body.name, pictures=body.pictures, actor=admin, queue=part_of(request, QUEUE)
+    )
     return DuplicateStarted(job_id=job_id)

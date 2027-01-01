@@ -47,8 +47,6 @@ from sift.slices.dedup.service import (
     DedupError,
     DedupService,
     Dials,
-    NotAllowed,
-    NotFound,
     read_dials,
 )
 
@@ -64,14 +62,6 @@ MAX_RECLAIM = MAX_PAGE_SIZE
 
 def _service(request: Request) -> DedupService:
     return part_of(request, SERVICE)
-
-
-def _refusal(error: DedupError) -> HTTPException:
-    if isinstance(error, NotFound):
-        return HTTPException(status.HTTP_404_NOT_FOUND, str(error))
-    if isinstance(error, NotAllowed):
-        return HTTPException(status.HTTP_403_FORBIDDEN, str(error))
-    return HTTPException(status.HTTP_409_CONFLICT, str(error))
 
 
 GROUP_PAGE = 24
@@ -302,10 +292,7 @@ async def confirm_groups(
     absent: dict[str, None] = {}
     asked = [(group, keep) for group, keep in acting if keep is not None and keep in group.ids]
     unknown += len(acting) - len(asked)
-    try:
-        answered = await service.settle_groups(asked, actor=admin)
-    except DedupError as error:
-        raise _refusal(error) from error
+    answered = await service.settle_groups(asked, actor=admin)
     for (_group, keep), done in zip(asked, answered, strict=True):
         if done is None:
             absent[keep] = None
@@ -435,10 +422,7 @@ async def release_copy(
     _csrf: Annotated[None, Depends(csrf_protect)],
 ) -> None:
     """Let go of one copy, deleting it from disk; the asset stays where its other copies are."""
-    try:
-        await _service(request).release(asset_id, body.location_id, actor=admin)
-    except DedupError as error:
-        raise _refusal(error) from error
+    await _service(request).release(asset_id, body.location_id, actor=admin)
 
 
 async def _offers_for(request: Request, admin: Viewer, settings: SettingsSeam) -> list[CarryOffer]:

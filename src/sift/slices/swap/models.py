@@ -6,6 +6,7 @@ from typing import Any, Literal
 
 from pydantic import ConfigDict, Field, field_validator, model_validator
 
+from sift.kernel.refused import Answered
 from sift.kernel.text import clean_stored_text
 from sift.kernel.wire import PastThe, Wire
 
@@ -79,14 +80,18 @@ class Chosen(_Strict):
     id: str = Field(min_length=1, max_length=64)
 
 
+class NotToOffer(Answered, ValueError):
+    status = 422
+
+
 def chosen_list(raw: object) -> tuple[Chosen, ...]:
     if not isinstance(raw, list):
-        raise ValueError("Choose what to offer.")
+        raise NotToOffer("Choose what to offer.")
     if len(raw) > MAX_CHOSEN:
-        raise ValueError(f"A swap can offer at most {MAX_CHOSEN:,} things.")
+        raise NotToOffer(f"A Swap can offer at most {MAX_CHOSEN:,} things.")
     picked = tuple(dict.fromkeys(Chosen.model_validate(one) for one in raw))
     if sum(1 for one in picked if one.kind == "filter") > 1:
-        raise ValueError("A swap can offer one saved filter.")
+        raise NotToOffer("A Swap can offer one saved filter.")
     return picked
 
 

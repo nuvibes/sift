@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 
 from sift.kernel.access import Viewer
 from sift.kernel.ids import is_id
-from sift.kernel.ingress import NoDestination, Origin
+from sift.kernel.ingress import Origin
 from sift.kernel.log import get_logger
 from sift.kernel.seams import UrlImporter
 from sift.kernel.wiring import URL_IMPORTER, part_of, part_or_none
@@ -64,15 +64,12 @@ async def import_upload(
     """
     if screenshot_of is not None and not is_id(screenshot_of):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "That isn't the id of a file.")
-    try:
-        job_id = await _service(request).stage_and_enqueue(
-            file,
-            origin=Origin.UPLOAD,
-            dest_folder_id=dest_folder_id,
-            screenshot_of=screenshot_of,
-        )
-    except NoDestination as refusal:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(refusal)) from refusal
+    job_id = await _service(request).stage_and_enqueue(
+        file,
+        origin=Origin.UPLOAD,
+        dest_folder_id=dest_folder_id,
+        screenshot_of=screenshot_of,
+    )
     return ImportAccepted(job_id=job_id)
 
 
@@ -124,12 +121,9 @@ async def import_clipboard(
         )
         return CaptureAccepted(download_id=download_id)
 
-    try:
-        job_id = await _service(request).stage_and_enqueue(
-            cast(UploadFile, file), origin=Origin(origin), dest_folder_id=dest_folder_id
-        )
-    except NoDestination as refusal:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(refusal)) from refusal
+    job_id = await _service(request).stage_and_enqueue(
+        cast(UploadFile, file), origin=Origin(origin), dest_folder_id=dest_folder_id
+    )
     return CaptureAccepted(job_id=job_id)
 
 
@@ -141,10 +135,7 @@ async def _submit_download(
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE, "Downloading from a link isn't available."
         )
-    try:
-        destination = await _service(request).resolve_destination(dest_folder_id)
-    except NoDestination as refusal:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(refusal)) from refusal
+    destination = await _service(request).resolve_destination(dest_folder_id)
     return await downloader.submit_url(
         url=url, dest_folder_id=destination.folder_id, requested_by=requested_by
     )

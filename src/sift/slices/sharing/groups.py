@@ -29,6 +29,7 @@ from sift.kernel.access.repository.guest_groups import (
 from sift.kernel.db import Database
 from sift.kernel.log import security_event
 from sift.kernel.messages import HELD_TOGETHER, Kind, Thing, post_message, post_shared
+from sift.kernel.refused import Answered
 from sift.kernel.sql_splice import splice
 
 __all__ = [
@@ -61,16 +62,18 @@ def taken_back(effect: Effect) -> str:
     return "unshared" if effect is Effect.SHARE else "unrestricted"
 
 
-class NoSuchGroup(Exception):
-    pass
+class NoSuchGroup(Answered):
+    status = 404
+    says = "There's no such group."
 
 
-class CannotBeGranted(Exception):
-    pass
+class CannotBeGranted(Answered):
+    status = 422
 
 
-class NotAGuest(Exception):
-    pass
+class NotAGuest(Answered):
+    status = 409
+    says = "Only guests can be in a group. Admins can already see everything."
 
 
 @dataclass(frozen=True, slots=True)

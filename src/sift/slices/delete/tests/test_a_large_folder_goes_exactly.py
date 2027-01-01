@@ -14,7 +14,6 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from fastapi import HTTPException
 
 import sift.main  # noqa: F401
 from sift.kernel.access import Repository, Viewer
@@ -38,6 +37,7 @@ from sift.kernel.jobs import (
 )
 from sift.kernel.tests.test_history_deletes import _line
 from sift.slices.delete import folder_task, service
+from sift.slices.delete.refusals import NotAllowed, NotFound
 from sift.slices.delete.service import Deleter
 from sift.slices.delete.task import MOST_WHILE_WAITING
 from sift.slices.delete.tests import test_a_large_folder_deleted as handed
@@ -703,18 +703,18 @@ async def test_a_person_without_the_right_is_refused_and_no_task_starts(
 ) -> None:
     folder, _ = filed
 
-    with pytest.raises(HTTPException) as unseen:
+    with pytest.raises(NotFound) as unseen:
         await press(folder, guest)
     await temp_db.execute(
         "INSERT INTO acl_grants (id, object_type, object_id, subject_user_id, effect, created_at)"
         " VALUES ('g', 'folder', ?, ?, 'share', 0)",
         (folder.id, guest.id),
     )
-    with pytest.raises(HTTPException) as shared:
+    with pytest.raises(NotAllowed) as shared:
         await press(folder, guest)
 
-    assert (unseen.value.status_code, unseen.value.detail) == (404, "Sift can't find that folder.")
-    assert (shared.value.status_code, shared.value.detail) == (
+    assert (unseen.value.status, unseen.value.told()) == (404, "Sift can't find that folder.")
+    assert (shared.value.status, shared.value.told()) == (
         403,
         "Only admins can delete folders.",
     )
@@ -790,7 +790,7 @@ async def test_a_folder_that_was_in_hidden_is_not_named_while_hidden_is_locked(
     unlocked = await access.load_viewer(admin.id, show_hidden=True)
     locked = await access.load_viewer(admin.id)
     assert unlocked is not None and locked is not None
-    with pytest.raises(HTTPException):
+    with pytest.raises(NotFound):
         await press(folder, locked)
     said = await press(folder, unlocked)
 

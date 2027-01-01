@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -13,11 +15,10 @@ from sift.kernel.access import Viewer
 from sift.kernel.config import Settings
 from sift.kernel.ids import is_id
 from sift.kernel.jobs import JobQueue, JobState
-from sift.kernel.lanes import StoppedAnswering
 from sift.kernel.library_write import LibraryWriteRefused
 from sift.kernel.log import get_logger
-from sift.kernel.reach import ConcealedByVault, vault_locked
-from sift.kernel.storage_waits import NOT_ANSWERING
+from sift.kernel.reach import ConcealedByVault
+from sift.kernel.storage_waits import said_when_silent
 from sift.kernel.wiring import part_of
 from sift.slices.auth import csrf_protect, current_viewer, require_admin
 from sift.slices.media_edit.editor import EDITOR, EditService
@@ -32,7 +33,7 @@ from sift.slices.media_edit.models import (
     Preflight,
     SampleStarted,
 )
-from sift.slices.media_edit.refusals import NotAllowed, NotFound, Refused
+from sift.slices.media_edit.refusals import Refused
 from sift.slices.media_edit.service import COMPRESS_SAMPLE, COMPRESSOR, CompressService
 from sift.slices.media_edit.tuning import COMPATIBLE_CONTAINER
 
@@ -49,16 +50,15 @@ def _editor(request: Request) -> EditService:
     return part_of(request, EDITOR)
 
 
-def _refusal(error: Exception) -> HTTPException:
-    if isinstance(error, StoppedAnswering):
-        return HTTPException(status.HTTP_409_CONFLICT, NOT_ANSWERING)
-    if isinstance(error, ConcealedByVault):
-        return vault_locked()
-    if isinstance(error, NotFound):
-        return HTTPException(status.HTTP_404_NOT_FOUND, str(error))
-    if isinstance(error, NotAllowed):
-        return HTTPException(status.HTTP_403_FORBIDDEN, str(error))
-    return HTTPException(status.HTTP_409_CONFLICT, str(error))
+@contextmanager
+def _refused_in_words() -> Iterator[None]:
+    with said_when_silent():
+        try:
+            yield
+        except LibraryWriteRefused as refused:
+            if isinstance(refused, ConcealedByVault):
+                raise
+            raise Refused(str(refused)) from refused
 
 
 @router.post("/compress/preflight", dependencies=[Depends(csrf_protect)])
@@ -70,10 +70,8 @@ async def preflight(
     """What compressing this selection would do. A POST for the long id list; it writes nothing."""
     if body is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Choose at least one file first.")
-    try:
+    with _refused_in_words():
         return await service.preflight(body, viewer=viewer)
-    except (Refused, LibraryWriteRefused, StoppedAnswering) as refused:
-        raise _refusal(refused) from refused
 
 
 @router.post("/compress", dependencies=[Depends(csrf_protect)])
@@ -85,10 +83,8 @@ async def start(
     """Queue the work. One job per file, so one failure does not take the rest with it."""
     if body is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Choose at least one file to compress.")
-    try:
+    with _refused_in_words():
         return await service.start(body, viewer=viewer)
-    except (Refused, LibraryWriteRefused, StoppedAnswering) as refused:
-        raise _refusal(refused) from refused
 
 
 @router.post("/assets/{asset_id}/compress/sample", dependencies=[Depends(csrf_protect)])
@@ -99,11 +95,9 @@ async def sample(
     body: CompressRequest | None = None,
 ) -> SampleStarted:
     """Encode a few seconds so the quality can be looked at before the whole file is committed to."""
-    try:
+    with _refused_in_words():
         wanted = body or CompressRequest(asset_ids=[asset_id], compatibility=True)
         return await service.sample(asset_id, wanted, viewer=viewer)
-    except (Refused, LibraryWriteRefused, StoppedAnswering) as refused:
-        raise _refusal(refused) from refused
 
 
 @router.get("/assets/{asset_id}/edit/frame")
@@ -113,10 +107,8 @@ async def edit_frame(
     viewer: Annotated[Viewer, Depends(current_viewer)],
 ) -> EditFrame:
     """How big this picture is as somebody sees it. Asked once, when the editor opens."""
-    try:
+    with _refused_in_words():
         return await editor.frame_of(asset_id, viewer=viewer)
-    except (Refused, LibraryWriteRefused, StoppedAnswering) as refused:
-        raise _refusal(refused) from refused
 
 
 @router.post("/assets/{asset_id}/edit/preflight", dependencies=[Depends(csrf_protect)])
@@ -127,13 +119,11 @@ async def edit_preflight(
     body: EditRequest | None = None,
 ) -> EditVerdict:
     """What this edit would produce, before it produces it. Re-asked as the numbers change."""
-    try:
+    with _refused_in_words():
         await editor.settle(asset_id, viewer=viewer)
         if body is None:
             raise HTTPException(status.HTTP_409_CONFLICT, "Choose at least one edit first.")
         return await editor.verdict(asset_id, body, viewer=viewer)
-    except (Refused, LibraryWriteRefused, StoppedAnswering) as refused:
-        raise _refusal(refused) from refused
 
 
 @router.post("/assets/{asset_id}/edit", dependencies=[Depends(csrf_protect)])
@@ -144,13 +134,11 @@ async def start_edit(
     body: EditRequest | None = None,
 ) -> EditStarted:
     """Make the edited copy. A new file beside the original: nothing is written over."""
-    try:
+    with _refused_in_words():
         await editor.settle(asset_id, viewer=viewer)
         if body is None:
             raise HTTPException(status.HTTP_409_CONFLICT, "Choose at least one edit first.")
         return await editor.start(asset_id, body, viewer=viewer)
-    except (Refused, LibraryWriteRefused, StoppedAnswering) as refused:
-        raise _refusal(refused) from refused
 
 
 @router.get("/compress/samples/{job_id}")

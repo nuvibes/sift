@@ -6,42 +6,48 @@ from collections.abc import Callable
 from typing import Any
 
 import pytest
-from fastapi import HTTPException, status
 
 from sift.kernel.access import Viewer
 from sift.kernel.db import Database
 from sift.kernel.library_write import LibraryWriteRefused
+from sift.kernel.reach import VAULT_LOCKED
+from sift.kernel.refused import Answered
 from sift.slices.media_edit.models import CompressRequest
-from sift.slices.media_edit.refusals import NotAllowed, NotFound, Refused
-from sift.slices.media_edit.router import _refusal
+from sift.slices.media_edit.refusals import NotAllowed, NotFound, Refused, VaultLocked
+from sift.slices.media_edit.router import _refused_in_words
 from sift.slices.media_edit.service import CompressService
 from sift.slices.media_edit.settings import Preset
 from sift.slices.media_edit.tests.conftest import Library
+from sift.slices.organize import service as organize
 
 pytestmark = [pytest.mark.anyio, pytest.mark.usefixtures("stub_handlers")]
 
 
-def test_nothing_there_for_you_is_a_404() -> None:
-    assert (
-        _refusal(NotFound("Sift could not find the file.")).status_code == status.HTTP_404_NOT_FOUND
-    )
+def answer(raised: Exception) -> tuple[int, str]:
+    with pytest.raises(Answered) as caught, _refused_in_words():
+        raise raised
+    return caught.value.status, caught.value.told()
 
 
-def test_you_may_not_is_a_403() -> None:
-    assert _refusal(NotAllowed("Only an admin.")).status_code == status.HTTP_403_FORBIDDEN
+@pytest.mark.parametrize(
+    ("raised", "status"),
+    [
+        (NotFound("Said."), 404),
+        (NotAllowed("Said."), 403),
+        (Refused("Said."), 409),
+        (LibraryWriteRefused("Said."), 409),
+        (organize.NotFound("Said."), 409),
+    ],
+)
+def test_a_refusal_has_its_status_and_keeps_its_own_sentence(
+    raised: Exception, status: int
+) -> None:
+    assert answer(raised) == (status, "Said.")
 
 
-def test_the_state_of_the_disk_says_no_is_a_409() -> None:
-    assert _refusal(Refused("No.")).status_code == status.HTTP_409_CONFLICT
-    assert (
-        _refusal(LibraryWriteRefused("The folder is read-only.")).status_code
-        == status.HTTP_409_CONFLICT
-    )
-
-
-def test_a_refusal_keeps_its_own_sentence() -> None:
-    error: HTTPException = _refusal(NotFound("Sift could not find the file."))
-    assert error.detail == "Sift could not find the file."
+@pytest.mark.parametrize("raised", [VaultLocked("shut"), organize.VaultLocked("shut")])
+def test_a_file_concealed_by_the_vault_answers_locked_rather_than_gone(raised: Exception) -> None:
+    assert answer(raised) == (423, VAULT_LOCKED)
 
 
 async def test_a_file_with_nowhere_to_be_is_reported_rather_than_crashed(
@@ -79,27 +85,27 @@ def _anyone() -> Viewer:
 async def test_a_service_refusal_from_preflight_arrives_as_a_status() -> None:
     from sift.slices.media_edit.router import preflight
 
-    with pytest.raises(HTTPException) as raised:
+    with pytest.raises(Refused) as raised:
         await preflight(
             service=RefusingService(),  # type: ignore[arg-type]
             viewer=_anyone(),
             body=CompressRequest(asset_ids=["a"], preset=Preset.SMALL),
         )
-    assert raised.value.status_code == status.HTTP_409_CONFLICT
-    assert raised.value.detail == "Sift will not do that."
+    assert raised.value.status == 409
+    assert raised.value.told() == "Sift will not do that."
 
 
 async def test_a_write_refusal_from_starting_arrives_as_a_status() -> None:
     from sift.slices.media_edit.router import start
 
-    with pytest.raises(HTTPException) as raised:
+    with pytest.raises(Refused) as raised:
         await start(
             service=RefusingService(),  # type: ignore[arg-type]
             viewer=_anyone(),
             body=CompressRequest(asset_ids=["a"], preset=Preset.SMALL),
         )
-    assert raised.value.status_code == status.HTTP_409_CONFLICT
-    assert raised.value.detail == "That folder is read-only."
+    assert raised.value.status == 409
+    assert raised.value.told() == "That folder is read-only."
 
 
 async def test_the_table_is_not_rebuilt_on_a_database_that_already_has_it(
@@ -113,15 +119,3 @@ async def test_the_table_is_not_rebuilt_on_a_database_that_already_has_it(
 
     rows = await temp_db.fetch_all("SELECT id FROM produced_files", ())
     assert rows == []
-
-
-def test_a_file_concealed_by_the_vault_answers_locked_rather_than_gone() -> None:
-    from fastapi import status
-
-    from sift.kernel.reach import ConcealedByVault
-    from sift.slices.media_edit.refusals import NotAllowed, NotFound
-    from sift.slices.media_edit.router import _refusal
-
-    assert _refusal(ConcealedByVault("shut")).status_code == status.HTTP_423_LOCKED
-    assert _refusal(NotFound("no such file")).status_code == status.HTTP_404_NOT_FOUND
-    assert _refusal(NotAllowed("not yours")).status_code == status.HTTP_403_FORBIDDEN

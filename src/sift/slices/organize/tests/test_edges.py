@@ -7,7 +7,7 @@ import os
 import sys
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 import pytest
 
@@ -242,15 +242,13 @@ async def test_a_folder_the_write_door_refuses_is_a_sentence_rather_than_a_faile
 
 
 def test_a_file_concealed_by_the_vault_answers_locked_rather_than_gone() -> None:
-    from fastapi import status
 
-    from sift.kernel.reach import ConcealedByVault
-    from sift.slices.organize.router import _refusal
-    from sift.slices.organize.service import NotAllowed, NotFound
+    from sift.kernel.reach import VAULT_LOCKED
+    from sift.slices.organize.service import NotAllowed, NotFound, VaultLocked
 
-    assert _refusal(cast(Any, ConcealedByVault("shut"))).status_code == status.HTTP_423_LOCKED
-    assert _refusal(NotFound("no such file")).status_code == status.HTTP_404_NOT_FOUND
-    assert _refusal(NotAllowed("not yours")).status_code == status.HTTP_403_FORBIDDEN
+    assert (VaultLocked("shut").status, VaultLocked("shut").told()) == (423, VAULT_LOCKED)
+    assert NotFound("no such file").status == 404
+    assert NotAllowed("not yours").status == 403
 
 
 async def test_the_asker_own_vault_is_told_it_is_locked_rather_than_that_it_is_gone(

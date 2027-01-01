@@ -24,13 +24,13 @@ from sift.slices.download.models import (
     SaveConnectionRequest,
     SavedConnection,
 )
-from sift.slices.download.router_parts import _egress, _refused, _service
+from sift.slices.download.router_parts import TunnelRefused, _egress, _service
 from sift.slices.download.service import (
     DownloadService,
     site_name_of,
 )
 from sift.slices.download.sources import cookie_health
-from sift.slices.download.sources.cookies import CookieInvalid, header_for, understand
+from sift.slices.download.sources.cookies import header_for, understand
 from sift.slices.download.sources.hosts import host_matches
 from sift.slices.download.sources.net import guarded_session
 from sift.slices.download.sources.sites import catalog
@@ -70,12 +70,9 @@ async def preview_connection(
 ) -> CookiePreview:
     """Read pasted cookies back before Save, by the same reading Save uses; nothing is stored."""
     record = catalog.by_site(body.site)
-    try:
-        _, summary = await understand(
-            body.cookie, domain=record.hosts[0] if record is not None else None
-        )
-    except CookieInvalid as exc:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    _, summary = await understand(
+        body.cookie, domain=record.hosts[0] if record is not None else None
+    )
     return CookiePreview(
         cookies=summary.count,
         domains=list(summary.domains),
@@ -104,12 +101,9 @@ async def save_connection(
             " this page, then save the cookies again.",
         )
     record = catalog.by_site(body.site)
-    try:
-        readable, summary = await understand(
-            body.cookie, domain=record.hosts[0] if record is not None else None
-        )
-    except CookieInvalid as exc:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    readable, summary = await understand(
+        body.cookie, domain=record.hosts[0] if record is not None else None
+    )
     connection_id = await service.save_connection(
         site=body.site,
         cookie=readable,
@@ -189,10 +183,7 @@ async def _header_of(
             status.HTTP_400_BAD_REQUEST,
             f"Sift couldn't open the cookies saved for {site}. Add them again.",
         )
-    try:
-        header = header_for(jar, host)
-    except CookieInvalid as exc:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    header = header_for(jar, host)
     if not header:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
@@ -273,7 +264,7 @@ async def _signed_in(
             async with guarded_session(proxy=proxy) as session:
                 without = await _visit(session, url, "", hosts)
     except TunnelError as exc:
-        raise _refused(exc) from exc
+        raise TunnelRefused(str(exc)) from exc
     except Exception as exc:
         log.info("download.cookie_check_unreachable", error=type(exc).__name__)
         return None

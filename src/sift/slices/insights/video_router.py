@@ -67,10 +67,7 @@ async def recap_video(
     if refused is not None:
         raise refused
     async with _ENCODING:
-        try:
-            drawn = await video.frames_of(_chunks(frames))
-        except video.NotAFilm as refusal:
-            raise HTTPException(status.HTTP_400_BAD_REQUEST, str(refusal)) from refusal
+        drawn = await video.frames_of(_chunks(frames))
         try:
             film = await video.encode(
                 drawn,
@@ -79,9 +76,7 @@ async def recap_video(
                 device=render_node(),
             )
         except FFmpegError as failure:
-            raise HTTPException(
-                status.HTTP_500_INTERNAL_SERVER_ERROR, "Sift couldn't create the video."
-            ) from failure
+            raise video.NotMade from failure
     name = film_name(found.period)
     return Response(
         content=film,

@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 from sift.kernel import chromaprint
 from sift.kernel.access import Role, Viewer
 from sift.kernel.config import Settings
+from sift.kernel.refused import answer_with_the_errors_own
 from sift.kernel.subprocess import SubprocessError, SubprocessResult
 from sift.slices.auth import csrf_protect, require_admin
 from sift.slices.download import tools
@@ -118,6 +119,7 @@ def client(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[TestClie
     tools.MEASURED.forget()
 
     app = FastAPI()
+    answer_with_the_errors_own(app)
     app.include_router(tools.router, prefix="/api")
     app.dependency_overrides[require_admin] = lambda: Viewer(id="admin", role=Role.ADMIN)
     app.dependency_overrides[csrf_protect] = lambda: None

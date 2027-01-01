@@ -7,6 +7,7 @@ import itertools
 import secrets
 from importlib import resources
 
+from sift.kernel.refused import Answered
 from sift.slices.auth.tuning import (
     GENERATED_PASSWORD_LENGTH,
     PASSWORD_MAX_LENGTH,
@@ -19,8 +20,8 @@ _BREACH_LIST = "common_passwords.txt"
 _SYMBOLS_EXCLUDED = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
 
 
-class PasswordPolicyError(ValueError):
-    pass
+class PasswordPolicyError(Answered, ValueError):
+    status = 422
 
 
 def _parse_breach_list(text: str) -> frozenset[str]:

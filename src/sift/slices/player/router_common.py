@@ -7,6 +7,7 @@ from fastapi import HTTPException, Request, status
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.content import Asset
 from sift.kernel.log import get_logger
+from sift.kernel.refused import Answered
 from sift.kernel.wiring import part_of
 from sift.slices.player.service import SERVICE, PlayerService
 
@@ -17,6 +18,11 @@ _CACHE_PRIVATE = {"Cache-Control": "private, no-cache"}
 
 def _player(request: Request) -> PlayerService:
     return part_of(request, SERVICE)
+
+
+class NoSuchFile(Answered):
+    status = 404
+    says = "Sift couldn't find this file."
 
 
 def _missing() -> HTTPException:

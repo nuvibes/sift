@@ -39,11 +39,11 @@ log = get_logger(__name__)
 
 
 class UnknownSetting(SettingError):
-    pass
+    status = 400
 
 
 class ScopeForbidden(SettingError):
-    pass
+    status = 403
 
 
 MAX_INTERFACE_VALUE = 512

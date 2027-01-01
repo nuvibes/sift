@@ -73,7 +73,7 @@ MAX_FILENAME_LENGTH = filenames.MAX_FILENAME_LENGTH
 
 
 class OrganizeRefused(LibraryWriteRefused):
-    pass
+    status = 409
 
 
 class HeldOpen(OrganizeRefused):
@@ -85,15 +85,16 @@ class NameTaken(OrganizeRefused, JobFailedPermanently):
 
 
 class NotFound(OrganizeRefused):
-    pass
+    status = 404
 
 
 class NotAllowed(OrganizeRefused):
-    pass
+    status = 403
 
 
 class VaultLocked(NotFound, ConcealedByVault):
-    pass
+    status = 423
+    says = VAULT_LOCKED
 
 
 @dataclass(frozen=True, slots=True)

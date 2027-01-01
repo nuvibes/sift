@@ -10,6 +10,7 @@ from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce_now
 from sift.kernel.jobs.queue_enqueue import settles_sent_once
 from sift.kernel.log import get_logger
+from sift.kernel.refused import Answered
 from sift.kernel.wiring import Part
 from sift.kernel.workbench import Held, Reversal, Summary, Workbench
 from sift.slices.workbench.store import Store
@@ -21,8 +22,8 @@ class WorkbenchError(Exception):
     pass
 
 
-class NotFound(WorkbenchError):
-    pass
+class NotFound(Answered, WorkbenchError):
+    status = 404
 
 
 @dataclass(frozen=True, slots=True)

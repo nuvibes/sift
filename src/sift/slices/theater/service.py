@@ -13,20 +13,24 @@ from sift.kernel.audience import Audience
 from sift.kernel.changes import About, telling
 from sift.kernel.db import Connection, Database
 from sift.kernel.ids import new_id
+from sift.kernel.refused import Answered
 from sift.kernel.seams import FilterEngine
 from sift.kernel.wiring import Part
 
 
-class NameTaken(Exception):
-    pass
+class NameTaken(Answered):
+    status = 409
+
+    def told(self) -> str:
+        return f'You already have a Saved Layout called "{self}".'
 
 
-class Unusable(ValueError):
-    pass
+class Unusable(Answered, ValueError):
+    status = 422
 
 
-class TooMany(Exception):
-    pass
+class TooMany(Answered):
+    status = 409
 
 
 LAYOUT_CELLS: dict[str, int] = {

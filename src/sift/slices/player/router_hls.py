@@ -6,7 +6,7 @@ import asyncio
 from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import StreamingResponse
 
 from sift.kernel import places, places_served, wiring
@@ -16,7 +16,14 @@ from sift.kernel.content import Asset
 from sift.kernel.numbers import as_int
 from sift.slices.auth import current_viewer
 from sift.slices.player import policy, tuning
-from sift.slices.player.router_common import _CACHE_PRIVATE, _missing, _open, _player, log
+from sift.slices.player.router_common import (
+    _CACHE_PRIVATE,
+    NoSuchFile,
+    _missing,
+    _open,
+    _player,
+    log,
+)
 from sift.slices.player.service import (
     PlayerService,
     Segment,
@@ -106,16 +113,13 @@ async def hls_segment(
         produced = await player.segment(asset, index=index, plan=plan, who=viewer.id)
     except SegmentUnavailable as error:
         log.warning("player.segment_unavailable", asset_id=asset_id, index=index, error=str(error))
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Sift couldn't load the next part of the video. Try again.",
-        ) from None
+        raise
 
     try:
         instead = None if viewer.is_admin else await _place_free(produced.path)
     except places.CannotRemovePlaces:
         await _dropped(produced)
-        raise _missing() from None
+        raise NoSuchFile from None
     if instead is not None:
         await _dropped(produced)
         return Response(content=instead, media_type=tuning.SEGMENT_MIME, headers=_CACHE_PRIVATE)

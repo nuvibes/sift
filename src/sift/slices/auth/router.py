@@ -13,21 +13,6 @@ from sift.kernel.config import Settings
 from sift.kernel.front_door import address_outside, came_from_outside
 from sift.kernel.http import reached_over_the_local_network, session_token_in
 from sift.slices.auth.crypto import derive_csrf_token
-from sift.slices.auth.errors import (
-    CodeNeeded,
-    InvalidCredentials,
-    LockedOut,
-    MasterKeyCorrupted,
-    NoSuchUser,
-    NotAGuestUser,
-    OnlyFromHome,
-    SetupAlreadyDone,
-    SignInBusy,
-    TooManyRenames,
-    UnusableUsername,
-    UsernameTaken,
-    WrongCode,
-)
 from sift.slices.auth.managed_users import User
 from sift.slices.auth.models import (
     GeneratedUserResponse,
@@ -68,7 +53,7 @@ from sift.slices.auth.sessions import (
     viewer_even_if_locked,
     viewer_response,
 )
-from sift.slices.auth.tuning import CLEAR_CACHE_ON_SIGN_OUT, CODE_LOCKOUT_SECONDS
+from sift.slices.auth.tuning import CLEAR_CACHE_ON_SIGN_OUT
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -101,13 +86,8 @@ async def setup(
     service: Annotated[AuthService, Depends(service_of)],
 ) -> ViewerResponse:
     """Create the one admin, on first run only; a second call is a 409."""
-    try:
-        seconds = await session_seconds(request)
-        result = await service.create_first_admin(body.username, body.password, ttl_seconds=seconds)
-    except SetupAlreadyDone as exc:
-        raise HTTPException(status.HTTP_409_CONFLICT, "Sift is already set up") from exc
-    except (UnusableUsername, PasswordPolicyError) as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    seconds = await session_seconds(request)
+    result = await service.create_first_admin(body.username, body.password, ttl_seconds=seconds)
     begin_session(request, response, settings, result, seconds)
     await service.signed_in_here(
         result.session_token,
@@ -115,9 +95,6 @@ async def setup(
         request.headers.get("user-agent"),
     )
     return await viewer_response(request, result)
-
-
-CODE_ASKED = {"Sift-Code": "asked"}
 
 
 @router.post("/login")
@@ -129,40 +106,15 @@ async def login(
     service: Annotated[AuthService, Depends(service_of)],
 ) -> ViewerResponse:
     """Sign in; a failure answers the same, in the same time, whatever was wrong."""
-    try:
-        seconds = await session_seconds(request)
-        result = await service.login(
-            body.username,
-            body.password,
-            ttl_seconds=seconds,
-            client=address_outside(request) or None,
-            code=body.code,
-            outside=came_from_outside(request),
-        )
-    except (CodeNeeded, WrongCode) as exc:
-        raise HTTPException(
-            status.HTTP_401_UNAUTHORIZED,
-            "That code isn't correct."
-            if body.code
-            else "Enter the code from your authenticator app.",
-            headers=CODE_ASKED,
-        ) from exc
-    except LockedOut as exc:
-        raise HTTPException(
-            status.HTTP_429_TOO_MANY_REQUESTS,
-            "Too many wrong codes. Try again in 15 minutes.",
-            headers=CODE_ASKED | {"Retry-After": str(CODE_LOCKOUT_SECONDS)},
-        ) from exc
-    except (InvalidCredentials, OnlyFromHome) as exc:
-        raise HTTPException(
-            status.HTTP_401_UNAUTHORIZED, "Incorrect username or password."
-        ) from exc
-    except SignInBusy as exc:
-        raise HTTPException(
-            status.HTTP_429_TOO_MANY_REQUESTS,
-            str(exc),
-            headers={"Retry-After": str(exc.retry_after_seconds)},
-        ) from exc
+    seconds = await session_seconds(request)
+    result = await service.login(
+        body.username,
+        body.password,
+        ttl_seconds=seconds,
+        client=address_outside(request) or None,
+        code=body.code,
+        outside=came_from_outside(request),
+    )
     await service.logout(token_from(request))
     begin_session(request, response, settings, result, seconds)
     await service.signed_in_here(
@@ -248,20 +200,9 @@ async def change_password(
 ) -> Response:
     """Change your own password, the old one required; every other session is revoked."""
     current = session_token_in(request.cookies)
-    try:
-        await service.change_password(
-            viewer.id, body.old_password, body.new_password, current_token=current
-        )
-    except InvalidCredentials as exc:
-        raise HTTPException(
-            status.HTTP_401_UNAUTHORIZED, "That isn't your current password."
-        ) from exc
-    except PasswordPolicyError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
-    except MasterKeyCorrupted as exc:
-        raise HTTPException(
-            status.HTTP_500_INTERNAL_SERVER_ERROR, "that user's key couldn't be updated"
-        ) from exc
+    await service.change_password(
+        viewer.id, body.old_password, body.new_password, current_token=current
+    )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -275,12 +216,7 @@ async def set_pin(
 
     Every user's own, a guest whose admin manages the sign-in included: the PIN opens that user's
     Hidden and signs nobody in, and without one hiding is refused."""
-    try:
-        await service.set_pin(viewer.id, body.pin, body.current_password)
-    except InvalidCredentials as exc:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Incorrect password.") from exc
-    except PasswordPolicyError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    await service.set_pin(viewer.id, body.pin, body.current_password)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -296,14 +232,6 @@ def _user_response(
         signed_in=signed_in,
         invite_ends_at=invite_ends_at,
     )
-
-
-def _user_gone() -> HTTPException:
-    return HTTPException(status.HTTP_404_NOT_FOUND, "there's no such user")
-
-
-def _not_a_guest() -> HTTPException:
-    return HTTPException(status.HTTP_403_FORBIDDEN, "you can only manage guest users here")
 
 
 @router.get("/users")
@@ -333,12 +261,7 @@ async def create_guest(
     service: Annotated[AuthService, Depends(service_of)],
 ) -> UserResponse:
     """Add a guest with a first password an admin chooses; this route makes no admin."""
-    try:
-        user = await service.create_guest(admin, body.username, body.password)
-    except (UsernameTaken, UnusableUsername) as exc:
-        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
-    except PasswordPolicyError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    user = await service.create_guest(admin, body.username, body.password)
     return _user_response(user)
 
 
@@ -352,10 +275,7 @@ async def generate_guest(
     service: Annotated[AuthService, Depends(service_of)],
 ) -> GeneratedUserResponse:
     """Add a guest with an invented name and password; the password is in this reply only."""
-    try:
-        generated = await service.generate_guest(admin)
-    except UsernameTaken as exc:
-        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    generated = await service.generate_guest(admin)
     return GeneratedUserResponse(user=_user_response(generated.user), password=generated.password)
 
 
@@ -371,18 +291,11 @@ async def rename_user(
     if user_id != viewer.id and not viewer.is_admin:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "you can only change your own username")
     await own_sign_in(request, viewer)
-    try:
-        return _user_response(
-            await service.rename_user(
-                user_id, body.username, counted_against_admin=viewer.is_admin, by=viewer
-            )
+    return _user_response(
+        await service.rename_user(
+            user_id, body.username, counted_against_admin=viewer.is_admin, by=viewer
         )
-    except NoSuchUser as exc:
-        raise _user_gone() from exc
-    except TooManyRenames as exc:
-        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, str(exc)) from exc
-    except (UsernameTaken, UnusableUsername) as exc:
-        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    )
 
 
 @router.put("/users/{user_id}/disabled", dependencies=[Depends(csrf_protect)])
@@ -393,12 +306,7 @@ async def set_user_disabled(
     service: Annotated[AuthService, Depends(service_of)],
 ) -> UserResponse:
     """Stop a user signing in, or let them again, from their very next request."""
-    try:
-        user = await service.set_user_disabled(admin, user_id, body.disabled)
-    except NoSuchUser as exc:
-        raise _user_gone() from exc
-    except NotAGuestUser as exc:
-        raise _not_a_guest() from exc
+    user = await service.set_user_disabled(admin, user_id, body.disabled)
     return _user_response(user)
 
 
@@ -414,14 +322,7 @@ async def reset_user_password(
     service: Annotated[AuthService, Depends(service_of)],
 ) -> Response:
     """Set a guest's password without the old one, and end their sessions."""
-    try:
-        await service.reset_user_password(user_id, body.new_password)
-    except NoSuchUser as exc:
-        raise _user_gone() from exc
-    except NotAGuestUser as exc:
-        raise _not_a_guest() from exc
-    except PasswordPolicyError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    await service.reset_user_password(user_id, body.new_password)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -436,12 +337,7 @@ async def delete_user(
     service: Annotated[AuthService, Depends(service_of)],
 ) -> Response:
     """Remove a guest, their sessions and every share and restrict made to them."""
-    try:
-        await service.delete_user(admin, user_id)
-    except NoSuchUser as exc:
-        raise _user_gone() from exc
-    except NotAGuestUser as exc:
-        raise _not_a_guest() from exc
+    await service.delete_user(admin, user_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -500,12 +396,7 @@ async def unlock_app(
     del viewer
     if not _over_the_local_network(request):
         raise HTTPException(status.HTTP_403_FORBIDDEN, PIN_NEEDS_THE_LOCAL_NETWORK)
-    try:
-        ok = await service.unlock_app(token_from(request), body.pin)
-    except LockedOut as exc:
-        raise HTTPException(
-            status.HTTP_429_TOO_MANY_REQUESTS, "Too many attempts. Try again later"
-        ) from exc
+    ok = await service.unlock_app(token_from(request), body.pin)
     if not ok:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Incorrect PIN.")
     return Response(status_code=status.HTTP_204_NO_CONTENT)

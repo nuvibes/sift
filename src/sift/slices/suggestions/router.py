@@ -35,8 +35,6 @@ from sift.slices.suggestions.models import (
 from sift.slices.suggestions.service import (
     PAGE,
     SERVICE,
-    NotFound,
-    SuggestionError,
     SuggestionService,
 )
 
@@ -242,12 +240,7 @@ async def confirm_suggestion(
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> ConfirmedView:
     """Yes, and everything that follows from it, in one press."""
-    try:
-        applied = await service.confirm(viewer, claim_id, skip=body.skip)
-    except NotFound as refused:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, str(refused)) from refused
-    except SuggestionError as refused:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(refused)) from refused
+    applied = await service.confirm(viewer, claim_id, skip=body.skip)
     return ConfirmedView(
         person_id=applied.person_id,
         created=applied.created,
@@ -268,10 +261,7 @@ async def reject_suggestion(
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> FolderSetAside:
     """Not a person: remembered for good, by name rather than by folder."""
-    try:
-        settled = await service.reject(viewer, claim_id)
-    except NotFound as refused:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, str(refused)) from refused
+    settled = await service.reject(viewer, claim_id)
     return FolderSetAside(settled=settled.settled, decision_id=settled.decision_id)
 
 
@@ -283,12 +273,7 @@ async def say_who_a_folder_is(
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> ConfirmedView:
     """Name a folder the reader got wrong or missed, as a person or a site; answers as a confirm."""
-    try:
-        applied = await service.say_who_a_folder_is(viewer, folder_id, body.name, kind=body.kind)
-    except NotFound as refused:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, str(refused)) from refused
-    except SuggestionError as refused:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(refused)) from refused
+    applied = await service.say_who_a_folder_is(viewer, folder_id, body.name, kind=body.kind)
     return ConfirmedView(
         person_id=applied.person_id,
         created=applied.created,

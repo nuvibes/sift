@@ -39,6 +39,7 @@ from sift.kernel.ledger import ACTOR_USER, Actor, record_event
 from sift.kernel.log import get_logger
 from sift.kernel.long_paths import real_path, system_path
 from sift.kernel.paths import Making, Writability, is_writable, mount_is_readonly, writability
+from sift.kernel.refused import Answered
 from sift.kernel.text import clean_stored_text
 from sift.kernel.vocabulary import Subject
 
@@ -60,8 +61,8 @@ class RootKind(StrEnum):
     OTHER = "other"
 
 
-class LibraryError(ValueError):
-    pass
+class LibraryError(Answered, ValueError):
+    status = 400
 
 
 class RootOverlap(LibraryError):
@@ -77,7 +78,7 @@ class NotAFolder(LibraryError):
 
 
 class FolderNotAnswering(LibraryError):
-    pass
+    status = 409
 
 
 class NotWritable(LibraryError):

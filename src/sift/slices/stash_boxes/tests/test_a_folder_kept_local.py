@@ -13,6 +13,7 @@ from sift.kernel import wiring
 from sift.kernel.access import Effect, ObjectType, Repository, Role
 from sift.kernel.db import Database
 from sift.kernel.records import FoundRecord
+from sift.kernel.refused import answer_with_the_errors_own
 from sift.kernel.secret_store import SecretStore
 from sift.slices.auth import csrf_protect, current_viewer, require_admin
 from sift.slices.stash_boxes.adapter import Box
@@ -92,6 +93,7 @@ async def test_the_stash_box_pass_sends_nothing_about_a_file_in_a_kept_local_fol
 async def client(temp_db: Database, access: Repository) -> AsyncIterator[httpx.AsyncClient]:
     admin = await create_user(temp_db, Role.ADMIN)
     app = FastAPI()
+    answer_with_the_errors_own(app)
     app.include_router(router, prefix="/api")
     app.dependency_overrides[require_admin] = lambda: admin
     app.dependency_overrides[current_viewer] = lambda: admin

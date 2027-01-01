@@ -44,7 +44,6 @@ from sift.slices.people.router_base import (
     _NOT_FOUND,
     _person_from_suggestion,
     _service,
-    _site_loop,
     _site_now,
     _visible_person_or_404,
     _visible_site_or_404,
@@ -52,7 +51,6 @@ from sift.slices.people.router_base import (
 from sift.slices.people.router_sites import _write_site_details
 from sift.slices.people.service import (
     PeopleService,
-    SiteLoop,
 )
 
 router = APIRouter(tags=["people"])
@@ -334,10 +332,7 @@ async def set_site_details(
 ) -> None:
     await _visible_site_or_404(access, viewer, site_id)
     if "parent" in body.model_fields_set and body.parent:
-        try:
-            await service.refuse_a_site_loop(site_id, body.parent)
-        except SiteLoop:
-            raise _site_loop() from None
+        await service.refuse_a_site_loop(site_id, body.parent)
     sent = body.model_fields_set | {"notes"}
     await _write_site_details(service, viewer, site_id, body, sent)
     if "aliases" in sent or "parent" in sent:

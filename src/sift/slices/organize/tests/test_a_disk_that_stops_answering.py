@@ -16,7 +16,7 @@ from sift.kernel.access import Repository, Viewer
 from sift.kernel.content import ContentStore, LibraryStore
 from sift.kernel.db import Database
 from sift.kernel.jobs import JobHeld, JobQueue
-from sift.kernel.storage_waits import NOT_ANSWERING
+from sift.kernel.storage_waits import NOT_ANSWERING, DriveSilent, said_when_silent
 from sift.kernel.tests.silent_disk import SilentDisk
 from sift.slices.organize import batch, changing, moving, rules, transfer
 from sift.slices.organize import service as organize_service
@@ -32,7 +32,6 @@ from sift.slices.organize.moving import (
     pace_of,
     register_mover,
 )
-from sift.slices.organize.router import _refusal
 from sift.slices.organize.rules import RuleRefused, RuleStore
 from sift.slices.organize.service import LeftAlone, Organizer, OrganizeRefused
 from sift.testing.eventually import until
@@ -309,8 +308,9 @@ async def test_a_batch_whose_folder_will_not_list_is_refused_in_a_sentence(
     renamer = BatchRenamer(organizer, None, None, touched=None)  # type: ignore[arg-type]
     with pytest.raises(lanes.StoppedAnswering) as stopped:
         await renamer.plan([added.asset.id], "{name}", on_clash="skip", actor=admin)
-    refused = _refusal(stopped.value)
-    assert (refused.status_code, refused.detail) == (409, NOT_ANSWERING)
+    with pytest.raises(DriveSilent) as refused, said_when_silent():
+        raise stopped.value
+    assert (refused.value.status, refused.value.told()) == (409, NOT_ANSWERING)
 
 
 async def test_a_rule_is_refused_while_a_folder_that_may_hold_it_is_silent(

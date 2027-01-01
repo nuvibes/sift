@@ -405,15 +405,12 @@ def test_two_videos_with_the_same_digest_never_become_a_pair() -> None:
 
 
 def test_each_refusal_gets_its_own_answer() -> None:
-    from fastapi import status
-
-    from sift.slices.dedup.router import _refusal
     from sift.slices.dedup.service import NotAllowed, NotFound, RemovalRefused
 
-    assert _refusal(NotFound("gone")).status_code == status.HTTP_404_NOT_FOUND
-    assert _refusal(NotAllowed("no")).status_code == status.HTTP_403_FORBIDDEN
-    assert _refusal(RemovalRefused("read-only")).status_code == status.HTTP_409_CONFLICT
-    assert _refusal(RemovalRefused("that folder is read-only")).detail == "that folder is read-only"
+    assert NotFound("gone").status == 404
+    assert NotAllowed("no").status == 403
+    assert RemovalRefused("read-only").status == 409
+    assert RemovalRefused("that folder is read-only").told() == "that folder is read-only"
 
 
 async def test_the_schema_is_not_rebuilt_over_answers_somebody_already_gave(

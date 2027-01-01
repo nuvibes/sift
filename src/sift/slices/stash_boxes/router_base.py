@@ -19,6 +19,7 @@ from sift.kernel.records import (
     FoundRecord,
     Subject,
 )
+from sift.kernel.refused import Answered
 from sift.kernel.site_icons import is_a_sites_own, is_index_host
 from sift.kernel.site_icons import path_of as site_icon_path
 from sift.kernel.site_icons import slug_for as site_icon_slug
@@ -58,15 +59,18 @@ def _kept_local() -> HTTPException:
     return HTTPException(status.HTTP_409_CONFLICT, KEPT_LOCAL)
 
 
+class NoSuchItem(Answered):
+    status = 404
+    says = "That item isn't in your library anymore."
+
+
 def _kept_local_kind(subject: str) -> Subject:
     try:
         found = Subject(subject)
     except ValueError:
-        raise HTTPException(
-            status.HTTP_404_NOT_FOUND, "That item isn't in your library anymore."
-        ) from None
+        raise NoSuchItem from None
     if found.value not in KEPT_LOCAL_KINDS:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "That item isn't in your library anymore.")
+        raise NoSuchItem
     return found
 
 

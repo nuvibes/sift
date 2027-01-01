@@ -43,7 +43,6 @@ from sift.slices.people.router_base import (
 from sift.slices.people.service import (
     PeopleService,
 )
-from sift.slices.people.site_merge import BothHaveALogin
 from sift.slices.people.site_merge import merge_many as merge_sites
 from sift.slices.people.site_merge import weigh_many as weigh_sites
 
@@ -193,24 +192,17 @@ async def merge_several_sites(
     large = rows > merge_paged.MOST_WHILE_WAITING or (
         before is not None and before.files > MOST_SITE_FILES_WHILE_WAITING
     )
-    try:
-        if large:
-            begun = await merge_paged.begin_sites(
-                database, losing=going, keeping=body.into, actor=actor, viewer=viewer
-            )
-            if begun is None:  # pragma: no cover
-                raise _missing()
-            job_id = await merge_task.start(queue, SITE, body.into, actor_id=viewer.id)
-            return MergeWeighed(**asdict(begun), job_id=job_id)
-        weighed = await merge_sites(
-            database, access, losing=going, keeping=body.into, actor=actor, viewer=viewer
+    if large:
+        begun = await merge_paged.begin_sites(
+            database, losing=going, keeping=body.into, actor=actor, viewer=viewer
         )
-    except BothHaveALogin as both:
-        raise HTTPException(
-            status.HTTP_409_CONFLICT,
-            "Both Sites have saved cookies, and you can only keep one set. Delete the cookies"
-            " of one Site first.",
-        ) from both
+        if begun is None:  # pragma: no cover
+            raise _missing()
+        job_id = await merge_task.start(queue, SITE, body.into, actor_id=viewer.id)
+        return MergeWeighed(**asdict(begun), job_id=job_id)
+    weighed = await merge_sites(
+        database, access, losing=going, keeping=body.into, actor=actor, viewer=viewer
+    )
     if weighed is None:  # pragma: no cover
         raise _missing()
     await reindexer.queue_many(await service.assets_of_site(body.into))

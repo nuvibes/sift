@@ -59,6 +59,7 @@ from sift.kernel.log import (
     tell_the_shell,
 )
 from sift.kernel.redaction import hide_identity
+from sift.kernel.refused import answer_with_the_errors_own
 from sift.kernel.told_outside import text_told
 from sift.kernel.version import app_version
 from sift.kernel.wire import Refused
@@ -132,6 +133,7 @@ def _add_unread_handler(app: FastAPI) -> None:
 
 def _add_error_handlers(app: FastAPI) -> None:
     _add_refusal_handler(app)
+    answer_with_the_errors_own(app)
     _add_unread_handler(app)
 
     @app.exception_handler(RequestValidationError)

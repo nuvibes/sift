@@ -28,6 +28,7 @@ from sift.kernel.db import Connection, Database, Row, in_clause, sole_row
 from sift.kernel.ids import new_id
 from sift.kernel.log import get_logger
 from sift.kernel.memo import MarkedMemo
+from sift.kernel.refused import Answered
 from sift.kernel.sizes import size_said
 from sift.kernel.sql_splice import splice
 from sift.kernel.threads import in_turn
@@ -81,16 +82,16 @@ Status = Literal["pending", "confirmed", "dismissed"]
 Verdict = Literal["confirmed", "dismissed"]
 
 
-class DedupError(ValueError):
-    pass
+class DedupError(Answered, ValueError):
+    status = 409
 
 
 class NotFound(DedupError):
-    pass
+    status = 404
 
 
 class NotAllowed(DedupError):
-    pass
+    status = 403
 
 
 class RemovalRefused(DedupError):
