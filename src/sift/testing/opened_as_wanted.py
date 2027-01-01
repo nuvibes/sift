@@ -4,7 +4,8 @@
 Every connection parses the whole schema before its first answer, about 50 ms, and opening a
 library opens six. Here the writer alone is opened with the file, the readers and the sweeper as
 they are wanted, and how long a read takes on this machine is measured once. One more reader is
-wanted only where none has come back in half the time it takes to open. The first is the sweeper's
+wanted only where none has come back in half the time it takes to open, and where the asker is on the
+event loop the library was opened on, as nothing else can wait for it. The first is the sweeper's
 connection, where one is open and nothing sweeps.
 
 A test also opens the library of an application it has running, to put rows in it and read them
@@ -46,8 +47,11 @@ class _Kept:
 
 @dataclass(slots=True)
 class _State:
-    #: Every library opened and not let go yet, to tell one opened beside itself.
-    open: weakref.WeakSet[Database] = field(default_factory=weakref.WeakSet)
+    #: Every library opened and not let go yet, and the event loop it was opened on: to tell one
+    #: opened beside itself, and who can wait for its readers.
+    open: weakref.WeakKeyDictionary[Database, asyncio.AbstractEventLoop] = field(
+        default_factory=weakref.WeakKeyDictionary
+    )
     kept: dict[Path, _Kept] = field(default_factory=dict)
     #: How long a read takes on this machine, once measured.
     read_seconds: float | None = None
@@ -81,7 +85,7 @@ async def _opened_as_wanted(self: Database, *, still_damaged: bool = False) -> N
 
     beside = _beside_itself(self)
     kept = STATE.kept.pop(self.path, None) if beside else None
-    STATE.open.add(self)
+    STATE.open[self] = asyncio.get_running_loop()
 
     async def writer_alone(*, writer: bool = False) -> Connection:
         if not writer:
@@ -162,7 +166,8 @@ async def _borrowed(self: Database) -> Connection:
         swept = _from_the_sweeper(self)
         if swept is not None:
             return swept
-    if self in STATE.open and self._read_pool.empty() and 0 < self._opened < self._readers:
+    at_home = STATE.open.get(self) is asyncio.get_running_loop()
+    if at_home and self._read_pool.empty() and 0 < self._opened < self._readers:
         with contextlib.suppress(TimeoutError):
             return await asyncio.wait_for(self._read_pool.get(), _COMES_BACK_SECONDS)
     return await _borrow(self)

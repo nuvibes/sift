@@ -5,7 +5,8 @@ Making the schema is most of a start's time, and the same for every test. Each t
 one library with the running code's own schema steps, keeps it in memory, and writes it into a
 test's empty data folder as the application opens it. The start also hashes passwords at the floor
 cost and is told of no graphics cards, which on Windows are the ones this machine has. What one
-start can do for every later one of its process is done once (`once_a_process`).
+start can do for every later one of its process is done once (`once_a_process`), and nothing is
+looked for that only an older library is owed (`owes_nothing`).
 
 A test about any of these is marked `starts_empty`, and gets a real first start.
 """
@@ -19,7 +20,7 @@ import sys
 import tempfile
 from collections.abc import Sequence
 from contextlib import AsyncExitStack
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -36,7 +37,7 @@ from sift.kernel.db import (
     registered_components,
     registered_invariants,
 )
-from sift.testing import once_a_process
+from sift.testing import once_a_process, owes_nothing
 
 if TYPE_CHECKING:
     from sift.wiring.built import Storage
@@ -96,6 +97,8 @@ class _State:
     installed: bool = False
     #: The file last put in a data folder, not opened yet: nothing in it is due.
     given_at: Path | None = None
+    #: The data folders whose last start was the first on the library put there.
+    new: set[Path] = field(default_factory=set)
 
 
 _STATE = _State()
@@ -117,12 +120,14 @@ def _give(data_dir: Path) -> None:
     alone, and so is one a test means to start with other components than the library is made of."""
     library = _STATE.library
     path = data_dir / DATABASE_FILENAME
+    _STATE.new.discard(data_dir)
     if not _STATE.ordinary or library is None or path.exists():
         return
     if library.made_of != registered_now():
         return
     path.write_bytes(library.file)
     _STATE.given_at = path
+    _STATE.new.add(data_dir)
 
 
 def _install() -> None:
@@ -156,6 +161,7 @@ def _install() -> None:
     patch.setattr(auth, "resolve_argon2_params", at_the_floor)
     patch.setattr(hardware, "windows_display_adapters", no_adapters)
     once_a_process.install(patch, lambda: _STATE.ordinary)
+    owes_nothing.install(patch, _STATE.new.__contains__)
 
 
 @pytest.hookimpl(tryfirst=True)

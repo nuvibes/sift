@@ -42,6 +42,22 @@ async def test_the_other_readers_are_opened_when_they_are_wanted(opened: Opened)
     assert opened_first < database._opened == 2
 
 
+async def test_a_reader_wanted_from_another_event_loop_is_opened_and_not_waited_for(
+    opened: Opened,
+) -> None:
+    database = await opened("two_loops.sqlite3")
+
+    async def asked_elsewhere() -> int:
+        async with database.read() as other:
+            return len(list(await other.execute_fetchall("SELECT 1")))
+
+    async with database.read(), database.read():
+        waiting = asyncio.create_task(database._read_pool.get())
+        await asyncio.sleep(0)
+        assert await asyncio.to_thread(asyncio.run, asked_elsewhere()) == 1
+        waiting.cancel()
+
+
 async def test_a_library_opened_beside_itself_is_checked_by_the_first_alone(
     opened: Opened, tmp_path: Path
 ) -> None:

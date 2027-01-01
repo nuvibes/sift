@@ -9,6 +9,7 @@ import os
 import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 import subprocess
 import sys
+import threading
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -21,7 +22,9 @@ from fastapi.testclient import TestClient
 
 from sift.kernel import hardware
 from sift.kernel.config import get_settings
+from sift.kernel.content import ContentStore
 from sift.kernel.db import DATABASE_FILENAME, Connection, Database, register_schema_initializer
+from sift.kernel.jobs import WorkerPool
 from sift.kernel.subprocess import run as run_tool
 from sift.kernel.wiring import HARDWARE, part_of_app
 from sift.main import create_app
@@ -243,6 +246,35 @@ def test_a_start_on_the_prepared_library_leaves_the_rows_a_first_start_leaves(
     assert not differing, differing
     # What only a start that ran to its end leaves: the tasks it queued and the work it priced.
     assert first["jobs"] and first["work_prices"], "the first start did not run to its end"
+
+
+@pytest.mark.parametrize("given", [True, False])
+def test_a_start_looks_for_what_is_owed_unless_its_library_was_just_given(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, given: bool
+) -> None:
+    about_rows: list[str] = []
+    resumed = threading.Event()
+
+    async def workers_wanted(_pool: WorkerPool) -> None:
+        resumed.set()
+
+    async def unclassified(_content: ContentStore) -> bool:
+        about_rows.append("asked")
+        return False
+
+    monkeypatch.setattr(WorkerPool, "start", workers_wanted)
+    monkeypatch.setattr(ContentStore, "any_unclassified", unclassified)
+    path = tmp_path / "data" / DATABASE_FILENAME
+    if not given:
+        library = prepared_library.prepared_library()
+        assert library is not None
+        path.parent.mkdir()
+        path.write_bytes(library.file)
+    with _started(tmp_path, monkeypatch):
+        assert resumed.wait(30)
+    looked_for = _read(path, "SELECT COUNT(*) FROM jobs WHERE type = 'older_files'")
+    asked = 0 if given else 1
+    assert (len(about_rows), looked_for) == (asked, [(asked,)])
 
 
 def test_a_start_with_other_components_is_never_given_the_prepared_library(
