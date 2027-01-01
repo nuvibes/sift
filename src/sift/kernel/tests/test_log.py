@@ -26,7 +26,6 @@ from sift.kernel.log import (
     hide_identity_in_path,
     redact,
     timing_hook,
-    user_safe_message,
 )
 from sift.testing.eventually import HELD_SECONDS
 
@@ -352,34 +351,6 @@ def test_the_handle_reveals_nothing() -> None:
     handle = hashed(url)
     assert "example.com" not in handle
     assert len(handle) == 12
-
-
-@pytest.mark.parametrize(
-    ("error", "expected"),
-    [
-        (PermissionError("/srv/library/one.mp4"), "You don't have access to that."),
-        (FileNotFoundError("/srv/library/one.mp4"), "That isn't available anymore."),
-        (TimeoutError("waited 30s for ffprobe"), "That took too long. Try again."),
-        (
-            RuntimeError("SELECT * FROM users WHERE id = 'u1'"),
-            "Something went wrong.",
-        ),
-    ],
-)
-def test_every_error_a_guest_can_provoke_says_only_what_it_may(
-    error: Exception, expected: str
-) -> None:
-    said = user_safe_message(error)
-
-    assert said.startswith(expected)
-    assert str(error) not in said
-
-
-def test_a_user_facing_error_says_nothing_about_the_system() -> None:
-    error = FileNotFoundError("/home/realname/Videos/private.mp4 is missing")
-    message = user_safe_message(error)
-    assert "realname" not in message
-    assert "/" not in message
 
 
 def test_a_library_log_record_is_also_scrubbed(capsys: pytest.CaptureFixture[str]) -> None:

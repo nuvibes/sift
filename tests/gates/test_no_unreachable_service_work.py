@@ -85,7 +85,6 @@ A_TESTS_OWN: dict[str, str] = {
     "kernel/log.py:root_handed_back": "the root logger, which one module alone may touch",
     "kernel/log.py:root_handlers": "the root logger, which one module alone may touch",
     "kernel/log.py:root_level": "the root logger, which one module alone may touch",
-    "kernel/log.py:user_safe_message": "the plain words for an error a guest provokes: no answer asks",
     "kernel/ml/shared.py:unclaimed": "the shared blocks nobody has opened or let go",
     "kernel/public_net.py:ToolProxy.chained_to": "the way out an address of the proxy leads to",
     "kernel/subprocess.py:background_rate": "the share of the processor a tool is held to",

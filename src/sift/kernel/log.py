@@ -420,16 +420,6 @@ def say_door_counts(*, every: float = DOOR_EVERY_SECONDS) -> None:
             )
 
 
-def user_safe_message(error: Exception) -> str:
-    if isinstance(error, PermissionError):
-        return "You don't have access to that."
-    if isinstance(error, FileNotFoundError):
-        return "That isn't available anymore."
-    if isinstance(error, TimeoutError):
-        return "That took too long. Try again."
-    return "Something went wrong. If it keeps happening, contact the admin."
-
-
 class Timing:
     __slots__ = ("_acquired", "_measured", "_started", "ran_ms")
 
