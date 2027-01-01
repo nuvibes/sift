@@ -4,6 +4,7 @@ import { signInAsAdmin } from './admin';
 import { stillFor } from './settled';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { carried } from './pointer';
 
 async function openControls(page: Page): Promise<void> {
 	await page.getByRole('button', { name: 'More controls' }).hover();
@@ -555,9 +556,10 @@ test('a zoomed picture can be panned to its own top edge', async ({ page }) => {
 	await expect(picture).toHaveCSS('cursor', 'zoom-out');
 
 	for (let stroke = 0; stroke < 15; stroke++) {
-		await page.mouse.move(middle.x, middle.y - 200);
+		const top = { x: middle.x, y: middle.y - 200 };
+		await page.mouse.move(top.x, top.y);
 		await page.mouse.down();
-		await page.mouse.move(middle.x, middle.y + 200, { steps: 5 });
+		await carried(page, top, { x: middle.x, y: middle.y + 200 }, 5);
 		await page.mouse.up();
 	}
 
@@ -637,9 +639,10 @@ test('the mini player survives moving around the app, and stays where it is put'
 	const before = (await panel.boundingBox())!;
 	const grip = page.locator('.mini .grip');
 	const handle = (await grip.boundingBox())!;
-	await page.mouse.move(handle.x + handle.width / 2, handle.y + 14);
+	const held = { x: handle.x + handle.width / 2, y: handle.y + 14 };
+	await page.mouse.move(held.x, held.y);
 	await page.mouse.down();
-	await page.mouse.move(handle.x + handle.width / 2 - 200, handle.y - 90, { steps: 8 });
+	await carried(page, held, { x: held.x - 200, y: handle.y - 90 });
 	await page.mouse.up();
 
 	const after = (await panel.boundingBox())!;

@@ -1,6 +1,7 @@
 import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
+import { readAll } from './settled';
 
 function group(over: Record<string, unknown> = {}): Record<string, unknown> {
 	return {
@@ -202,11 +203,9 @@ test.describe('the swap as the Manifest', () => {
 			await page.getByRole('button', { name: 'They match' }).click();
 			const list = page.getByRole('list', { name: 'What the other person offered' });
 			await expect(list).toContainText('Northlight Media');
-			const cut = await list
-				.locator('.words .name')
-				.evaluateAll((names) =>
-					names.filter((one) => one.scrollWidth > one.clientWidth).map((one) => one.textContent)
-				);
+			const cut = await readAll(list.locator('.words .name'), (names) =>
+				names.filter((one) => one.scrollWidth > one.clientWidth).map((one) => one.textContent)
+			);
 			expect(cut, 'a name is cut short').toEqual([]);
 			for (const press of await list.locator('label.take').all()) {
 				const box = (await press.boundingBox())!;

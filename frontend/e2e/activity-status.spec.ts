@@ -2,7 +2,7 @@ import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 import { reread } from './routes';
-import { settled } from './settled';
+import { settled, readAll } from './settled';
 
 const WIDTHS = [2286, 1100, 420];
 
@@ -215,7 +215,7 @@ for (const width of [1100, 800]) {
 
 test('the four presses over the page are two equal columns on a phone', async ({ page }) => {
 	await open(page, 420);
-	const boxes = await page.locator('.four button').evaluateAll((all) =>
+	const boxes = await readAll(page.locator('.four button'), (all) =>
 		all.map((one) => {
 			const { x, width } = one.getBoundingClientRect();
 			return { x: Math.round(x), width: Math.round(width) };

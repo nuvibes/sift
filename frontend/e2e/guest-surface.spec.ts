@@ -391,7 +391,7 @@ test("a guest's own collection is theirs alone", async ({ page, browser }) => {
 		await expect(first.getByText('Choose a picture')).toHaveCount(0);
 		await first.getByLabel('Name').fill(`${stem}-added`);
 		await first.locator('form').getByRole('button', { name: 'Save' }).click();
-		await expect(first).toHaveURL(/\/collections\/(?!new)[^/]+$/);
+		await expect(first).toHaveURL(/\/collections\/(?!new\b)[^/]+/);
 		await first.context().close();
 
 		const second = await guestPage(owners[1]);
@@ -406,7 +406,7 @@ test("a guest's own collection is theirs alone", async ({ page, browser }) => {
 		await expect(page.locator('h1').first()).toBeVisible();
 		await expect(page.getByText(shelf)).toHaveCount(0);
 		await page.getByRole('button', { name: 'Filter', exact: true }).click();
-		await page.getByText("Guests' Collections").first().click();
+		await page.getByText("Guests' Collections").click();
 		await page.keyboard.press('Escape');
 		const card = page.locator('.card').filter({ hasText: shelf });
 		await expect(card).toBeVisible();

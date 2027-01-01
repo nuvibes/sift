@@ -585,11 +585,11 @@ for (const size of [
 			.getByRole('navigation', { name: 'What to show' })
 			.getByRole('link', { name: 'Recognized' });
 		await expect(tab).toBeVisible();
-		await expect(page.getByRole('button', { name: /^Yes/ }).first()).toBeVisible();
+		await expect(page.getByRole('button', { name: /^Yes/ })).toBeVisible();
 
 		await expect.poll(() => underTheNotice(page)).toEqual([]);
 		await tab.click();
-		await expect(page).toHaveURL(/show=named$/);
+		await expect(page).toHaveURL(/show=named\b/);
 		await expect(notice).toBeVisible();
 		await notice.getByRole('button', { name: 'Not now' }).click();
 		await expect(notice).toHaveCount(0);

@@ -1,8 +1,9 @@
 import { type Locator, type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin, tipsSeen } from './admin';
-import { agreed, settled } from './settled';
+import { agreed, settled, readAll, readAny } from './settled';
 import { rewrite } from './routes';
+import { carried } from './pointer';
 
 test.use({ trace: 'retain-on-failure' });
 
@@ -10,9 +11,9 @@ const ORDER = 'sift.rail.order';
 const HIDDEN = 'sift.rail.hidden';
 
 const shown = (page: Page) =>
-	page
-		.locator('nav.rail a.item')
-		.evaluateAll((links) => links.map((link) => link.getAttribute('href') ?? ''));
+	readAll(page.locator('nav.rail a.item'), (links) =>
+		links.map((link) => link.getAttribute('href') ?? '')
+	);
 
 const drawn = (page: Page) => expect(page.locator('nav.rail a.item').first()).toBeVisible();
 
@@ -160,9 +161,9 @@ test('nothing on the sidebar can be dragged until rearranging is asked for', asy
 	await page.goto('/browse');
 	await drawn(page);
 
-	const draggable = await page
-		.locator('nav.rail a.item')
-		.evaluateAll((links) => links.map((link) => link.getAttribute('draggable')));
+	const draggable = await readAll(page.locator('nav.rail a.item'), (links) =>
+		links.map((link) => link.getAttribute('draggable'))
+	);
 
 	expect(draggable.length).toBeGreaterThan(0);
 	expect(draggable.every((value) => value === 'false')).toBe(true);
@@ -175,7 +176,7 @@ test('the first painted sidebar is the stored one, never a default corrected aft
 	await drawn(page);
 
 	const rowsIn = (selector: string) =>
-		page.locator(selector).evaluateAll((rows) =>
+		readAll(page.locator(selector), (rows) =>
 			rows.map((row) => ({
 				id: row.getAttribute('data-rail-row')!,
 				href: row.getAttribute('href')!
@@ -229,13 +230,11 @@ test('Recently viewed put back at the bottom stays there, whatever an older copy
 
 	const older = shipped.filter((href) => href !== '/recent');
 	older.splice(older.indexOf('/organize'), 0, '/recent');
-	const ids = await page
-		.locator('nav.rail a[data-rail-row]')
-		.evaluateAll((rows) =>
-			Object.fromEntries(
-				rows.map((row) => [row.getAttribute('href'), row.getAttribute('data-rail-row')])
-			)
-		);
+	const ids = await readAll(page.locator('nav.rail a[data-rail-row]'), (rows) =>
+		Object.fromEntries(
+			rows.map((row) => [row.getAttribute('href'), row.getAttribute('data-rail-row')])
+		)
+	);
 	const cached = older.map((href) => ids[href]);
 	cached.splice(cached.indexOf('organize'), 0, '--');
 
@@ -290,9 +289,7 @@ test('and a row dragged onto another lands where it was dropped, and stays there
 
 	await page.mouse.move(from.x, from.y);
 	await page.mouse.down();
-	await page.mouse.move(target.x + target.width / 2, target.y + target.height * 0.25, {
-		steps: 12
-	});
+	await carried(page, from, { x: target.x + target.width / 2, y: target.y + target.height * 0.25 });
 	await page.mouse.up();
 
 	await expect.poll(async () => (await shown(page))[0]).toBe('/tags');
@@ -315,7 +312,7 @@ test('picking a row up and putting it straight back leaves it where it was', asy
 	const from = await centre(page, 'Browse');
 	await page.mouse.move(from.x, from.y);
 	await page.mouse.down();
-	await page.mouse.move(from.x, from.y + 6, { steps: 6 });
+	await carried(page, from, { x: from.x, y: from.y + 6 }, 6);
 	await page.mouse.up();
 
 	expect(await shown(page)).toEqual(before);
@@ -361,23 +358,24 @@ test('the empty space above the rule takes a drop', async ({ page }) => {
 	const from = await centre(page, 'Settings');
 	await page.mouse.move(from.x, from.y);
 	await page.mouse.down();
-	await page.mouse.move(gap.x, gap.y, { steps: 10 });
+	await carried(page, from, gap);
 	await page.mouse.up();
 
 	const order = await shown(page);
 	const settingsAt = order.indexOf('/settings');
-	const dividerAt = await page
-		.locator('nav.rail .group:not(.footer) a.item')
-		.evaluateAll((links) => links.length);
+	const dividerAt = await readAll(
+		page.locator('nav.rail .group:not(.footer) a.item'),
+		(links) => links.length
+	);
 	expect(settingsAt, 'settings did not come back above the rule').toBeLessThan(dividerAt);
 });
 
 const WOBBLE = 12;
 
 const inFooter = (page: Page) =>
-	page
-		.locator('nav.rail .footer a.item')
-		.evaluateAll((links) => links.map((link) => link.getAttribute('href')));
+	readAny(page.locator('nav.rail .footer a.item'), (links) =>
+		links.map((link) => link.getAttribute('href'))
+	);
 
 async function startArranging(page: Page, row: string): Promise<void> {
 	await page.getByRole('link', { name: row, exact: true }).click({ button: 'right' });
@@ -387,7 +385,7 @@ async function startArranging(page: Page, row: string): Promise<void> {
 
 async function railAtRest(page: Page): Promise<void> {
 	await agreed(page, () =>
-		page.locator('nav.rail :is(.row, .zone)').evaluateAll((parts) =>
+		readAll(page.locator('nav.rail :is(.row, .zone)'), (parts) =>
 			parts.map((part) => {
 				const { x, y, width, height } = part.getBoundingClientRect();
 				return [x, y, width, height];
@@ -405,10 +403,10 @@ async function dragTo(
 	const from = await centre(page, row);
 	await page.mouse.move(from.x, from.y);
 	await page.mouse.down();
-	await page.mouse.move(to.x, to.y, { steps: 12 });
+	await carried(page, from, to);
 	await expect(page.locator('nav.rail.carrying'), 'the row is in the air').toBeVisible();
 	await railAtRest(page);
-	await page.mouse.move(to.x, to.y + WOBBLE, { steps: 2 });
+	await carried(page, to, { x: to.x, y: to.y + WOBBLE }, 2);
 	await railAtRest(page);
 	if (lit) await expect(lit, 'the hand is over the destination').toHaveClass(/over/);
 	await page.mouse.up();
@@ -530,8 +528,9 @@ test('the drop zones do not change size while a row is in the air', async ({ pag
 	const from = await centre(page, label);
 	await page.mouse.move(from.x, from.y);
 	await page.mouse.down();
-	await page.mouse.move(resting.x + resting.width / 2, resting.y + resting.height / 2, {
-		steps: 12
+	await carried(page, from, {
+		x: resting.x + resting.width / 2,
+		y: resting.y + resting.height / 2
 	});
 
 	await expect(band).toHaveClass(/over/);
@@ -559,9 +558,7 @@ test('the rows move while a row is being dragged, not when it is let go', async 
 
 	await page.mouse.move(from.x, from.y);
 	await page.mouse.down();
-	await page.mouse.move(target.x + target.width / 2, target.y + target.height * 0.1, {
-		steps: 12
-	});
+	await carried(page, from, { x: target.x + target.width / 2, y: target.y + target.height * 0.1 });
 
 	await expect
 		.poll(async () => (await shown(page)).indexOf('/tags'), {
@@ -577,9 +574,9 @@ test('the sidebar can be rearranged from Appearance as well', async ({ page }) =
 	await expect(page.getByRole('heading', { name: 'Appearance' })).toBeVisible();
 
 	const order = () =>
-		page
-			.locator('.rows li')
-			.evaluateAll((rows) => rows.map((row) => row.querySelector('.what')?.textContent?.trim()));
+		readAll(page.locator('.rows li'), (rows) =>
+			rows.map((row) => row.querySelector('.what')?.textContent?.trim())
+		);
 
 	const before = await order();
 	const second = before[1];
@@ -611,17 +608,17 @@ for (const height of [460, 900])
 		);
 		const leaf = page.locator('nav.rail .turbo-mode button');
 		const open = async () => {
-			const read = page.waitForResponse('**/api/jobs/glance');
+			const read = page.waitForResponse(
+				(answer) => answer.request().method() === 'GET' && answer.url().endsWith('/api/jobs/glance')
+			);
 			await page.goto('/browse');
 			await read;
 			await drawn(page);
 			await expect(leaf).toHaveCount(eco ? 1 : 0);
 			return agreed(page, () =>
-				page
-					.locator('nav.rail a.item')
-					.evaluateAll((rows) =>
-						rows.map((row) => `${row.getAttribute('href')} ${row.getBoundingClientRect().top}`)
-					)
+				readAll(page.locator('nav.rail a.item'), (rows) =>
+					rows.map((row) => `${row.getAttribute('href')} ${row.getBoundingClientRect().top}`)
+				)
 			);
 		};
 

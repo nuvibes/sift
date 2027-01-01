@@ -67,7 +67,7 @@ test('a picture pressed on Seen with washes, filters the address and the Files c
 	await expect(page).toHaveURL(new RegExp(`/people/${people[0]}\\?`));
 	expect(new URL(page.url()).searchParams.getAll('people')).toContain(COMPANION);
 	await expect(page.locator('.tile')).toHaveCount(2);
-	await expect(page.getByText(COMPANION, { exact: true }).first()).toBeVisible();
+	await expect(page.getByText(COMPANION, { exact: true })).toBeVisible();
 
 	await page.getByRole('button', { name: /Clear picks/ }).click();
 	await expect.poll(() => new URL(page.url()).searchParams.getAll('people')).toEqual([]);

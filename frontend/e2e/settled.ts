@@ -41,3 +41,22 @@ export async function resized(page: Page, size: { width: number; height: number 
 export async function stillFor(target: Locator, pause = 200): Promise<void> {
 	await agreed(target.page(), () => target.boundingBox(), pause);
 }
+
+type Drawn = (HTMLElement | SVGElement)[];
+
+export async function readAll<R, Given = undefined>(
+	found: Locator,
+	read: (all: Drawn, given: Given) => R,
+	given?: Given
+): Promise<R> {
+	await found.first().waitFor({ state: 'attached' });
+	return readAny(found, read, given);
+}
+
+export async function readAny<R, Given = undefined>(
+	found: Locator,
+	read: (all: Drawn, given: Given) => R,
+	given?: Given
+): Promise<R> {
+	return (await found.evaluateAll(read as (all: Drawn, given: unknown) => R, given)) as R;
+}

@@ -131,7 +131,7 @@ test('the queue is narrowed by state tabs that say how many are in each state', 
 	await expect(tabs.getByRole('link', { name: /All/ })).toContainText('3');
 
 	await tabs.getByRole('link', { name: /Failed/ }).click();
-	await expect(page).toHaveURL(/\/downloads\?show=failed$/);
+	await expect(page).toHaveURL(/\/downloads\?show=failed\b/);
 });
 
 test('every row stands its columns at the same x', async ({ page }) => {
@@ -224,7 +224,11 @@ test('the Sites pane opens the same sheet, by its own door', async ({ page }) =>
 	await signInAsAdmin(page);
 	await page.goto('/settings/sites');
 
-	await page.getByRole('button', { name: 'Cookies' }).first().click();
+	await page
+		.getByRole('dialog', { name: 'Settings' })
+		.getByRole('button', { name: 'Cookies' })
+		.first()
+		.click();
 
 	const sheet = page.getByRole('dialog', { name: 'Cookies' });
 	await expect(sheet).toBeVisible();

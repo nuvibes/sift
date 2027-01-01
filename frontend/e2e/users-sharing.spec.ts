@@ -15,6 +15,7 @@ import {
 	writeInterfaceState,
 	type SeededFolder
 } from './seed';
+import { carried } from './pointer';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -274,9 +275,10 @@ test('a selection run on past the end of a list leaves the list where it stands'
 		.toBeLessThanOrEqual(1);
 	const name = (await panel.locator('.row .name').last().boundingBox())!;
 	const note = (await panel.locator('.note').first().boundingBox())!;
-	await page.mouse.move(name.x + 4, name.y + 6);
+	const start = { x: name.x + 4, y: name.y + 6 };
+	await page.mouse.move(start.x, start.y);
 	await page.mouse.down();
-	await page.mouse.move(note.x + 80, note.y + 8, { steps: 8 });
+	await carried(page, start, { x: note.x + 80, y: note.y + 8 });
 	await page.mouse.up();
 	await page.keyboard.press('Shift+End');
 
@@ -505,7 +507,7 @@ test('and both shortcuts mean the same two sizes of thing to a guest', async ({
 		await expect(asGuest).toHaveURL(/\/browse/);
 
 		await asGuest.keyboard.press('Control+l');
-		await expect(asGuest).toHaveURL(/\/login|\/locked|\/$/);
+		await expect(asGuest).toHaveURL(/\/(?:login|locked)?(?:[?#]|$)/);
 	} finally {
 		await guest.close();
 	}

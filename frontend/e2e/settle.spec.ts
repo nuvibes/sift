@@ -84,7 +84,7 @@ test('taking one box value sets the other aside, says so, and Undo puts it back'
 		await rows.first().getByRole('button', { name: 'Use theirs' }).click();
 
 		await expect(rows).toHaveCount(0);
-		const receipt = page.getByText(/^Took Northbox's hair colou?r for Bryn Calloway/i).first();
+		const receipt = page.getByText(/^Took Northbox's hair colou?r for Bryn Calloway/i);
 		await expect(receipt).toBeVisible();
 		await expect(receipt).toContainText('Blonde');
 		await expect(receipt).toContainText('Auburn');

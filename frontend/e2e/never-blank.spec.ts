@@ -1,4 +1,4 @@
-import { type Page } from '@playwright/test';
+import { type Page, type Request } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 
@@ -36,17 +36,23 @@ test('a server that is gone is said, after it was asked again', async ({ page })
 	expect(press.y - (heading.y + heading.height)).toBeLessThan(120);
 });
 
-for (const [what, address] of [
-	['who is signed in', '**/api/auth/me'],
-	['the settings', '**/api/settings'],
-	['the lock at launch', '**/api/vault/lock']
+function asks(page: Page, method: 'GET' | 'POST', path: string): Promise<Request> {
+	return page.waitForRequest(
+		(one) => one.method() === method && new URL(one.url()).pathname === path
+	);
+}
+
+for (const [what, method, path] of [
+	['who is signed in', 'GET', '/api/auth/me'],
+	['the settings', 'GET', '/api/settings'],
+	['the lock at launch', 'POST', '/api/vault/lock']
 ] as const) {
 	test(`${what} never answered is said, and Try again draws the page`, async ({ page }) => {
 		await signInAsAdmin(page);
 		await page.clock.install();
-		const asked = page.waitForRequest(address);
+		const asked = asks(page, method, path);
 		let answering = false;
-		await page.route(address, (route) => (answering ? route.continue() : undefined));
+		await page.route(`**${path}`, (route) => (answering ? route.continue() : undefined));
 		await page.goto('/downloads');
 		await asked;
 		await expect(sentence(page)).toBeHidden();
@@ -66,7 +72,7 @@ test('an answer that comes late draws the page by itself', async ({ page }) => {
 	await page.clock.install();
 	let answer = (): void => {};
 	const late = new Promise<void>((done) => (answer = done));
-	const asked = page.waitForRequest('**/api/settings');
+	const asked = asks(page, 'GET', '/api/settings');
 	await page.route('**/api/settings', async (route) => {
 		await late;
 		await route.continue();

@@ -2,6 +2,7 @@ import { type Locator, type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 import { pinTheBar } from './filters-bar';
+import { settled } from './settled';
 
 async function chipWithEveryControl(page: Page): Promise<Locator> {
 	await pinTheBar(page);
@@ -14,15 +15,8 @@ async function chipWithEveryControl(page: Page): Promise<Locator> {
 }
 
 async function paint(where: Locator, property: 'background-color' | 'color'): Promise<string> {
-	return await where.evaluate(async (el, name) => {
-		await Promise.all(
-			el
-				.getAnimations()
-				.filter((one) => one.effect?.getTiming().iterations !== Infinity)
-				.map((one) => one.finished.catch(() => undefined))
-		);
-		return getComputedStyle(el).getPropertyValue(name);
-	}, property);
+	await settled(where);
+	return await where.evaluate((el, name) => getComputedStyle(el).getPropertyValue(name), property);
 }
 
 async function look(where: Locator): Promise<string> {

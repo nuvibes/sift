@@ -3,7 +3,7 @@ import { expect, test } from './test';
 import { SIZE_STEPS } from '../src/lib/grid/justify';
 import { signInAsAdmin } from './admin';
 import { removePeople, seedPeople } from './seed';
-import { settled, stillFor } from './settled';
+import { settled, stillFor, readAll } from './settled';
 
 const SCREENS = [
 	'/browse',
@@ -220,9 +220,9 @@ test('a notch grows the cards, and the wall still fills its width', async ({ pag
 			seen.push(Math.round(box.height));
 
 			const wall = (await page.locator('.wall').first().boundingBox())!;
-			const edges = await page
-				.locator('.card')
-				.evaluateAll((cards) => cards.map((one) => one.getBoundingClientRect().right));
+			const edges = await readAll(page.locator('.card'), (cards) =>
+				cards.map((one) => one.getBoundingClientRect().right)
+			);
 			const shortfall = wall.x + wall.width - Math.max(...edges);
 			expect(
 				shortfall,
@@ -413,7 +413,7 @@ test('a field too narrow for the keyboard hint drops the hint, not the row', asy
 test('every row of the search list lies inside the bar, its words whole', async ({ page }) => {
 	await page.setViewportSize({ width: 1024, height: 900 });
 	await page.goto('/browse');
-	await page.getByRole('combobox', { name: 'Search' }).first().click();
+	await page.getByRole('combobox', { name: 'Search' }).click();
 	const rows = page.locator('#search-suggestions [role=option]');
 	const network = rows.filter({ hasText: /network/i });
 	for (let presses = 0; presses < 10 && (await network.count()) === 0; presses += 1) {

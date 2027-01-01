@@ -12,7 +12,7 @@ import { signIn, tipsSeen } from './admin';
 import { COUNTING_THE_LIBRARY } from '../src/lib/jobs/estimating';
 import { PORTS_IN_ORDER } from './launch';
 import { rewrite } from './routes';
-import { stillFor } from './settled';
+import { stillFor, readAny, readAll } from './settled';
 import { PRESSED_VIEWPORTS } from './widths';
 
 const SERVER = process.env.VISUAL_URL;
@@ -164,7 +164,7 @@ async function settle(page: Page): Promise<void> {
 const PICTURES = 'main img, main video, [role="dialog"] img, [role="dialog"] video';
 
 async function markGrounds(page: Page): Promise<void> {
-	await page.locator(PICTURES).evaluateAll((pictures) => {
+	await readAny(page.locator(PICTURES), (pictures) => {
 		for (const picture of pictures) {
 			const blurred = getComputedStyle(picture).filter.includes('blur(');
 			picture.toggleAttribute('data-ground', blurred);
@@ -203,9 +203,9 @@ async function screen(
 async function firstLink(page: Page, from: string, prefix: string): Promise<string | null> {
 	await page.goto(from);
 	await settle(page);
-	const hrefs = await page
-		.locator(`a[href^="${prefix}"]`)
-		.evaluateAll((links) => links.map((link) => link.getAttribute('href') ?? ''));
+	const hrefs = await readAny(page.locator(`a[href^="${prefix}"]`), (links) =>
+		links.map((link) => link.getAttribute('href') ?? '')
+	);
 	const opens = (href: string) => /^\/[a-z-]+\/[^/?#]+$/.test(href) && !href.endsWith('/new');
 	return hrefs.find(opens) ?? null;
 }
@@ -253,9 +253,9 @@ test('every entry of the design gallery', async ({ page, session }) => {
 		);
 	test.skip(!gallery, `${SERVER} has no design gallery at /design`);
 	await page.addStyleTag({ content: 'header.topbar { visibility: hidden; }' });
-	const ids = await page
-		.locator('section.specimen')
-		.evaluateAll((sections) => sections.map((section) => section.id));
+	const ids = await readAll(page.locator('section.specimen'), (sections) =>
+		sections.map((section) => section.id)
+	);
 	expect(ids.length, 'the gallery drew no entries').toBeGreaterThan(0);
 	await stillFor(page.locator('div.gallery').first());
 	for (const id of ids) {
@@ -323,7 +323,7 @@ test('a queue on Organize', async ({ page, session }) => {
 		.getByRole('button', { name: /^Review / });
 	test.skip((await waiting.count()) === 0, 'this library has no queue with work in it');
 	await waiting.first().click();
-	await expect(page).not.toHaveURL(/\/organize$/);
+	await expect(page).not.toHaveURL(/\/organize(?:[?#]|$)/);
 	const { pathname, search } = new URL(page.url());
 	await screen(page, session.server, { name: 'queue', path: pathname + search });
 });

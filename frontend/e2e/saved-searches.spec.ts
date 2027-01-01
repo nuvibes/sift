@@ -1,7 +1,7 @@
 import { type Locator, type Page, type Response } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
-import { stillFor } from './settled';
+import { stillFor, readAll } from './settled';
 import { filterButton, pinTheBar } from './filters-bar';
 
 test.describe.configure({ mode: 'serial' });
@@ -340,16 +340,17 @@ test('an edit reorders the columns and does not overwrite the arrangement somebo
 
 	const arrangement = () => page.evaluate(() => localStorage.getItem('sift.filters.columns.asset'));
 	const headings = () =>
-		page
-			.locator('.column')
-			.evaluateAll((columns) =>
-				columns.map((one) =>
-					(one.querySelector('button')?.textContent ?? '').replace(/[^\x20-\x7E]/g, '').trim()
-				)
-			);
+		readAll(page.locator('.column'), (columns) =>
+			columns.map((one) =>
+				(one.querySelector('button')?.textContent ?? '').replace(/[^\x20-\x7E]/g, '').trim()
+			)
+		);
 
 	await keptList(page);
-	const chooser = page.getByLabel('What this column shows').first();
+	const chooser = page
+		.getByRole('group', { name: 'Filter by' })
+		.getByLabel('What this column shows')
+		.first();
 	await chooser.click();
 	await page.getByRole('option', { name: 'Rating', exact: true }).click();
 	await expect.poll(arrangement).toContain('rating');

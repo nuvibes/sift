@@ -1,6 +1,7 @@
 import { expect, test } from './test';
 import { SIZE_STEPS } from '../src/lib/grid/justify';
 import { signInAsAdmin } from './admin';
+import { settled } from './settled';
 
 const PAGES = ['/browse', '/favorites', '/tags', '/people', '/sites', '/collections', '/downloads'];
 
@@ -28,7 +29,7 @@ test('every top-level title lands at the same x and y', async ({ page }) => {
 	const spots: { path: string; x: number; y: number }[] = [];
 	for (const path of PAGES) {
 		await page.goto(path);
-		const title = page.getByRole('heading', { level: 1 }).first();
+		const title = page.getByRole('heading', { level: 1 });
 		await title.waitFor();
 		const box = (await title.boundingBox())!;
 		const main = (await page.locator('main').boundingBox())!;
@@ -50,7 +51,7 @@ test('no top-level header writes its own prose into the title row', async ({ pag
 	const offenders: string[] = [];
 	for (const path of PAGES) {
 		await page.goto(path);
-		await page.getByRole('heading', { level: 1 }).first().waitFor();
+		await page.getByRole('heading', { level: 1 }).waitFor();
 		const prose = await page.locator('.page-header .row p').count();
 		if (prose > 0) offenders.push(`${path} (${prose})`);
 	}
@@ -91,7 +92,7 @@ test('a full-bleed screen visited once does not poison an unrelated one afterwar
 			.evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft));
 
 	const titleLeft = async () => {
-		const title = page.getByRole('heading', { level: 1 }).first();
+		const title = page.getByRole('heading', { level: 1 });
 		await title.waitFor();
 		return Math.round((await title.boundingBox())!.x);
 	};
@@ -125,7 +126,7 @@ test('a full-bleed screen visited once does not poison an unrelated one afterwar
 	);
 
 	await destination('Theater').click();
-	await expect(page).toHaveURL(/\/theater$/);
+	await expect(page).toHaveURL(/\/theater(?:[?#]|$)/);
 	await expect(
 		page.locator('main .main-inner'),
 		'a screen inside the shell is being scrolled and padded by the layout again'
@@ -136,7 +137,8 @@ test('the Settings title starts where its section list does', async ({ page }) =
 	await signInAsAdmin(page);
 	await page.setViewportSize({ width: 1400, height: 900 });
 	await page.goto('/settings/library');
-	await expect(page.getByText('Settings', { exact: true }).first()).toBeVisible();
+	const settings = page.getByRole('dialog', { name: 'Settings' });
+	await expect(settings.getByText('Settings', { exact: true })).toBeVisible();
 
 	const lefts = await page.evaluate(() =>
 		['.settings > .title', '.settings .sections .heading', '.settings .sections .item'].map(
@@ -155,13 +157,6 @@ test('the Settings title starts where its section list does', async ({ page }) =
 	const spread = Math.max(...lefts.map((s) => s.left)) - Math.min(...lefts.map((s) => s.left));
 	expect(spread, `these do not start on one line: ${JSON.stringify(lefts)}`).toBeLessThanOrEqual(1);
 });
-
-async function settled(sheet: import('@playwright/test').Locator) {
-	await sheet.evaluate(async (el) => {
-		await Promise.all(el.getAnimations({ subtree: true }).map((one) => one.finished));
-		await new Promise(requestAnimationFrame);
-	});
-}
 
 test('a modal goes away when you click beside it', async ({ page }) => {
 	await signInAsAdmin(page);
@@ -326,7 +321,7 @@ test('a glyph alone in a button is centred in it', async ({ page }) => {
 	).toBe(true);
 
 	for (const name of ['Clear the search', 'Collapse the sidebar']) {
-		const clear = page.getByRole('button', { name }).first();
+		const clear = page.getByLabel(name, { exact: true });
 		await expect(clear, `${name} is not on this screen`).toBeVisible();
 
 		let settled = '';
@@ -465,7 +460,7 @@ test('a trail leaves the title exactly where an untrailed one and Theater sit', 
 
 	async function measure(path: string) {
 		await page.goto(path);
-		await page.getByRole('heading', { level: 1 }).first().waitFor();
+		await page.getByRole('heading', { level: 1 }).waitFor();
 		const at = await page.evaluate(async () => {
 			const frame = () => new Promise<number>((done) => requestAnimationFrame(done));
 			const row = document.querySelector('.screenbar')!;

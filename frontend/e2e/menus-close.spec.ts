@@ -135,7 +135,11 @@ test('the bar: a right press in the list stays for more, and lets go when closed
 test('the bar: a refused pick keeps the selection for another try', async ({ page }) => {
 	await pickThree(page, true);
 	await barCollection(page);
-	const answered = page.waitForResponse('**/api/collections/*/items');
+	const answered = page.waitForResponse(
+		(answer) =>
+			answer.request().method() === 'POST' &&
+			/\/api\/collections\/[^/]+\/items\b/.test(answer.url())
+	);
 	await list(page).getByRole('menuitemcheckbox', { name: 'Summer' }).click();
 	await answered;
 	await noMenuLeft(page);

@@ -95,7 +95,7 @@ test.describe('the chrome adapts', () => {
 test('every control can be reached by keyboard, and shows where it is', async ({ page }) => {
 	await page.goto('/browse');
 
-	await expect(page.getByRole('navigation', { name: 'Main' }).first()).toBeVisible();
+	await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
 
 	await page.locator('body').click();
 	await page.keyboard.press('Tab');

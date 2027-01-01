@@ -1,6 +1,7 @@
 import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
+import { carried } from './pointer';
 
 const ASSETS = [
 	{ id: 'a1', media_type: 'video', width: 1920, height: 1080, duration_ms: 95_000 },
@@ -84,7 +85,7 @@ test('a press that turns into a drag does not pick anything', async ({ page }) =
 	const from = await centreOf(page, 0);
 	await page.mouse.move(from.x, from.y);
 	await page.mouse.down();
-	await page.mouse.move(from.x + 120, from.y + 40, { steps: 10 });
+	await carried(page, from, { x: from.x + 120, y: from.y + 40 });
 	await page.waitForTimeout(700);
 	await page.mouse.up();
 
@@ -170,7 +171,9 @@ test('clearing the bar puts every ring away', async ({ page }) => {
 
 function barLists(page: Page) {
 	const answered = ['/api/stash-boxes', '/api/music/lookup'].map((path) =>
-		page.waitForResponse((answer) => new URL(answer.url()).pathname === path)
+		page.waitForResponse(
+			(answer) => answer.request().method() === 'GET' && new URL(answer.url()).pathname === path
+		)
 	);
 	return async () => {
 		for (const one of await Promise.all(answered)) await one.finished();
@@ -516,7 +519,7 @@ test('Play is a press and an arrow: the arrow opens Open in Theater, and the dot
 	const row = page.getByRole('menuitem', { name: 'Open in Theater' });
 	await expect(row).not.toContainText('left out');
 	await row.click();
-	await expect(page).toHaveURL(/\/theater$/);
+	await expect(page).toHaveURL(/\/theater(?:[?#]|$)/);
 });
 
 test('a right-click on the picks lists Play, and Open in Theater right below it', async ({

@@ -79,7 +79,7 @@ test('the pane follows the first thing found, as it is typed', async ({ page }) 
 	await page.locator(box()).fill('theater');
 
 	await expect(page).toHaveURL(/\/settings\/playback/);
-	await expect(page.getByRole('heading', { name: 'Playback' }).first()).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Playback' })).toBeVisible();
 });
 
 test('a result opens the section it names, by its ID and not by its name', async ({ page }) => {
@@ -89,7 +89,7 @@ test('a result opens the section it names, by its ID and not by its name', async
 	await setting.click();
 
 	await expect(page).toHaveURL(/\/settings\/semantic/);
-	await expect(page.getByRole('heading', { name: 'Smart Search' }).first()).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Smart Search' })).toBeVisible();
 });
 
 test('opening a result leaves ONE thing to close, not two', async ({ page }) => {

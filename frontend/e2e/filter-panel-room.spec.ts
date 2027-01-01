@@ -1,7 +1,7 @@
 import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
-import { stillFor } from './settled';
+import { stillFor, readAll } from './settled';
 import { filterButton, pinTheBar } from './filters-bar';
 
 type Problem = { field: string; value: string; reason: string; kind: string };
@@ -66,7 +66,7 @@ test('how many are chosen is centred over the heading, and saying it moves nothi
 	await openPanel(page);
 	const columns = page.locator('.panel-slot .column');
 	const tops = () =>
-		columns.evaluateAll((all) =>
+		readAll(columns, (all) =>
 			all.map((one) => one.querySelector('.value')!.getBoundingClientRect().top)
 		);
 	const before = await tops();
@@ -111,7 +111,7 @@ test('every column starts its rows on one line, with a box over them or without'
 	await openPanel(page);
 	const columns = page.locator('.panel-slot .column');
 	const drawn = () =>
-		columns.evaluateAll((all) =>
+		readAll(columns, (all) =>
 			all.map((one) => ({
 				top: Math.round(one.querySelector('li')!.getBoundingClientRect().top),
 				box:
@@ -186,9 +186,9 @@ test('many chips on a phone leave the wall most of the screen', async ({ page })
 	const many = Array.from({ length: 30 }, (_, at) => `summer evening ${at + 1}`);
 	await page.goto(`/browse?tags=${encodeURIComponent(many.join('|'))}`);
 	await expect(page.locator('.filters .chip')).toHaveCount(30);
-	const tops = await page
-		.locator('.filters .chip')
-		.evaluateAll((chips) => chips.map((chip) => Math.round(chip.getBoundingClientRect().top)));
+	const tops = await readAll(page.locator('.filters .chip'), (chips) =>
+		chips.map((chip) => Math.round(chip.getBoundingClientRect().top))
+	);
 	expect(new Set(tops).size, 'the chips are on more than one line').toBe(1);
 	const wall = (await page.locator('main').boundingBox())!;
 	expect(Math.min(844, wall.y + wall.height) - wall.y).toBeGreaterThan(844 / 3);

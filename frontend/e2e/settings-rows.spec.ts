@@ -2,7 +2,7 @@ import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 import { rewrite } from './routes';
-import { stillFor } from './settled';
+import { stillFor, readAll } from './settled';
 
 async function open(page: Page, section: string) {
 	await page.goto(`/settings/${section}`);
@@ -90,7 +90,7 @@ for (const width of [2286, 420]) {
 		const body = await open(page, 'backup');
 		const boxes = body.locator('.number');
 		await expect(boxes).toHaveCount(4);
-		const widths = await boxes.evaluateAll((all) =>
+		const widths = await readAll(boxes, (all) =>
 			all.map((one) => Math.round(one.getBoundingClientRect().width * 10) / 10)
 		);
 		expect(new Set(widths).size, widths.join(', ')).toBe(1);

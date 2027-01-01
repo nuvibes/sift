@@ -1,6 +1,7 @@
 import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
+import { carried, middleOf } from './pointer';
 
 const ASSETS = [
 	{ id: 'a1', media_type: 'video', width: 1920, height: 1080, duration_ms: 95_000 },
@@ -30,11 +31,10 @@ async function serveLibrary(page: Page) {
 }
 
 async function dragFrom(page: Page, what: string, by = { x: 160, y: 90 }) {
-	const box = (await page.locator(what).first().boundingBox())!;
-	const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+	const from = await middleOf(page.locator(what).first());
 	await page.mouse.move(from.x, from.y);
 	await page.mouse.down();
-	await page.mouse.move(from.x + by.x, from.y + by.y, { steps: 12 });
+	await carried(page, from, { x: from.x + by.x, y: from.y + by.y });
 	return () => page.mouse.up();
 }
 

@@ -5,7 +5,7 @@ import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 import { rewrite } from './routes';
 import { removePeople, seedPeople } from './seed';
-import { agreed, settled } from './settled';
+import { agreed, settled, readAll } from './settled';
 
 const PHONES = [
 	{ width: 412, height: 915 },
@@ -215,7 +215,7 @@ test('a hold still raises the menu of a field, where pasting is', async ({ page 
 		.locator('header.topbar')
 		.getByRole('button', { name: /^Search/ })
 		.tap();
-	const field = page.getByRole('combobox').first();
+	const field = page.getByRole('combobox');
 	await expect(field).toBeVisible();
 	expect(await refused(field, 'touch')).toBe(false);
 });
@@ -360,7 +360,7 @@ async function openTheFirstOfTwo(page: Page): Promise<void> {
 	await settled(page.locator('.sheet').first());
 }
 
-const viewer = (page: Page) => page.getByRole('dialog').first();
+const viewer = (page: Page) => page.getByRole('dialog');
 const named = (page: Page) => page.locator('.sheet > .head .title');
 
 async function draw(page: Page, x: number, y: number): Promise<void> {
@@ -387,13 +387,13 @@ test('a stroke up turns to the next file and one down to the one before', async 
 	await draw(page, 0, -400);
 	await expect(named(page)).toHaveText('after.jpg');
 	await expect(place).toHaveText('2 of 900');
-	await expect(page).toHaveURL(/\/asset\/p3$/);
+	await expect(page).toHaveURL(/\/asset\/p3(?:[?#]|$)/);
 
 	await draw(page, 0, 400);
 	await expect(named(page)).toHaveText('photo.jpg');
 
 	await draw(page, 0, 400);
-	await expect(page).toHaveURL(/\/asset\/p2$/);
+	await expect(page).toHaveURL(/\/asset\/p2(?:[?#]|$)/);
 	await expect(viewer(page)).toBeVisible();
 });
 
@@ -441,7 +441,7 @@ for (const width of [412, 360, 320]) {
 		const bar = page.locator('.stage .player-bar');
 		await expect(bar.getByRole('slider')).toHaveCount(0);
 		await shot(page, `still-bar-${width}`);
-		const boxes = await bar.getByRole('button').evaluateAll((buttons) =>
+		const boxes = await readAll(bar.getByRole('button'), (buttons) =>
 			buttons.map((button) => {
 				const { left, right, top, bottom } = button.getBoundingClientRect();
 				return {
@@ -480,7 +480,7 @@ for (const width of [412, 360, 320]) {
 		await expect(bar.getByRole('button', { name: 'More for this file' })).toBeVisible();
 		await settled(page.locator('.sheet').first());
 		await shot(page, `file-bar-${width}`);
-		const boxes = await bar.getByRole('button').evaluateAll((buttons) =>
+		const boxes = await readAll(bar.getByRole('button'), (buttons) =>
 			buttons.map((button) => {
 				const { left, right, width: wide, height } = button.getBoundingClientRect();
 				const words = button
@@ -490,9 +490,9 @@ for (const width of [412, 360, 320]) {
 				return { name: words, left, right, wide, height };
 			})
 		);
-		const clipped = await bar
-			.locator('.words, .label')
-			.evaluateAll((words) => words.map((word) => getComputedStyle(word).clipPath !== 'none'));
+		const clipped = await readAll(bar.locator('.words, .label'), (words) =>
+			words.map((word) => getComputedStyle(word).clipPath !== 'none')
+		);
 		const narrow = width <= 350;
 		expect(clipped).toEqual([narrow, narrow, false, narrow, narrow, narrow, narrow]);
 		expect(boxes.map((one) => one.name.replace(/^5 /, ''))).toEqual([
@@ -583,7 +583,7 @@ for (const size of [PHONES[0], PHONES[1], { width: 1400, height: 900 }]) {
 			await expect(heading).toBeVisible();
 			await agreed(page, () => heading.boundingBox());
 			await shot(page, `sharing-followed-${size.width}`);
-			await page.getByLabel('Username').first().click({ timeout: 5000 });
+			await page.getByLabel('Username').click({ timeout: 5000 });
 		} finally {
 			await page.unrouteAll({ behavior: 'ignoreErrors' });
 			await removePeople(page, [id]);

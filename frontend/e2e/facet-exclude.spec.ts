@@ -1,6 +1,6 @@
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
-import { settled } from './settled';
+import { settled, readAny, readAll } from './settled';
 import { filterButton, pinTheBar } from './filters-bar';
 
 test.beforeEach(async ({ page }) => {
@@ -12,7 +12,7 @@ test.beforeEach(async ({ page }) => {
 const CHIP = '.filters .narrows > .chip';
 
 async function chips(page: import('@playwright/test').Page) {
-	return page.locator(CHIP).evaluateAll((drawn) =>
+	return readAny(page.locator(CHIP), (drawn) =>
 		drawn.map((chip) => ({
 			text: (chip.textContent ?? '').replace(/\s+/g, ' ').trim(),
 			excluded: chip.classList.contains('refused'),
@@ -44,9 +44,9 @@ test('the excluded value is struck through, and the included one is not', async 
 	await page.goto('/browse?media=image&media=-video');
 	await expect(page.locator(CHIP).first()).toBeVisible();
 
-	const lines = await page
-		.locator(`${CHIP} .value`)
-		.evaluateAll((values) => values.map((value) => getComputedStyle(value).textDecorationLine));
+	const lines = await readAll(page.locator(`${CHIP} .value`), (values) =>
+		values.map((value) => getComputedStyle(value).textDecorationLine)
+	);
 
 	expect(lines[0]).not.toContain('line-through');
 	expect(lines[1]).toContain('line-through');

@@ -6,6 +6,7 @@ import { csrfOf, removeFolder, skipTheFirstFolderBenchmark } from './seed';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readAny, settled } from './settled';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -52,7 +53,7 @@ function aFolderWith(files: string[], as: (typeof OWN)[number]): string {
 }
 
 async function dialogsOn(page: Page): Promise<string> {
-	const found = await page.locator('dialog, [role="dialog"]').evaluateAll((dialogs) =>
+	const found = await readAny(page.locator('dialog, [role="dialog"]'), (dialogs) =>
 		dialogs.map((dialog) => ({
 			heading: dialog.querySelector('h1, h2, h3')?.textContent?.trim() ?? null,
 			named: dialog.getAttribute('aria-label') ?? dialog.getAttribute('aria-labelledby'),
@@ -74,7 +75,8 @@ async function dialogsOn(page: Page): Promise<string> {
 async function askToAdd(page: Page, path: string): Promise<Response> {
 	await handOverTheMediaArea(page);
 	const asked = page.waitForRequest(
-		(request) => new URL(request.url()).pathname === '/api/library/browse'
+		(request) =>
+			request.method() === 'GET' && new URL(request.url()).pathname === '/api/library/browse'
 	);
 	await page.getByRole('button', { name: 'Add a folder' }).click();
 
@@ -433,10 +435,7 @@ test('a destructive confirm keeps focus, and both ways out decline', async ({ pa
 
 	await rowAction(page, 'Kept', 'Remove');
 	await expect(dialog).toBeVisible();
-	await dialog.evaluate(async (el) => {
-		await Promise.all(el.getAnimations({ subtree: true }).map((one) => one.finished));
-		await new Promise(requestAnimationFrame);
-	});
+	await settled(dialog);
 
 	await page.mouse.click(4, 4);
 

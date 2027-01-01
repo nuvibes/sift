@@ -1,5 +1,6 @@
 import { expect, test } from './test';
 import { signInAsAdmin, ADMIN, PASSWORD } from './admin';
+import { readAll } from './settled';
 
 test.beforeEach(async ({ page }) => {
 	await signInAsAdmin(page);
@@ -18,9 +19,9 @@ test('Recently viewed is the row directly under Settings', async ({ page }) => {
 	await page.goto('/browse');
 	await expect(page.locator('nav.rail a.item[href="/settings"]')).toBeVisible();
 
-	const hrefs = await page
-		.locator('nav.rail a.item')
-		.evaluateAll((links) => links.map((link) => link.getAttribute('href')));
+	const hrefs = await readAll(page.locator('nav.rail a.item'), (links) =>
+		links.map((link) => link.getAttribute('href'))
+	);
 	expect(hrefs.indexOf('/recent')).toBe(hrefs.indexOf('/settings') + 1);
 });
 
@@ -32,7 +33,7 @@ test('it is the first section of Personal, above Appearance', async ({ page }) =
 		.getByRole('list', { name: 'Personal' })
 		.locator('.item');
 	await expect(sections.first()).toBeVisible();
-	const labels = await sections.evaluateAll((rows) => rows.map((row) => row.textContent?.trim()));
+	const labels = await readAll(sections, (rows) => rows.map((row) => row.textContent?.trim()));
 	const profile = labels.findIndex((label) => label?.includes('Profile'));
 	const appearance = labels.findIndex((label) => label?.includes('Appearance'));
 
@@ -63,7 +64,7 @@ test('changing the password checks the current one', async ({ page }) => {
 	await page.getByRole('button', { name: 'Save password' }).click();
 
 	await expect(page.getByText("That isn't your current password.")).toBeVisible();
-	await expect(page).toHaveURL(/\/settings\/profile$/);
+	await expect(page).toHaveURL(/\/settings\/profile(?:[?#]|$)/);
 });
 
 test('and it refuses when the two new passwords disagree, before asking the server', async ({

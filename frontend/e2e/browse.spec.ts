@@ -1,7 +1,7 @@
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 import { csrfOf, removePhotos, seedPhotos } from './seed';
-import { agreed, resized, settled, stillFor } from './settled';
+import { agreed, resized, settled, stillFor, readAll } from './settled';
 import { tileSizeSlider } from './tile-size';
 
 test.describe.configure({ mode: 'serial' });
@@ -45,11 +45,9 @@ test('tiles are given real, different widths', async ({ page }) => {
 	await page.goto('/browse');
 	await expect(page.locator('.tile').first()).toBeVisible();
 
-	const widths = await page
-		.locator('.tile')
-		.evaluateAll((tiles) =>
-			tiles.map((tile) => (tile as HTMLElement).getBoundingClientRect().width)
-		);
+	const widths = await readAll(page.locator('.tile'), (tiles) =>
+		tiles.map((tile) => (tile as HTMLElement).getBoundingClientRect().width)
+	);
 
 	expect(widths.length).toBeGreaterThan(1);
 	for (const width of widths) expect(width).toBeGreaterThan(20);
@@ -64,7 +62,7 @@ test('a portrait item is narrower than a landscape one of the same height', asyn
 	await page.goto('/browse');
 	await expect(page.locator('.tile').first()).toBeVisible();
 
-	const boxes = await page.locator('.tile').evaluateAll((tiles) =>
+	const boxes = await readAll(page.locator('.tile'), (tiles) =>
 		tiles.map((tile) => {
 			const rect = (tile as HTMLElement).getBoundingClientRect();
 			return { width: rect.width, height: rect.height };
@@ -605,7 +603,9 @@ test('a rating set on the asset screen lands on its tile immediately', async ({ 
 	await expect(page.getByRole('dialog')).toBeVisible();
 	await page.getByRole('button', { name: 'This file: not rated' }).click();
 	const fourth = page.getByRole('button', { name: '4 stars', exact: true });
-	const answered = page.waitForResponse((reply) => reply.url().includes('/rating'));
+	const answered = page.waitForResponse(
+		(reply) => reply.request().method() === 'PUT' && reply.url().includes('/rating')
+	);
 	await fourth.click();
 	await answered;
 	await expect(page.getByRole('button', { name: 'This file: 4 out of 5' })).toBeVisible();
@@ -773,7 +773,9 @@ test('a file viewed elsewhere moves up by itself, and not under a press', async 
 
 		await tiles.first().hover();
 		await page.mouse.down();
-		const reread = page.waitForResponse((answer) => answer.url().includes('/api/assets?'));
+		const reread = page.waitForResponse(
+			(answer) => answer.request().method() === 'GET' && answer.url().includes('/api/assets?')
+		);
 		const viewed = await page.request.post(`/api/assets/${fifth}/view`, {
 			data: { watch_ms: 1000 },
 			headers: { 'x-csrf-token': await csrfOf(page) }

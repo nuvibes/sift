@@ -2,6 +2,7 @@ import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 import { removeCollections, seedCollection, writeInterfaceState } from './seed';
+import { readAll } from './settled';
 
 const STEM = `e2e-pick-${Date.now()}`;
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'];
@@ -72,7 +73,8 @@ test('the flyout draws the last five picks first, marked, then every collection 
 	const list = page.locator('.pick .list').filter({ hasText: STEM }).first();
 	await expect(list.locator('.item').filter({ hasText: nameOf('I') })).toBeVisible();
 
-	const rows = await list.locator('.item').evaluateAll(
+	const rows = await readAll(
+		list.locator('.item'),
 		(items, stem) =>
 			items
 				.map((item) => ({

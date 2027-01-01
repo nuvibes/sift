@@ -40,7 +40,7 @@ async function openGrid(page: Page) {
 	await expect(page.locator('.tile').first()).toBeVisible();
 }
 
-const menu = (page: Page) => page.getByRole('menu').first();
+const menu = (page: Page) => page.getByRole('menu');
 
 test.beforeEach(async ({ page }) => {
 	await signInAsAdmin(page);

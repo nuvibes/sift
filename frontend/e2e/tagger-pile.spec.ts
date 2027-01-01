@@ -98,18 +98,18 @@ test('Waiting and Answered are two states of one pile, each with its own pages',
 	await expect(waiting).toBeVisible();
 	await expect(answered).toBeVisible();
 
-	await expect(page.getByText('waiting-row-00').first()).toBeVisible();
+	await expect(page.getByRole('main').getByText('waiting-row-00').first()).toBeVisible();
 	await expect.poll(() => readout(page)).toMatch(/^1-24 of 30/);
 	expect(asks.at(-1)).toMatchObject({ state: 'waiting', offset: 0 });
 
 	await page.getByRole('button', { name: 'Next page' }).click();
-	await expect(page.getByText('waiting-row-24').first()).toBeVisible();
+	await expect(page.getByRole('main').getByText('waiting-row-24').first()).toBeVisible();
 	await expect.poll(() => readout(page)).toMatch(/^25-30 of 30/);
 	expect(asks.at(-1)).toMatchObject({ state: 'waiting', offset: 24 });
 
 	await answered.click();
 	await expect.poll(() => new URL(page.url()).searchParams.get('show')).toBe('answered');
-	await expect(page.getByText('answered-row-00').first()).toBeVisible();
+	await expect(page.getByRole('main').getByText('answered-row-00').first()).toBeVisible();
 	await expect(page.getByText('waiting-row-24')).toHaveCount(0);
 	await expect.poll(() => readout(page)).toMatch(/^1-5 of 5/);
 	expect(asks.at(-1)).toMatchObject({ state: 'answered', offset: 0 });
@@ -117,6 +117,6 @@ test('Waiting and Answered are two states of one pile, each with its own pages',
 	await waiting.click();
 	await expect(page).toHaveURL(/\/organize\/tagger(\?|$)/);
 	await expect.poll(() => new URL(page.url()).searchParams.get('show')).toBeNull();
-	await expect(page.getByText('waiting-row-00').first()).toBeVisible();
+	await expect(page.getByRole('main').getByText('waiting-row-00').first()).toBeVisible();
 	expect(asks.at(-1)).toMatchObject({ state: 'waiting', offset: 0 });
 });

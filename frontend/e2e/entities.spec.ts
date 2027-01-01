@@ -74,7 +74,9 @@ test("a person's page carries the picture, the opinions and the way to their fil
 	const name = `e2e-detail-${Date.now()}`;
 	const id = await person(page, name);
 
-	const asking = page.waitForRequest((request) => request.url().includes('/api/assets?'));
+	const asking = page.waitForRequest(
+		(request) => request.method() === 'GET' && request.url().includes('/api/assets?')
+	);
 	await page.goto(`/people/${id}`);
 
 	await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
@@ -110,7 +112,9 @@ test('a site shows what came from it, inline', async ({ page }) => {
 	const name = `e2e-sitefiles-${Date.now()}`;
 	const id = await site(page, name);
 
-	const asking = page.waitForRequest((request) => request.url().includes('/api/assets?'));
+	const asking = page.waitForRequest(
+		(request) => request.method() === 'GET' && request.url().includes('/api/assets?')
+	);
 	await page.goto(`/sites/${id}`);
 
 	await expect(page.getByRole('heading', { name: 'Files', level: 2 })).toBeVisible();

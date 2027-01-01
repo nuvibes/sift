@@ -10,7 +10,7 @@ test('opening a column chooser never draws the page past the window for a frame'
 	page
 }) => {
 	await page.goto('/browse');
-	await page.getByRole('button', { name: 'Filter', exact: true }).first().click();
+	await page.getByRole('button', { name: 'Filter', exact: true }).click();
 	const chooser = page.locator('button[aria-label="What this column shows"]').first();
 	await expect(chooser).toBeVisible();
 

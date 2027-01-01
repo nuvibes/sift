@@ -182,7 +182,7 @@ test('the presses of Change location stay inside the sheet on a narrow window', 
 	await page.getByRole('menuitem', { name: 'Change location' }).click();
 	const sheet = page.locator('.change-location');
 	await sheet.getByRole('button', { name: 'Choose\u2026 New location' }).click();
-	const picker = page.getByRole('dialog').last();
+	const picker = page.getByRole('dialog');
 	await picker.locator('ul.entries button').first().click();
 	await picker.getByRole('button', { name: 'Use this folder' }).click();
 	await sheet.getByRole('button', { name: 'Show library folders' }).click();

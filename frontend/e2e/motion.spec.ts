@@ -117,7 +117,7 @@ test('the right-click menu arrives, rather than being there between two frames',
 	await recordArrivals(page);
 
 	await row.click({ button: 'right' });
-	await expect(page.getByRole('menu').first()).toBeVisible();
+	await expect(page.getByRole('menu')).toBeVisible();
 
 	await waitForArrival(page, 'rise');
 	expect(await riseOf(page), 'the menu arrived without rising').not.toBe('0px');
@@ -130,7 +130,7 @@ test('and it animates ONCE, not again whenever something inside it redraws', asy
 	await recordArrivals(page);
 
 	await row.click({ button: 'right' });
-	await expect(page.getByRole('menu').first()).toBeVisible();
+	await expect(page.getByRole('menu')).toBeVisible();
 	await waitForArrival(page, 'rise');
 
 	const items = page.getByRole('menuitem');
@@ -205,7 +205,7 @@ test('the right-click menu fades rather than rising when less movement is wanted
 	await recordArrivals(page);
 
 	await row.click({ button: 'right' });
-	await expect(page.getByRole('menu').first()).toBeVisible();
+	await expect(page.getByRole('menu')).toBeVisible();
 
 	await waitForArrival(page, 'rise');
 	expect(await riseOf(page), 'the menu still travelled on a machine wanting less').toBe('0px');

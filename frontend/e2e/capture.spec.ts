@@ -17,6 +17,6 @@ test('a signed-out visitor never reaches the add panel at all', async ({ page })
 	await page.context().clearCookies();
 	await page.goto('/browse');
 
-	await expect(page).toHaveURL(/\/(login|setup)$/);
+	await expect(page).toHaveURL(/\/(login|setup)(?:[?#]|$)/);
 	await expect(page.getByRole('button', { name: 'Add' })).toHaveCount(0);
 });

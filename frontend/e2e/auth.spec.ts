@@ -10,7 +10,7 @@ test('a signed-out visitor is sent to sign in rather than to a screen that will 
 	await page.context().clearCookies();
 	await page.goto('/browse');
 
-	await expect(page).toHaveURL(/\/(login|setup)$/);
+	await expect(page).toHaveURL(/\/(login|setup)(?:[?#]|$)/);
 	await expect(page.getByRole('button', { name: /Sign in|Create account/ })).toBeVisible();
 });
 
@@ -62,7 +62,10 @@ test('an answer from before the sign-in does not send the page back to sign in',
 	const wentTo: string[] = [];
 	page.on('framenavigated', (frame) => wentTo.push(new URL(frame.url()).pathname));
 	const next = Promise.race([
-		page.waitForResponse((answer) => answer.url().endsWith('/api/auth/me') && answer.ok()),
+		page.waitForResponse(
+			(answer) =>
+				answer.request().method() === 'GET' && answer.url().endsWith('/api/auth/me') && answer.ok()
+		),
 		page.waitForURL('**/login')
 	]);
 	release();
@@ -160,7 +163,7 @@ for (const { does, act, next } of FROM_THE_OTHER_TAB) {
 
 			const name = `Two tabs ${does} ${held}`;
 			await page.getByLabel('Name').fill(name);
-			const save = page.getByRole('button', { name: 'Save' }).first();
+			const save = page.getByRole('main').getByRole('button', { name: 'Save' }).first();
 			if (held) {
 				await save.click();
 				await sent.promise;

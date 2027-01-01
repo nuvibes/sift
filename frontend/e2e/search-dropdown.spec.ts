@@ -10,7 +10,7 @@ test('Clear the search takes the words off the wall too, and keeps the caret', a
 
 	await page.getByRole('search').getByRole('button', { name: 'Clear the search' }).click();
 
-	await expect(page).toHaveURL(/\/browse\?media=gif$/);
+	await expect(page).toHaveURL(/\/browse\?media=gif\b/);
 	await expect(box).toHaveValue('');
 	await expect(box).toBeFocused();
 	await page.goBack();
@@ -129,6 +129,7 @@ test('an exclusion built from the dropdown keeps its minus', async ({ page }) =>
 
 	const answered = page.waitForResponse(
 		(one) =>
+			one.request().method() === 'GET' &&
 			one.url().includes('/api/search/suggest') &&
 			new URL(one.url()).searchParams.get('q') === '- tag'
 	);
@@ -207,7 +208,7 @@ test('picking somebody out of the dropdown is remembered, and remembered as what
 
 	await expect.poll(() => kept).not.toBeNull();
 	expect(kept).toEqual({ kind: 'people', subject: 'p9', label: 'Orla Fennimore' });
-	await expect(page).toHaveURL(/\/people\/p9$/);
+	await expect(page).toHaveURL(/\/people\/p9(?:[?#]|$)/);
 });
 
 test('a remembered person goes back to them, rather than searching for their name', async ({
@@ -260,10 +261,10 @@ test('a remembered person goes back to them, rather than searching for their nam
 
 	await person.click();
 
-	await expect(page).toHaveURL(/\/people\/p9$/);
+	await expect(page).toHaveURL(/\/people\/p9(?:[?#]|$)/);
 
 	await page.goto('/browse');
 	await page.getByRole('combobox', { name: 'Search' }).click();
 	await page.getByRole('option', { name: /sunset/ }).click();
-	await expect(page).toHaveURL(/\/browse\?q=sunset$/);
+	await expect(page).toHaveURL(/\/browse\?q=sunset\b/);
 });

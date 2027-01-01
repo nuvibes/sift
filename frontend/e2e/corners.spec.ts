@@ -212,7 +212,7 @@ test('and with the search box in use, which swaps what sits in its corner', asyn
 	await page.goto('/browse');
 	await expect(page.locator('h1').first()).toBeVisible();
 
-	const box = page.getByRole('combobox', { name: 'Search' }).first();
+	const box = page.getByRole('combobox', { name: 'Search' });
 	await box.fill('something');
 	await expect(page.getByRole('button', { name: 'Clear the search' })).toBeVisible();
 

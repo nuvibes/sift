@@ -46,11 +46,14 @@ test('a SettingLink in a sentence opens the pane and rings the row', async ({ pa
 	);
 	await page.route('**/api/assets/d1/plan*', (route) => route.fulfill({ status: 404 }));
 	await page.goto('/asset/d1');
-	const link = page.getByRole('link', { name: 'Open the setting' }).first();
+	const link = page
+		.getByRole('dialog', { name: 'clip.mp4' })
+		.getByRole('link', { name: 'Open the setting' })
+		.first();
 	await expect(link).toBeAttached({ timeout: 15_000 });
 	await link.dispatchEvent('click');
 
-	await expect(page).toHaveURL(/\/settings\/tasks#performance\.repair_playback$/);
+	await expect(page).toHaveURL(/\/settings\/tasks#performance\.repair_playback\b/);
 	await rung(page, 'performance.repair_playback');
 });
 
@@ -59,7 +62,7 @@ test('a search result opens the pane it lands on and rings the row', async ({ pa
 	await page.locator('.search-slot input').fill('play the next file after');
 	await page.locator('[aria-label="Search results"] .under button').first().click();
 
-	await expect(page).toHaveURL(/\/settings\/playback#theater\.timer_seconds$/);
+	await expect(page).toHaveURL(/\/settings\/playback#theater\.timer_seconds\b/);
 	await rung(page, 'theater.timer_seconds');
 });
 
@@ -74,14 +77,14 @@ test('a RETIRED section lands on the pane that inherited it, rewrites the addres
 }) => {
 	await page.goto('/settings/theater#theater.layout');
 
-	await expect(page).toHaveURL(/\/settings\/playback#theater\.layout$/);
+	await expect(page).toHaveURL(/\/settings\/playback#theater\.layout\b/);
 	await rung(page, 'theater.layout');
 });
 
 test('a retired section that became a TAB lands on that tab', async ({ page }) => {
 	await page.goto('/settings/ledger');
 
-	await expect(page).toHaveURL(/\/settings\/tasks\?show=history$/);
+	await expect(page).toHaveURL(/\/settings\/tasks\?show=history\b/);
 	await expect(page.getByRole('tab', { name: 'App History', selected: true })).toBeVisible();
 });
 
@@ -94,7 +97,7 @@ test('a row on a pane still LOADING long past six seconds is rung once it is dra
 	});
 	await page.goto('/settings/performance#performance.repair_playback');
 
-	await expect(page).toHaveURL(/\/settings\/tasks#performance\.repair_playback$/);
+	await expect(page).toHaveURL(/\/settings\/tasks#performance\.repair_playback\b/);
 	await rung(page, 'performance.repair_playback');
 });
 
@@ -122,7 +125,7 @@ test('a task row named on the old Activity address opens the Tasks tab and rings
 }) => {
 	await page.goto('/settings/jobs#tasks.duplicates.when');
 
-	await expect(page).toHaveURL(/\/settings\/tasks\?show=now#tasks\.duplicates\.when$/);
+	await expect(page).toHaveURL(/\/settings\/tasks\?show=now#tasks\.duplicates\.when\b/);
 	await rung(page, 'tasks.duplicates.when');
 	await expect(page.getByRole('tab', { name: 'Tasks', selected: true })).toBeVisible();
 });
@@ -178,7 +181,9 @@ for (const move of MOVED) {
 		try {
 			await page.goto(move.old);
 
-			await expect(page).toHaveURL(new RegExp(`${move.lands.replace(/[.?]/g, '\\$&')}$`));
+			await expect(page).toHaveURL(
+				new RegExp(`${move.lands.replace(/[.?]/g, '\\$&')}(?![\\w/.-])`)
+			);
 			await rung(page, move.key);
 		} finally {
 			await removePhotos(page, seeded);

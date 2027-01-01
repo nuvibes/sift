@@ -1,6 +1,7 @@
 import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin, tipsSeen } from './admin';
+import { carried } from './pointer';
 
 const CLIP = {
 	id: 'a1',
@@ -128,9 +129,10 @@ test('goes to the other end on a press and a drag, and the end is remembered', a
 
 	const grip = page.getByRole('button', { name: 'Move to the left end' });
 	const from = (await grip.boundingBox())!;
-	await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+	const held = { x: from.x + from.width / 2, y: from.y + from.height / 2 };
+	await page.mouse.move(held.x, held.y);
 	await page.mouse.down();
-	await page.mouse.move(200, from.y + from.height / 2, { steps: 8 });
+	await carried(page, held, { x: 200, y: held.y });
 	await page.mouse.up();
 	await expect.poll(() => state['theater.audio_side']).toBe('left');
 	({ mine, bar } = await boxes(page));
@@ -153,7 +155,7 @@ async function theMiniPlayerOnTheater(page: Page) {
 	await page.keyboard.press('i');
 	await expect(page.getByRole('region', { name: 'Mini player' })).toBeVisible();
 	await page.locator('.shell > :first-child a[href*="/theater"]').first().click();
-	await expect(page).toHaveURL(/\/theater$/);
+	await expect(page).toHaveURL(/\/theater(?:[?#]|$)/);
 	await expect(theBar(page)).toBeVisible();
 }
 

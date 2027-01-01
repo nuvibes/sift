@@ -12,7 +12,7 @@ test('Smart Search is a pane of its own, and says the models are not included', 
 	await openSettings(page);
 	await page.goto('/settings/semantic');
 
-	await expect(page.getByRole('heading', { name: 'Smart Search' }).first()).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Smart Search' })).toBeVisible();
 
 	const unsupported = await page.locator('.unavailable').count();
 	if (unsupported === 0) {
@@ -33,7 +33,7 @@ test('Import tasks asks what a Build would do, on open, before anything is press
 	});
 
 	await page.goto('/settings/tasks');
-	await expect(page.getByRole('heading', { name: 'Import tasks' }).first()).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Import tasks' })).toBeVisible();
 
 	await expect.poll(() => asked.length, { timeout: 10_000 }).toBeGreaterThan(0);
 });

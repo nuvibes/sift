@@ -234,7 +234,7 @@ test('a cold session needs the password: the PIN cannot bring one back', async (
 	expect(refused.status(), 'a PIN opened a session that had none').toBe(403);
 
 	await page.goto('/browse');
-	await expect(page).toHaveURL(/\/login$/);
+	await expect(page).toHaveURL(/\/login(?:[?#]|$)/);
 
 	await signInByForm(page, ADMIN, PASSWORD);
 	await expect(page).toHaveURL(/\/browse/);
@@ -245,7 +245,7 @@ test('the settings screen offers the PIN and says what it is for', async ({ page
 	await page.goto('/settings/privacy');
 
 	await expect(page.getByRole('heading', { name: 'Privacy' })).toBeVisible();
-	await expect(page.getByText(/doesn't encrypt/).first()).toBeVisible();
+	await expect(page.getByText(/doesn't encrypt/)).toBeVisible();
 	await page.goto('/settings/profile');
 	await expect(page.getByRole('heading', { name: 'PIN', exact: true })).toBeVisible();
 	await expect(page.getByText(/You need your PIN to unlock Hidden/)).toBeVisible();

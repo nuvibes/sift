@@ -30,7 +30,7 @@ test.beforeEach(async ({ page }) => {
 async function makeTag(page: Page, name: string): Promise<void> {
 	await page.goto('/tags');
 	await page.getByRole('button', { name: 'Add Tag' }).click();
-	await expect(page).toHaveURL(/\/tags\/new$/);
+	await expect(page).toHaveURL(/\/tags\/new(?:[?#]|$)/);
 	await page.getByLabel('Name', { exact: true }).fill(name);
 	await page.getByRole('main').getByRole('button', { name: 'Save', exact: true }).first().click();
 }
@@ -45,7 +45,7 @@ test('a tag can be made, renamed and deleted', async ({ page }) => {
 	const renamed = `${original}-renamed`;
 
 	await makeTag(page, original);
-	await expect(page).toHaveURL(/\/tags\/(?!new)[^/]+$/);
+	await expect(page).toHaveURL(/\/tags\/(?!new\b)[^/]+/);
 	await tagsNamed(page, original);
 	const card = page.locator('.card', { hasText: original }).first();
 	await expect(card).toBeVisible();
@@ -68,13 +68,15 @@ test('a tag can be hearted and rated, and it survives a reload', async ({ page }
 	const name = `e2e-opinion-${Date.now()}`;
 
 	await makeTag(page, name);
-	await expect(page).toHaveURL(/\/tags\/(?!new)[^/]+$/);
+	await expect(page).toHaveURL(/\/tags\/(?!new\b)[^/]+/);
 	await tagsNamed(page, name);
 
 	const card = page.locator('.card', { hasText: name }).first();
 	await expect(card).toBeVisible();
 
-	const kept = page.waitForResponse((reply) => reply.url().endsWith('/favorite'));
+	const kept = page.waitForResponse(
+		(reply) => reply.request().method() === 'PUT' && reply.url().endsWith('/favorite')
+	);
 	await card.getByRole('button', { name: 'Add to favorites' }).click();
 	expect((await kept).ok()).toBeTruthy();
 	await tagsNamed(page, name);
@@ -106,12 +108,12 @@ test('a second tag with the same name in another case is refused', async ({ page
 	const name = `e2e-beach-${Date.now()}`;
 
 	await makeTag(page, name);
-	await expect(page).toHaveURL(/\/tags\/(?!new)[^/]+$/);
+	await expect(page).toHaveURL(/\/tags\/(?!new\b)[^/]+/);
 
 	await makeTag(page, name.toUpperCase());
 
 	await expect(page.getByText('You already have a Tag called')).toBeVisible();
-	await expect(page).toHaveURL(/\/tags\/new$/);
+	await expect(page).toHaveURL(/\/tags\/new(?:[?#]|$)/);
 });
 
 test('the tag screen says how to add one to somebody who has no tags yet', async ({ page }) => {

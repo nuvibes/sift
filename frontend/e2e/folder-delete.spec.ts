@@ -117,7 +117,7 @@ for (const [width, height] of [
 			await expect(page.getByText('Deleted 45 files from disk.')).toBeVisible();
 
 			await page.goto('/settings/tasks?show=history#activity.history');
-			await expect(page.getByText('deleted 45 files from the disk').first()).toBeVisible();
+			await expect(page.getByText('deleted 45 files from the disk')).toBeVisible();
 		} finally {
 			await removePhotos(page, seeded);
 		}

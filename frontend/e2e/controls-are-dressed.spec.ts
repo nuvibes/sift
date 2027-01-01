@@ -65,7 +65,7 @@ test('nor one inside a sheet, where a new one is likeliest', async ({ page }) =>
 	await page.waitForLoadState('domcontentloaded');
 
 	for (const sheet of ['Stash-box']) {
-		const opener = page.getByRole('button', { name: sheet, exact: true }).first();
+		const opener = page.getByRole('button', { name: sheet, exact: true });
 		await opener.waitFor({ state: 'visible' });
 		await opener.click();
 		const dialog = page.locator('.sheet');

@@ -47,13 +47,13 @@ test('the face queues: the board leaves an empty pile off, and one page holds th
 	await expect(faces.getByRole('button', { name: 'Review Faces', exact: true })).toBeVisible();
 
 	await page.goto('/organize/faces');
-	await expect(page).toHaveURL(/\/organize\/faces$/);
+	await expect(page).toHaveURL(/\/organize\/faces(?:[?#]|$)/);
 
 	await page
 		.getByRole('navigation', { name: 'Sections on this page' })
 		.getByRole('link', { name: /^People/ })
 		.click();
-	await expect(page).toHaveURL(/\/organize\/known-people$/);
+	await expect(page).toHaveURL(/\/organize\/known-people(?:[?#]|$)/);
 });
 
 test('with nothing found, the sections say what they are for rather than looking broken', async ({
@@ -65,12 +65,12 @@ test('with nothing found, the sections say what they are for rather than looking
 	await expect(page.getByText(/look\s+like\s+People\s+you've\s+already\s+named/)).toBeVisible();
 
 	await page.goto('/organize/discarded-faces');
-	await expect(page).toHaveURL(/\/organize\/faces-to-name\?show=discarded$/);
+	await expect(page).toHaveURL(/\/organize\/faces-to-name\?show=discarded\b/);
 	await expect(page.getByText(/You\s+can\s+restore\s+groups\s+you\s+discard\s+here/)).toBeVisible();
 	const chip = page.getByRole('link', { name: '0 discarded groups' });
 	await expect(chip).toHaveAttribute('aria-current', 'page');
 	await chip.click();
-	await expect(page).toHaveURL(/\/organize\/faces-to-name$/);
+	await expect(page).toHaveURL(/\/organize\/faces-to-name(?:[?#]|$)/);
 	await expect(page.getByText(/Faces\s+Sift\s+doesn't\s+recognize/)).toBeVisible();
 });
 
@@ -100,7 +100,7 @@ test("Identify's page says where the switch stands, and its link lands beside th
 	await expect(row.locator('.state')).toHaveText('On');
 
 	await row.getByRole('link', { name: 'Open Faces settings' }).click();
-	await expect(page).toHaveURL(/\/settings\/faces#faces\.enabled$/);
+	await expect(page).toHaveURL(/\/settings\/faces#faces\.enabled\b/);
 	const turned = page.getByRole('switch', { name: /Use facial recognition/i });
 	await expect(turned).toBeVisible();
 	await expect(turned).toBeChecked();
@@ -127,9 +127,7 @@ test('the switch is drawn as a consent gate, and says what stays on the machine'
 	).toBeVisible();
 	await expect(page.getByText(/minimum\s+face\s+quality/i)).toBeHidden();
 	await expect(
-		page
-			.getByText('Facial recognition is off. Turn it on in Settings > Faces.', { exact: true })
-			.first()
+		page.getByText('Facial recognition is off. Turn it on in Settings > Faces.', { exact: true })
 	).toBeVisible();
 	await expect(page.getByText("Sift couldn't load this list.")).toHaveCount(0);
 });
@@ -141,7 +139,7 @@ test('switching it on does not claim it is ready, because no model ships with Si
 	await theFacesPane(page);
 	await page.getByRole('switch', { name: /Use facial recognition/i }).click();
 
-	await expect(page.getByText(/haven't\s+downloaded\s+the\s+models\s+yet/).first()).toBeVisible();
+	await expect(page.getByText(/haven't\s+downloaded\s+the\s+models\s+yet/)).toBeVisible();
 	await page.goto('/settings/faces');
 	await expect(page.getByText(/minimum\s+face\s+quality/i)).toBeVisible();
 });
@@ -309,7 +307,7 @@ test('the tabs pressed on a person are one history entry: Back leaves the page',
 		const tab = tabs.getByRole('link', { name });
 		await tab.click();
 		await expect(tab).toHaveAttribute('aria-current', 'page');
-		await expect(page).toHaveURL(new RegExp(`/organize/known-people/idp1\\?show=${show}$`));
+		await expect(page).toHaveURL(new RegExp(`/organize/known-people/idp1\\?show=${show}\\b`));
 	}
 
 	await page.goBack();
@@ -383,7 +381,7 @@ test('a card of faces to confirm is two rows of six, and its ground opens the re
 	expect(Math.abs(one.height - other.height), 'the cards are two heights').toBeLessThanOrEqual(1);
 
 	await many.locator('.detail').click();
-	await expect(page).toHaveURL(/\/organize\/known-people\/ask1\?show=suggested&via=faces$/);
+	await expect(page).toHaveURL(/\/organize\/known-people\/ask1\?show=suggested&via=faces\b/);
 });
 
 test('a card of more than three groups draws three and links to the others', async ({ page }) => {
@@ -398,5 +396,5 @@ test('a card of more than three groups draws three and links to the others', asy
 		'/organize/known-people/ask3?show=suggested&via=faces'
 	);
 	await others.click();
-	await expect(page).toHaveURL(/\/organize\/known-people\/ask3\?show=suggested&via=faces$/);
+	await expect(page).toHaveURL(/\/organize\/known-people\/ask3\?show=suggested&via=faces\b/);
 });

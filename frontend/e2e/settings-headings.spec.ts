@@ -1,7 +1,7 @@
 import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
-import { stillFor } from './settled';
+import { stillFor, readAll } from './settled';
 
 const SECTIONS = [
 	'library',
@@ -149,7 +149,7 @@ test('a heading with a button beside it starts where a heading without one does'
 }) => {
 	await page.goto('/settings/performance');
 	await drawn(page);
-	const gaps = await page.locator('.section-body .heading-line').evaluateAll((lines) =>
+	const gaps = await readAll(page.locator('.section-body .heading-line'), (lines) =>
 		lines
 			.filter((line) => line.querySelector('h2'))
 			.map((line) => ({

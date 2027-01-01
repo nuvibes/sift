@@ -2,6 +2,7 @@ import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 import { settled } from './settled';
+import { carried, middleOf } from './pointer';
 
 type Media = 'image' | 'video' | 'gif';
 
@@ -179,10 +180,14 @@ async function dragGrip(page: Page, grip: string, to: { x: number; y: number }):
 		})
 		.toBe(true);
 	for (let attempt = 0; attempt < 2; attempt += 1) {
-		await page.locator(`[data-grip="${grip}"]`).hover();
+		const handle = page.locator(`[data-grip="${grip}"]`);
+		await handle.hover();
 		const box = (await stage.boundingBox())!;
 		await page.mouse.down();
-		await page.mouse.move(box.x + box.width * to.x, box.y + box.height * to.y, { steps: 10 });
+		await carried(page, await middleOf(handle), {
+			x: box.x + box.width * to.x,
+			y: box.y + box.height * to.y
+		});
 		await page.mouse.up();
 		const after = (await stage.boundingBox())!;
 		if (Math.abs(after.x - box.x) < 1 && Math.abs(after.width - box.width) < 1) return;
@@ -308,11 +313,13 @@ test('the sheet does not move under the pointer while a rectangle is being dragg
 	await openTheEditor(page);
 
 	const stage = page.locator('figure.stage');
-	await page.locator('[data-grip="se"]').hover();
+	const handle = page.locator('[data-grip="se"]');
+	await handle.hover();
 	const before = (await stage.boundingBox())!;
 	await page.mouse.down();
-	await page.mouse.move(before.x + before.width * 0.6, before.y + before.height * 0.6, {
-		steps: 10
+	await carried(page, await middleOf(handle), {
+		x: before.x + before.width * 0.6,
+		y: before.y + before.height * 0.6
 	});
 
 	const during = (await stage.boundingBox())!;
@@ -464,11 +471,13 @@ test('the two handles cannot be dragged past each other', async ({ page }) => {
 	const traffic = await serve(page, 'video');
 	await openTheEditor(page, 'Trim');
 
-	await page.locator('[data-end="start"]').hover({ position: { x: 10, y: 22 } });
+	const handle = page.locator('[data-end="start"]');
+	await handle.hover({ position: { x: 10, y: 22 } });
 	const timeline = (await page.locator('.timeline').boundingBox())!;
 	await page.mouse.down();
-	await page.mouse.move(timeline.x + timeline.width, timeline.y + timeline.height / 2, {
-		steps: 10
+	await carried(page, await middleOf(handle), {
+		x: timeline.x + timeline.width,
+		y: timeline.y + timeline.height / 2
 	});
 	await page.mouse.up();
 
@@ -488,10 +497,10 @@ test('a plain press on the kept part looks there, and a drag slides the piece', 
 	await page.mouse.click(kept.x + kept.width - 4, kept.y + kept.height / 2);
 	await expect(look).not.toHaveAttribute('aria-label', /0:00$/);
 	await expect(start).toHaveAttribute('aria-label', opened!);
-	const x = kept.x + kept.width / 2;
-	await page.mouse.move(x, kept.y + 6);
+	const held = { x: kept.x + kept.width / 2, y: kept.y + 6 };
+	await page.mouse.move(held.x, held.y);
 	await page.mouse.down();
-	await page.mouse.move(x + 80, kept.y + 6, { steps: 10 });
+	await carried(page, held, { x: held.x + 80, y: held.y });
 	await page.mouse.up();
 	await expect(start).not.toHaveAttribute('aria-label', opened!);
 });

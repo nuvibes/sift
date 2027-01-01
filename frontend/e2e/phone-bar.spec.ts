@@ -1,7 +1,8 @@
 import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
-import { stillFor } from './settled';
+import { csrfOf } from './seed';
+import { readAny, settled, stillFor } from './settled';
 
 const PHONES = [
 	{ name: 'iPhone', width: 393, height: 659 },
@@ -21,7 +22,7 @@ const A_FILE = {
 };
 
 async function barControls(page: Page) {
-	return page.locator('header.topbar button:visible').evaluateAll((buttons) =>
+	return readAny(page.locator('header.topbar button:visible'), (buttons) =>
 		buttons.map((one) => {
 			const box = one.getBoundingClientRect();
 			return {
@@ -61,6 +62,22 @@ async function expectOneRow(page: Page, where: string) {
 	expect(Math.max(...middles) - Math.min(...middles), `two rows at ${where}`).toBeLessThanOrEqual(
 		1
 	);
+}
+
+async function oneOnEveryWall(page: Page): Promise<string[]> {
+	const walls = {
+		'/people': { vault: false },
+		'/sites': { kind: null },
+		'/tags': {},
+		'/collections': {}
+	};
+	const headers = { 'x-csrf-token': await csrfOf(page) };
+	for (const [wall, rest] of Object.entries(walls)) {
+		const data = { name: `e2e phone bar ${Date.now()}`, ...rest };
+		const made = await page.request.post(`/api${wall}`, { data, headers });
+		expect(made.ok(), await made.text()).toBeTruthy();
+	}
+	return Object.keys(walls);
 }
 
 test.beforeEach(async ({ page }) => {
@@ -110,7 +127,7 @@ for (const phone of PHONES) {
 			await stillFor(eye);
 			expect((await eye.boundingBox())!.height).toBeGreaterThanOrEqual(48);
 			await eye.click();
-			await expect(page).toHaveURL(/\/library$/);
+			await expect(page).toHaveURL(/\/library(?:[?#]|$)/);
 
 			await page.goto('/more');
 			await expect(page.getByRole('main').getByRole('button', { name: /Hidden/ })).toBeVisible();
@@ -132,11 +149,7 @@ for (const phone of PHONES) {
 				.click();
 			const field = page.getByRole('dialog', { name: 'Search' }).locator('input').first();
 			await expect(field).toBeFocused();
-			await page
-				.getByRole('dialog', { name: 'Search' })
-				.evaluate((dialog) =>
-					Promise.all(dialog.getAnimations({ subtree: true }).map((one) => one.finished))
-				);
+			await settled(page.getByRole('dialog', { name: 'Search' }));
 			const box = await page
 				.getByRole('dialog', { name: 'Search' })
 				.locator('.search')
@@ -232,7 +245,7 @@ for (const phone of PHONES) {
 		});
 
 		test("a wall's Add stays whole on the line under its title", async ({ page }) => {
-			for (const wall of ['/people', '/sites', '/tags', '/collections']) {
+			for (const wall of await oneOnEveryWall(page)) {
 				await page.goto(wall);
 				const add = page.locator('.wall-controls button').last();
 				await expect(add).toBeVisible();

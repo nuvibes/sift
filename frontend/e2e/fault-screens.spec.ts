@@ -29,7 +29,7 @@ test('a list that cannot be read is said in one line, with one reference', async
 test('a toast of a failed press carries the reference, and opens the log', async ({ page }) => {
 	await signInAsAdmin(page);
 	await page.goto('/settings/playback');
-	const toggle = page.getByRole('switch').first();
+	const toggle = page.getByRole('dialog', { name: 'Settings' }).getByRole('switch').first();
 	await expect(toggle).toBeVisible();
 	await page.route('**/api/settings', (route) =>
 		route.request().method() === 'PUT' ? route.fulfill(FAULT) : route.fallback()
@@ -71,7 +71,7 @@ for (const width of [1524, 375, 320]) {
 		expect(await boxesOf(line, REFERENCE)).toHaveLength(1);
 
 		await page.goto('/settings/playback');
-		const toggle = page.getByRole('switch').first();
+		const toggle = page.getByRole('dialog', { name: 'Settings' }).getByRole('switch').first();
 		await expect(toggle).toBeVisible();
 		await page.route('**/api/settings', (route) =>
 			route.request().method() === 'PUT' ? route.fulfill(FAULT) : route.fallback()

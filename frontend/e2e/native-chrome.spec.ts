@@ -16,11 +16,30 @@ interface Offence {
 	why: string[];
 }
 
+const FEWEST_CONTROLS = 1;
+const CONTROLS = ['button', 'input', 'select', 'textarea'];
+
+async function drewControls(page: Page, where: string): Promise<void> {
+	const [ground, kinds] = where.startsWith('/settings')
+		? ['.settings .section-body', [...CONTROLS, 'a[href]']]
+		: ['main', CONTROLS];
+	const controls = page.locator(kinds.map((one) => `${ground} ${one}:visible`).join(', '));
+	await expect
+		.poll(() => controls.count(), {
+			message:
+				`${where} drew no controls of its own, so finding no fault on it would prove nothing.` +
+				` Seed this screen with content before checking it, or move it to NOT_CHECKED_HERE` +
+				` with the reason.`
+		})
+		.toBeGreaterThanOrEqual(FEWEST_CONTROLS);
+}
+
 async function nativeChromeOn(page: Page, where: string): Promise<Offence[]> {
 	return (await scan(page, where)).offences;
 }
 
 async function scan(page: Page, where: string): Promise<{ offences: Offence[] }> {
+	await drewControls(page, where);
 	return page.evaluate(
 		({ where, FACES, BROWSER_DEFAULT_SIZE }) => {
 			const TEXTUAL = new Set(['BUTTON', 'SELECT', 'TEXTAREA', 'SUMMARY']);
@@ -212,8 +231,6 @@ const NOT_CHECKED_HERE: Record<string, string> = {
 		"the shell's own first question, asked on the shell's origin before a backend exists, with no" +
 		' rail, no session, and the same DoorCard, ChoiceCard and Button that /connect is checked with'
 };
-
-const FEWEST_CONTROLS = 1;
 
 async function fillTheThinScreens(page: Page): Promise<void> {
 	const json = (body: unknown) => ({
@@ -471,18 +488,6 @@ for (const screen of SCREENS) {
 		await page.goto(screen);
 		await expect(page.locator('nav.rail')).toBeVisible();
 
-		const controls = page.locator(
-			'main button:visible, main input:visible, main select:visible, main textarea:visible'
-		);
-		await expect
-			.poll(() => controls.count(), {
-				message:
-					`${screen} drew no controls of its own, so finding no browser chrome on it would` +
-					` prove nothing. Seed this screen with content before checking it, or move it to` +
-					` NOT_CHECKED_HERE with the reason.`
-			})
-			.toBeGreaterThanOrEqual(FEWEST_CONTROLS);
-
 		const { offences } = await scan(page, screen);
 		expect(offences.length, `\n${report(offences)}\n`).toBe(0);
 	});
@@ -616,6 +621,7 @@ test('nor the controls the sidebar only grows while it is being rearranged', asy
 });
 
 async function squareCorners(page: Page, where: string): Promise<string[]> {
+	await drewControls(page, where);
 	return page.evaluate((where) => {
 		const scrim = (element: Element, style: CSSStyleDeclaration) => {
 			if (style.position !== 'fixed') return false;
@@ -666,6 +672,7 @@ for (const section of SECTIONS) {
 
 for (const screen of SCREENS) {
 	test(`no button on ${screen} has a square corner`, async ({ page }) => {
+		await fillTheThinScreens(page);
 		await page.goto(screen);
 		await expect(page.locator('nav.rail')).toBeVisible();
 
@@ -673,6 +680,19 @@ for (const screen of SCREENS) {
 		expect(found, `\n${found.join('\n')}\n`).toEqual([]);
 	});
 }
+
+test('no sweep passes a screen that drew nothing', async ({ page }) => {
+	await page.goto('/browse');
+	await expect(page.locator('nav.rail')).toBeVisible();
+	await page.addStyleTag({ content: 'main * { display: none !important; }' });
+
+	const said = /drew no controls of its own/;
+	await Promise.all(
+		[nativeChromeOn, squareCorners, visibleFilePickers].map((sweep) =>
+			expect(sweep(page, '/browse')).rejects.toThrow(said)
+		)
+	);
+});
 
 test('and the square-corner check can tell when a corner really is square', async ({ page }) => {
 	await page.goto('/browse');
@@ -690,7 +710,8 @@ test('and the square-corner check can tell when a corner really is square', asyn
 	expect(found.some((one) => one.includes('Planted'))).toBe(true);
 });
 
-async function visibleFilePickers(page: Page): Promise<string[]> {
+async function visibleFilePickers(page: Page, where: string): Promise<string[]> {
+	await drewControls(page, where);
 	return page.evaluate(() =>
 		Array.from(document.querySelectorAll('input[type="file"]'))
 			.filter((element) => {
@@ -713,7 +734,7 @@ for (const section of SECTIONS) {
 		await page.goto(`/settings/${section}`);
 		await expect(page.locator('.settings')).toBeVisible();
 
-		const bare = await visibleFilePickers(page);
+		const bare = await visibleFilePickers(page, `/settings/${section}`);
 		expect(
 			bare,
 			`\nA file input is on screen. The browser draws its own button and label inside one and no\n` +
@@ -734,7 +755,7 @@ test('and that check can tell when a file picker is bare', async ({ page }) => {
 		document.body.append(planted);
 	});
 
-	expect(await visibleFilePickers(page)).toContain('planted-picker');
+	expect(await visibleFilePickers(page, '/settings/backup')).toContain('planted-picker');
 });
 
 const PICKABLE = [
@@ -756,7 +777,7 @@ for (const { screen, card } of PICKABLE) {
 		).toBeVisible();
 		await first.click({ modifiers: ['Control'] });
 
-		const bar = page.getByRole('region', { name: 'Selection' }).first();
+		const bar = page.getByRole('region', { name: 'Selection' });
 		await expect(bar, 'picking something drew no selection bar').toBeVisible();
 
 		const found = await squareCorners(page, `${screen} (selection bar)`);

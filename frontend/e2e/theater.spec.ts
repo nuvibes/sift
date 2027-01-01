@@ -4,6 +4,8 @@ import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 import { rewrite } from './routes';
+import { readAll, settled } from './settled';
+import { carried } from './pointer';
 
 const CLIP = {
 	id: 't1',
@@ -90,17 +92,6 @@ async function serveLibrary(page: Page) {
 	});
 }
 
-async function settled(page: Page): Promise<void> {
-	await page.evaluate(() =>
-		Promise.all(
-			document
-				.getAnimations()
-				.filter((one) => Number.isFinite(one.effect?.getComputedTiming().endTime ?? Infinity))
-				.map((one) => one.finished.catch(() => undefined))
-		).then(() => undefined)
-	);
-}
-
 async function stopped(page: Page, target: ReturnType<Page['locator']>): Promise<void> {
 	let previous = '';
 	for (let attempt = 0; attempt < 40; attempt += 1) {
@@ -144,7 +135,7 @@ async function chooseLayout(page: Page, named: string) {
 test('a wall opens on two feeds, laid out side by side', async ({ page }) => {
 	await page.goto('/theater');
 	await expect(cells(page)).toHaveCount(2);
-	await settled(page);
+	await settled(page.locator('html'));
 	await stopped(page, cells(page).nth(1));
 
 	const one = await cells(page).nth(0).boundingBox();
@@ -226,7 +217,7 @@ test('the cells ease down with the top bar rather than jump', async ({ page }) =
 	const layout = page.getByRole('combobox', { name: /^Choose layout( |$)/ });
 	await page.keyboard.press('b');
 	await expect(layout).toBeHidden();
-	await settled(page);
+	await settled(page.locator('html'));
 	await stopped(page, cells(page).first());
 
 	const sampling = page.evaluate(
@@ -254,13 +245,13 @@ test('the cells ease down with the top bar rather than jump', async ({ page }) =
 test('a panel goes OVER the wall rather than pushing it down', async ({ page }) => {
 	await page.goto('/theater');
 	const wall = cells(page).first();
-	await settled(page);
+	await settled(page.locator('html'));
 	const before = await wall.boundingBox();
 
 	await page.getByRole('button', { name: 'Saved Layouts', exact: true }).click();
 	const panel = page.locator('.drawer').first();
 	await expect(panel).toBeVisible();
-	await settled(page);
+	await settled(page.locator('html'));
 
 	const after = await wall.boundingBox();
 	expect(
@@ -336,10 +327,12 @@ test('the wall in the corner grows and shrinks with the panel', async ({ page })
 	const panelAt = await box(panel);
 
 	const grip = await box(panel.locator('.corner.se'));
-	await page.mouse.move(grip.x + 8, grip.y + 8);
+	const held = { x: grip.x + 8, y: grip.y + 8 };
+	const smaller = { x: held.x - 320, y: held.y - 260 };
+	await page.mouse.move(held.x, held.y);
 	await page.mouse.down();
-	await page.mouse.move(grip.x + 8 - 320, grip.y + 8 - 260, { steps: 6 });
-	await page.mouse.move(grip.x + 8 + 320, grip.y + 8 + 260, { steps: 12 });
+	await carried(page, held, smaller);
+	await carried(page, smaller, { x: held.x + 320, y: held.y + 260 });
 	await page.mouse.up();
 
 	const grewTo = await box(panel);
@@ -352,9 +345,10 @@ test('the wall in the corner grows and shrinks with the panel', async ({ page })
 		.toBeGreaterThan(startedAt.height + 100);
 
 	const again = await box(panel.locator('.corner.se'));
-	await page.mouse.move(again.x + 8, again.y + 8);
+	const larger = { x: again.x + 8, y: again.y + 8 };
+	await page.mouse.move(larger.x, larger.y);
 	await page.mouse.down();
-	await page.mouse.move(again.x + 8 - 300, again.y + 8 - 240, { steps: 12 });
+	await carried(page, larger, { x: larger.x - 300, y: larger.y - 240 });
 	await page.mouse.up();
 
 	await expect
@@ -371,7 +365,7 @@ test('nothing on the wall wears the scrollbar of a box that should not scroll', 
 	await chooseLayout(page, 'Grid 1x3');
 	await expect(cells(page)).toHaveCount(3);
 	await cells(page).first().hover();
-	await settled(page);
+	await settled(page.locator('html'));
 
 	const scrollers = await page.evaluate(() => {
 		const found: string[] = [];
@@ -394,7 +388,7 @@ test('nothing on the wall wears the scrollbar of a box that should not scroll', 
 test('every control on a cell bar answers the pointer', async ({ page }) => {
 	await page.goto('/theater');
 	await cells(page).first().hover();
-	await settled(page);
+	await settled(page.locator('html'));
 
 	const swallowed = await page.evaluate(() => {
 		const bar = document.querySelector('.player-bar');
@@ -424,7 +418,7 @@ test('every control on a cell bar answers the pointer', async ({ page }) => {
 test('a cell bar is the player bar, at the player size', async ({ page }) => {
 	await page.goto('/theater');
 	await cells(page).first().hover();
-	await settled(page);
+	await settled(page.locator('html'));
 
 	const shape = await page.evaluate(() => {
 		const bar = document.querySelector('.player-bar')!;
@@ -462,7 +456,7 @@ test('portrait feeds reach the foot of a filled wall, and stop 8px above the bar
 	await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
 	await page.keyboard.press('b');
 	await expect(page.locator('.stage-bar')).toBeHidden();
-	await settled(page);
+	await settled(page.locator('html'));
 	await stopped(page, cells(page).first());
 
 	const bottoms = () =>
@@ -503,7 +497,7 @@ test('a cell is the shape of its own picture, so nothing is padded or cropped', 
 	await page.goto('/theater');
 	await expect(cells(page)).toHaveCount(2);
 	await expect(cells(page).first().locator('video, img')).toBeAttached();
-	await settled(page);
+	await settled(page.locator('html'));
 
 	const wanted = CLIP.width / CLIP.height;
 	const drawn = await page.evaluate(() =>
@@ -532,7 +526,7 @@ test('a bar on a narrow cell stays on that cell', async ({ page }) => {
 	await chooseLayout(page, 'Grid 1x3');
 	await expect(cells(page)).toHaveCount(3);
 	await cells(page).first().hover();
-	await settled(page);
+	await settled(page.locator('html'));
 
 	const escaped = await page.evaluate(() => {
 		const out: string[] = [];
@@ -562,7 +556,7 @@ test('a bar on a narrow cell stays on that cell', async ({ page }) => {
 test('a press lands on the cell even where its number sits', async ({ page }) => {
 	await page.goto('/theater');
 	await expect(cells(page)).toHaveCount(2);
-	await settled(page);
+	await settled(page.locator('html'));
 	await stopped(page, cells(page).nth(1));
 
 	const corner = await page.evaluate(() => {
@@ -708,11 +702,9 @@ test('the bar leads with the transport and keeps Shuffle in its drawer', async (
 	await page.goto('/theater');
 	await expect(cells(page)).toHaveCount(2);
 	await reachFor(page, 'bottom', page.locator('.stage-bar'));
-	const labels = await page
-		.locator('.stage-bar .row button')
-		.evaluateAll((buttons) =>
-			buttons.map((one) => one.getAttribute('aria-label') ?? one.textContent?.trim() ?? '')
-		);
+	const labels = await readAll(page.locator('.stage-bar .row button'), (buttons) =>
+		buttons.map((one) => one.getAttribute('aria-label') ?? one.textContent?.trim() ?? '')
+	);
 	expect(labels[0]).toMatch(/^(This is the first file|Previous)/);
 	expect(labels[1]).toMatch(/^(Play|Pause)/);
 	expect(labels).not.toContain('Shuffle');
@@ -727,15 +719,12 @@ test('a filled 1x1 Portrait cell rises as the bars leave and never dips first', 
 	await expect(cells(page)).toHaveCount(1);
 	await cells(page).first().click({ button: 'right' });
 	await page.getByRole('menuitem', { name: 'Shape' }).hover();
-	await page
-		.getByRole('menuitem', { name: /Portrait/ })
-		.first()
-		.click();
+	await page.getByRole('menuitem', { name: /Portrait/ }).click();
 
 	await page.keyboard.press('f');
 	await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
 	await reachFor(page, 'top', page.getByRole('combobox', { name: /^Choose layout( |$)/ }));
-	await settled(page);
+	await settled(page.locator('html'));
 	await stopped(page, cells(page).first());
 
 	const sampling = page.evaluate(
@@ -771,13 +760,10 @@ test('leaving full screen from a 1x1 Portrait cell, the cell moves one way only'
 	await expect(cells(page)).toHaveCount(1);
 	await cells(page).first().click({ button: 'right' });
 	await page.getByRole('menuitem', { name: 'Shape' }).hover();
-	await page
-		.getByRole('menuitem', { name: /Portrait/ })
-		.first()
-		.click();
+	await page.getByRole('menuitem', { name: /Portrait/ }).click();
 	await page.keyboard.press('f');
 	await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
-	await settled(page);
+	await settled(page.locator('html'));
 	await stopped(page, cells(page).first());
 
 	// quirk: A timer can run between two frames and read a place the browser never draws
@@ -841,10 +827,7 @@ test('a refused folder is asked for on the token, and a name beginning with a mi
 	await expect(page.locator('.value.struck', { hasText: '-cut' })).toHaveCount(0);
 
 	await page.locator('.column .value', { hasText: 'Raw Cuts' }).first().click();
-	await page
-		.getByRole('button', { name: /^folder:\s*Raw Cuts$/ })
-		.first()
-		.click();
+	await page.getByRole('button', { name: /^folder:\s*Raw Cuts$/ }).click();
 	await expect.poll(() => asked.some((q) => q.includes('-in:"Raw Cuts"'))).toBe(true);
 	expect(asked.some((q) => q.includes('in:"-Raw Cuts"'))).toBe(false);
 	await expect(page.locator('.value.struck', { hasText: 'Raw Cuts' })).toHaveCount(1);

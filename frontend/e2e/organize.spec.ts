@@ -1,6 +1,7 @@
 import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
+import { readAll } from './settled';
 
 function pile(over: Record<string, unknown>) {
 	return {
@@ -92,7 +93,7 @@ test('every card is one size and one shape, with one button saying Review', asyn
 	await page.goto('/organize');
 
 	await expect(cards(page)).toHaveCount(3);
-	const sizes = await cards(page).evaluateAll((all) =>
+	const sizes = await readAll(cards(page), (all) =>
 		all.map((one) => {
 			const box = one.getBoundingClientRect();
 			return [Math.round(box.width), Math.round(box.height)];

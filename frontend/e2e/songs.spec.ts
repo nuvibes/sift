@@ -24,7 +24,7 @@ test('the sidebar lists Music between Tags and Loops, and it opens the songs', a
 	expect(labels[music - 1]).toBe('Tags');
 	expect(labels[music + 1]).toBe('Loops');
 	await rail.getByRole('link', { name: 'Music', exact: true }).click();
-	await expect(page).toHaveURL(/\/songs$/);
+	await expect(page).toHaveURL(/\/songs(?:[?#]|$)/);
 	await expect(page.getByRole('heading', { name: 'Music', level: 1 })).toBeVisible();
 });
 
@@ -32,10 +32,10 @@ test('Add song makes one on the blank record form and lands on its page', async 
 	for (const name of [KEPT, TWIN, GONE]) {
 		await page.goto('/songs');
 		await page.getByRole('button', { name: 'Add song' }).click();
-		await expect(page).toHaveURL(/\/songs\/new$/);
+		await expect(page).toHaveURL(/\/songs\/new(?:[?#]|$)/);
 		await page.getByRole('textbox', { name: 'Name' }).fill(name);
-		await page.getByRole('button', { name: 'Save' }).first().click();
-		await expect(page).toHaveURL(/\/songs\/[0-9A-Z]{26}$/);
+		await page.getByRole('main').getByRole('button', { name: 'Save' }).first().click();
+		await expect(page).toHaveURL(/\/songs\/[0-9A-Z]{26}(?:[?#]|$)/);
 		await expect(page.getByRole('heading', { name })).toBeVisible();
 	}
 });
