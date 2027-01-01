@@ -261,9 +261,6 @@ def create_app() -> FastAPI:
     return app
 
 
-app = create_app()
-
-
 INSPECT_LIBRARY = "--inspect-library"
 BACK_UP_LIBRARY = "--back-up-library"
 ADOPT_LIBRARY = "--adopt-library"
@@ -434,7 +431,7 @@ def server_config(settings: Settings) -> Any:
     import uvicorn
 
     return uvicorn.Config(
-        app,
+        create_app(),
         host=settings.host,
         port=settings.port,
         access_log=False,

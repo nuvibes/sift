@@ -12,6 +12,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from fastapi import FastAPI
 
 from sift import main
 from sift.kernel import lanes, lifecycle, media, sampling, wiring
@@ -1076,7 +1077,7 @@ def test_the_server_is_handed_the_host_and_port_that_were_configured(
 
     main.main()
 
-    assert uvicorn.ran["target"] is main.app
+    assert isinstance(uvicorn.ran["target"], FastAPI)
     assert uvicorn.ran["host"] == settings.host
     assert uvicorn.ran["port"] == settings.port
     assert uvicorn.started == 1

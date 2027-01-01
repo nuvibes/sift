@@ -37,7 +37,7 @@ def hidden(routes: Iterable[tuple[str, frozenset[str]]]) -> list[str]:
 def test_no_route_hides_another() -> None:
     routes = [
         (path, frozenset(getattr(route, "methods", None) or ()))
-        for path, route in leaf_routes(sift.main.app.routes)
+        for path, route in leaf_routes(sift.main.create_app().routes)
         if path.startswith("/api")
     ]
     assert len(routes) > 500, "the routes were not read"
