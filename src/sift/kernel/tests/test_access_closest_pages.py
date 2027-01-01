@@ -10,6 +10,7 @@ from typing import Any, cast
 
 import pytest
 
+import sift.kernel.selections.schema  # noqa: F401 (a selection's pages are read)
 from sift.kernel.access import (
     RELEVANCE,
     AllOf,
