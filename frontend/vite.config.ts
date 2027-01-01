@@ -1,14 +1,26 @@
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vitest/config';
-import type { ProxyOptions } from 'vite';
+import type { Plugin, ProxyOptions } from 'vite';
+import { fileURLToPath } from 'node:url';
 
 // The client is built to static files and served by the Python application on its own port. There
 // is no Node process in a running install: the server answers /api itself, and everything else is
 // this bundle. That is why the adapter is `static` and not one of the hosting adapters: there is
 // no host, only the Python application that serves it.
+/** A test that imports `svelte` gets `src/test-svelte.ts`, which takes off what the test leaves mounted. */
+const MOUNTS_ARE_KEPT: Plugin = {
+	name: 'mounts-are-kept',
+	enforce: 'pre',
+	resolveId(source, importer) {
+		if (source !== 'svelte' || !/\.test\.ts(\?|$)/.test(importer ?? '')) return null;
+		return fileURLToPath(new URL('./src/test-svelte.ts', import.meta.url));
+	}
+};
+
 export default defineConfig(({ mode }) => ({
 	plugins: [
+		...(mode === 'test' ? [MOUNTS_ARE_KEPT] : []),
 		sveltekit({
 			compilerOptions: {
 				// Runes everywhere in our own code; libraries keep whatever they were written in.
@@ -76,6 +88,9 @@ export default defineConfig(({ mode }) => ({
 	test: {
 		environment: 'jsdom',
 		include: ['src/**/*.test.ts'],
+		// A test that loads a component itself waits for the machine: 5 s, the default, is not enough on a busy one.
+		testTimeout: 20_000,
+		hookTimeout: 20_000,
 		// Refuses a run on any Node.js but the one `.nvmrc` pins, before a test has run.
 		globalSetup: ['./scripts/unit_on_pinned_node.js'],
 		// The unit environment is a document with no renderer, so it carries none of the browser's

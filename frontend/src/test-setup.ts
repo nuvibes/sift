@@ -4,6 +4,8 @@
 
 import { afterAll, afterEach, vi } from 'vitest';
 
+import { clearThePage } from './test-svelte';
+
 /* `vi.waitFor` gives up after one second by default, which a loaded runner can spend before a
  * mocked answer is drawn. An "eventually" gets the time the tree's explicit waits already give; a
  * test whose claim is a length of time passes its own. */
@@ -153,15 +155,12 @@ export function refuseStrays(): void {
 
 globalThis.fetch = refuseTheNetwork as typeof fetch;
 
+/* What a test mounted and left on the page is taken off after it: its effects, timers and listeners
+ * would go on in every later test of the file. */
 afterEach(() => {
+	clearThePage();
 	refuseStrays();
 });
-
-/*
- * `mount()` without `unmount()` leaves the component's effects alive for the rest of the file, and
- * a later test fails on a count. Keep the instance and unmount it with `{ outro: false }` in
- * `afterEach` before removing the host.
- */
 
 /* Every timer a file starts is stopped once its last test has ended: one that lands after the
  * document is gone fails the run on a random file. */

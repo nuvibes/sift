@@ -4,8 +4,10 @@
  * reports nothing, and the run still passes. So the predicate is asked about a warning it must drop
  * and about three it must not, and the file it lives in is the file the whole suite loads.
  */
+import { mount } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
 
+import Listening from './listening.test.svelte';
 import {
 	NETWORK_REFUSED,
 	isLibraryTeardownDerivedRead,
@@ -123,5 +125,22 @@ describe('the timers a file leaves running', () => {
 		await new Promise((done) => setTimeout(done, 30));
 
 		expect(landed).not.toHaveBeenCalled();
+	});
+});
+
+describe('a component a test left on the page', () => {
+	const heard = vi.fn();
+
+	it('is drawn and listens in its own test', () => {
+		mount(Listening, { target: document.body, props: { heard } });
+		window.dispatchEvent(new Event('resize'));
+		expect(heard).toHaveBeenCalledTimes(1);
+		expect(document.body.textContent).toContain('listening');
+	});
+
+	it('is gone in the next', () => {
+		window.dispatchEvent(new Event('resize'));
+		expect(heard).toHaveBeenCalledTimes(1);
+		expect(document.body.textContent).not.toContain('listening');
 	});
 });
