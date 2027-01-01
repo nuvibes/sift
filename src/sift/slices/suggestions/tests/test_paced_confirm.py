@@ -11,6 +11,9 @@ from typing import Any
 
 import pytest
 
+import sift.slices.download.schema
+import sift.slices.faces.schema
+import sift.slices.watermarks.schema  # noqa: F401 (deleting a Site reads its tables)
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.db import Connection, Database
 from sift.slices.people.service import PeopleService
