@@ -27,7 +27,7 @@ from sift.kernel.subprocess import run as run_tool
 from sift.kernel.wiring import HARDWARE, part_of_app
 from sift.main import create_app
 from sift.slices import auth
-from sift.slices.auth.crypto import resolve_argon2_params
+from sift.slices.auth.crypto import Hasher, resolve_argon2_params
 from sift.testing import once_a_process, prepared_library
 from sift.testing.prepared_library import STARTS_EMPTY, make_library, registered_now
 from sift.wiring import lifespan
@@ -120,6 +120,16 @@ async def test_an_ordinary_process_asks_the_programs_once_and_a_real_start_every
     monkeypatch.setattr(prepared_library._STATE, "ordinary", False)
     await hardware._ask_the_programs(settings, (), cuda=False)
     assert asked.count("ffmpeg") == 2
+
+
+def test_an_ordinary_process_makes_one_decoy_and_a_real_start_its_own(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    params = resolve_argon2_params(None)
+    first = Hasher(params).dummy_hash()
+    assert Hasher(params).dummy_hash() == first
+    monkeypatch.setattr(prepared_library._STATE, "ordinary", False)
+    assert Hasher(params).dummy_hash() != first
 
 
 def test_only_a_first_ordinary_start_collects_everything_and_a_real_one_always_does(

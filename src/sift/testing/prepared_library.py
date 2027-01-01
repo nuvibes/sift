@@ -88,8 +88,12 @@ def prepared_library() -> PreparedLibrary | None:
     return _STATE.library
 
 
+def still_as_given(path: Path) -> bool:
+    return _STATE.given_at == path
+
+
 def just_given(path: Path) -> bool:
-    given, _STATE.given_at = _STATE.given_at == path, None
+    given, _STATE.given_at = still_as_given(path), None
     return given
 
 

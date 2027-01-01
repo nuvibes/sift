@@ -17,6 +17,7 @@ import pytest
 from sift.kernel import db_inline_reads, db_readers
 from sift.kernel.db import Connection, Database
 from sift.kernel.db_judged import statement_budget
+from sift.testing.prepared_library import still_as_given
 from sift.testing.prepared_steps import marked
 
 
@@ -85,8 +86,9 @@ async def _opened_as_wanted(self: Database, *, still_damaged: bool = False) -> N
     try:
         with pytest.MonkeyPatch.context() as patch:
             patch.setattr(self, "_open", writer_alone)
-            if beside:
+            if beside or still_as_given(self.path):
                 patch.setattr(self, "_keep_checking", checked_already)
+            if beside:
                 patch.setattr(self, "_decide_where_point_reads_run", no_inline_connection)
             await _connect(self, still_damaged=still_damaged)
     finally:
@@ -134,6 +136,13 @@ def _from_the_sweeper(database: Database) -> Connection | None:
     return sweeper
 
 
+def _from_the_readers(database: Database) -> Connection | None:
+    if database._read_pool.empty():
+        return None
+    database._opened -= 1
+    return database._read_pool.get_nowait()
+
+
 @functools.wraps(_borrow)
 async def _borrowed(self: Database) -> Connection:
     if self in STATE.open and not self._opened and self._readers:
@@ -152,7 +161,7 @@ async def _borrowed(self: Database) -> Connection:
 async def _swept(self: Database, what: str = "sweep") -> AsyncIterator[Connection]:
     async with self._opening:
         if self._sweeper is _LATER:
-            self._sweeper = await self._open()
+            self._sweeper = _from_the_readers(self) or await self._open()
     async with _sweep(self, what) as connection:
         yield connection
 

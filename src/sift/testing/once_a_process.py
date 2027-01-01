@@ -17,6 +17,7 @@ import pytest
 
 from sift.kernel import diagnostics, hardware
 from sift.kernel.config import Settings
+from sift.slices.auth.crypto import Argon2Params, Hasher
 
 Ordinary = Callable[[], bool]
 Answers = tuple[frozenset[str], list[hardware.Card]]
@@ -32,6 +33,7 @@ STATE = _State()
 _ask = hardware._ask_the_programs
 _set_aside = diagnostics.boot_set_aside
 _read = fastapi.dependencies.utils.get_typed_signature
+_decoy = Hasher.dummy_hash
 
 
 def _asked_once(ordinary: Ordinary) -> Callable[..., Any]:
@@ -87,9 +89,24 @@ def _read_once() -> Callable[..., inspect.Signature]:
     return read
 
 
+def _decoy_once(ordinary: Ordinary) -> Callable[[Hasher], str]:
+    made: dict[Argon2Params, str] = {}
+
+    @functools.wraps(_decoy)
+    def decoy(self: Hasher) -> str:
+        if not ordinary():
+            return _decoy(self)
+        if self.params not in made:
+            made[self.params] = _decoy(self)
+        return made[self.params]
+
+    return decoy
+
+
 def install(patch: pytest.MonkeyPatch, ordinary: Ordinary) -> None:
     from sift.wiring import lifespan
 
     patch.setattr(hardware, "_ask_the_programs", _asked_once(ordinary))
+    patch.setattr(Hasher, "dummy_hash", _decoy_once(ordinary))
     patch.setattr(lifespan, "boot_set_aside", _set_aside_once(ordinary))
     patch.setattr(fastapi.dependencies.utils, "get_typed_signature", _read_once())
