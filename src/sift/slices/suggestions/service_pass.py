@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import Iterator, Mapping, Sequence
 
 from sift.kernel.audience import EVERY_ADMIN
@@ -54,6 +55,7 @@ class PassMixin(FolderRuleMixin, FilenameRuleMixin):
         return changed
 
     async def _pass(self) -> tuple[int, bool]:
+        read_at = int(time.time())
         planned = await self.plan()
         folders = list(planned.folders)
         if not folders:
@@ -62,7 +64,9 @@ class PassMixin(FolderRuleMixin, FilenameRuleMixin):
         moved = list(planned.moved)
         if not moved:
             return 0, bool(numbered or filed or grouped)
-        changed, retired, cards = await self._consider_moved(folders, moved, planned.stamps)
+        changed, retired, cards = await self._consider_moved(
+            folders, moved, planned.stamps, read_at
+        )
         log.info(
             "suggestions.pass",
             folders=len(moved),
@@ -87,7 +91,11 @@ class PassMixin(FolderRuleMixin, FilenameRuleMixin):
         return numbered, filed, grouped
 
     async def _consider_moved(
-        self, folders: list[FolderNode], moved: list[FolderNode], stamps: Mapping[str, object]
+        self,
+        folders: list[FolderNode],
+        moved: list[FolderNode],
+        stamps: Mapping[str, object],
+        read_at: int,
     ) -> tuple[int, int, set[str]]:
         sites = await self._store.site_names()
         rejected = await self._store.rejected_names()
@@ -130,6 +138,7 @@ class PassMixin(FolderRuleMixin, FilenameRuleMixin):
         retired = await self._store.close_pass(
             retired=await self._unasked(folders, moved, folders_by_place, made, looking=looking),
             signatures=[(folder.id, _signature(folder, stamps.get(folder.id))) for folder in moved],
+            read_at=read_at,
         )
         return changed, retired, cards
 

@@ -72,6 +72,8 @@ _WRITE_SIGNATURES = (
     "scanned_at = excluded.scanned_at"
 )
 
+_LAST_READ = "SELECT scanned_at FROM folder_passes WHERE folder_id = ?"
+
 _INSERT_CLAIM = """
 INSERT INTO folder_claims
   (id, folder_id, kind, name_key, proposed, person_id, group_id, site, is_username,
@@ -278,13 +280,12 @@ class Store:
         return {str(row["folder_id"]): str(row["signature"]) for row in rows}
 
     async def close_pass(
-        self, *, retired: Sequence[str], signatures: Sequence[tuple[str, str]]
+        self, *, retired: Sequence[str], signatures: Sequence[tuple[str, str]], read_at: int
     ) -> int:
-        now = self._now()
         async with self._db.write() as connection:
             cursor = await connection.execute(_RETIRE_CLAIMS, (json.dumps(list(retired)),))
             await connection.execute(
-                _WRITE_SIGNATURES, (now, json.dumps([list(pair) for pair in signatures]))
+                _WRITE_SIGNATURES, (read_at, json.dumps([list(pair) for pair in signatures]))
             )
             return int(cursor.rowcount or 0)
 
@@ -364,6 +365,12 @@ class Store:
         self, connection: Connection, names_left_out: Sequence[tuple[str, str]]
     ) -> None:
         await connection.executemany(_LET_NAME_IN, names_left_out)
+
+    async def files_not_read_yet(self, folder_id: str) -> set[str]:
+        read = await self._db.fetch_one(_LAST_READ, (folder_id,))
+        return await self._tree.files_first_seen_in(
+            folder_id, since=0 if read is None else int(read["scanned_at"])
+        )
 
     async def names_left_out(self, folder_id: str) -> set[str]:
         rows = await self._db.fetch_all(_NAMES_LEFT_OUT, (folder_id,))

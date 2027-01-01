@@ -88,6 +88,8 @@ SELECT a.id AS id, a.original_filename AS name
    AND a.original_filename IS NOT NULL
 """
 
+_FIRST_SEEN_IN = "SELECT asset_id FROM asset_locations WHERE folder_id = ? AND first_seen_at >= ?"
+
 _FOLDER_PLACE = "SELECT root_id, rel_path FROM folders WHERE id = ?"
 
 _FOLDER_SAID = "SELECT rel_path, name FROM folders WHERE id = ?"
@@ -224,6 +226,10 @@ class TreeReads:
     async def files_in_on(self, connection: Connection, folder_id: str) -> list[tuple[str, str]]:
         rows = await (await connection.execute(_FILES_IN, (folder_id,))).fetchall()
         return [(str(row["id"]), str(row["name"])) for row in rows]
+
+    async def files_first_seen_in(self, folder_id: str, *, since: int) -> set[str]:
+        rows = await self._db.fetch_all(_FIRST_SEEN_IN, (folder_id, since))
+        return {str(row["asset_id"]) for row in rows}
 
     async def place_of(self, folder_id: str) -> tuple[str, str] | None:
         row = await self._db.fetch_one(_FOLDER_PLACE, (folder_id,))

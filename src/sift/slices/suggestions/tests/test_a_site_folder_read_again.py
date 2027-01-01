@@ -40,6 +40,10 @@ async def person_id_of(db: Database, name: str) -> str | None:
     return None if row is None else str(row["id"])
 
 
+async def an_hour_passes_since_the_files_came(db: Database) -> None:
+    await db.execute("UPDATE asset_locations SET first_seen_at = first_seen_at - 3600")
+
+
 async def take_off_by_hand(db: Database, asset_id: str, name: str) -> None:
     person_id = await person_id_of(db, name)
     assert person_id is not None
@@ -186,3 +190,32 @@ async def test_a_folder_read_again_with_nothing_new_says_nothing(
     await land("QMTV/a holiday.mp4")
 
     assert await said_by_sift(decisions) == []
+
+
+async def test_a_deleted_person_is_not_made_again_from_an_old_file(
+    land: Land, answer: Answer, temp_db: Database
+) -> None:
+    await land(JANE)
+    mary = await land(MARY)
+    await answer()
+    await an_hour_passes_since_the_files_came(temp_db)
+    await temp_db.execute("DELETE FROM people WHERE name = 'Mary Roe'")
+
+    await land("QMTV/QMTV - Delphine Ostrow - Show 37.mp4")
+
+    assert await person_id_of(temp_db, "Mary Roe") is None
+    assert await names_on(temp_db, mary) == set()
+
+
+async def test_a_renamed_person_is_not_doubled_by_an_old_file(
+    land: Land, answer: Answer, temp_db: Database
+) -> None:
+    await land(JANE)
+    mary = await land(MARY)
+    await answer()
+    await an_hour_passes_since_the_files_came(temp_db)
+    await temp_db.execute("UPDATE people SET name = 'Somebody Else' WHERE name = 'Mary Roe'")
+
+    await land("QMTV/QMTV - Delphine Ostrow - Show 37.mp4")
+
+    assert await names_on(temp_db, mary) == {"Somebody Else"}

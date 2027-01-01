@@ -110,6 +110,38 @@ def _one_known_in(filename: str, known: Sequence[KnownName]) -> tuple[str, str] 
 
 
 @dataclass(frozen=True, slots=True)
+class _PersonNamed:
+    id: str
+    name: str
+    made: bool = False
+
+
+async def _person_named_in(
+    connection: Connection,
+    filename: str,
+    known: Sequence[KnownName],
+    *,
+    unticked: Collection[str],
+    may_make: bool,
+) -> _PersonNamed | None:
+    name = person_in_filename(filename, after_prefix=True)
+    if not name:
+        recognized = _one_known_in(filename, known)
+        if recognized is None or fold(recognized[1]) in unticked:
+            return None
+        return _PersonNamed(*recognized)
+    if fold(name) in unticked:
+        return None
+    found = await people_named_on(connection, name)
+    if len(found) == 1:
+        return _PersonNamed(found[0], name)
+    if found or not may_make:
+        return None
+    person_id = await create_person_on(connection, name, made=by_sift(VIA_FILENAME))
+    return None if person_id is None else _PersonNamed(person_id, name, made=True)
+
+
+@dataclass(frozen=True, slots=True)
 class PassReads:
     rejected: set[str]
     answered: dict[str, set[str]]
@@ -212,6 +244,7 @@ class FolderRuleMixin(SuggestionBase):
         if own_id in reads.site_folders:
             files = await self._store.files_in(own_id)
             left_out = await self._store.names_left_out(own_id)
+            unread = await self._store.files_not_read_yet(own_id)
             kept_off = await self._taken_back_in(own_id, files, reads.refused)
             added: dict[str, list[str]] = {}
             named: dict[str, dict[str, str]] = {}
@@ -224,7 +257,12 @@ class FolderRuleMixin(SuggestionBase):
                 async with self._store.write() as connection:
                     began = time.monotonic()
                     landed, names, made = await self._name_by_filename(
-                        connection, page, unticked=left_out, kept_off=kept_off, source=AUTOMATIC
+                        connection,
+                        page,
+                        unticked=left_out,
+                        kept_off=kept_off,
+                        may_make_people=unread,
+                        source=AUTOMATIC,
                     )
                 pacer.held((time.monotonic() - began) * 1000)
                 await asyncio.sleep(pacer.pause)
@@ -631,6 +669,7 @@ class FolderRuleMixin(SuggestionBase):
         *,
         unticked: Collection[str],
         kept_off: Collection[tuple[str, str]] = (),
+        may_make_people: Collection[str] | None = None,
         source: str | None = None,
     ) -> tuple[list[tuple[str, str]], dict[str, dict[str, str]], list[str]]:
         attributed: list[tuple[str, str]] = []
@@ -639,39 +678,22 @@ class FolderRuleMixin(SuggestionBase):
         refused = await refused_people_on(connection, [asset_id for asset_id, _ in files])
         known = fold_known(await self._store.people_names_on(connection))
         for asset_id, filename in files:
-            name = person_in_filename(filename, after_prefix=True)
-            recognised = "" if name else _one_known_in(filename, known)
-            if recognised:
-                pair = (asset_id, recognised[0])
-                if fold(recognised[1]) in unticked or pair in refused or pair in kept_off:
-                    continue
-                written = await attribute_assets_recording_on(
-                    connection, asset_ids=[asset_id], person_id=recognised[0], source=source
-                )
-                attributed.extend((one, recognised[0]) for one in written)
-                named.setdefault(recognised[0], {})[fold(recognised[1])] = recognised[1]
-                continue
-            if not name or fold(name) in unticked:
-                continue
-            found = await people_named_on(connection, name)
-            if len(found) > 1:
-                continue
-            person_id = (
-                found[0]
-                if found
-                else await create_person_on(connection, name, made=by_sift(VIA_FILENAME))
+            may_make = may_make_people is None or asset_id in may_make_people
+            person = await _person_named_in(
+                connection, filename, known, unticked=unticked, may_make=may_make
             )
-            if person_id is None:  # pragma: no cover
+            if person is None:
                 continue
-            if not found:
-                invented.append(person_id)
-            if (asset_id, person_id) in refused or (asset_id, person_id) in kept_off:
+            if person.made:
+                invented.append(person.id)
+            pair = (asset_id, person.id)
+            if pair in refused or pair in kept_off:
                 continue
             written = await attribute_assets_recording_on(
-                connection, asset_ids=[asset_id], person_id=person_id, source=source
+                connection, asset_ids=[asset_id], person_id=person.id, source=source
             )
-            if not found and written:
-                await give_person_a_cover_on(connection, person_id=person_id, asset_id=written[0])
-            attributed.extend((one, person_id) for one in written)
-            named.setdefault(person_id, {})[fold(name)] = name
+            if person.made and written:
+                await give_person_a_cover_on(connection, person_id=person.id, asset_id=written[0])
+            attributed.extend((one, person.id) for one in written)
+            named.setdefault(person.id, {})[fold(person.name)] = person.name
         return attributed, named, invented
