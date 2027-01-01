@@ -13,7 +13,8 @@ import pytest
 from sift.kernel import foreground
 from sift.kernel.access import visibility_deferred, visibility_refill
 from sift.kernel.db import Database
-from sift.testing.fixture_library import FixtureLibrary, fixture_library
+from sift.testing.built_library import Built
+from sift.testing.fixture_library import FixtureLibrary
 
 Library = tuple[FixtureLibrary, Database]
 
@@ -34,8 +35,8 @@ _SHOWN = "SELECT COUNT(*) AS files FROM viewer_assets WHERE user_id = ?"
 
 
 @pytest.fixture
-async def library(tmp_path: Path) -> AsyncIterator[Library]:
-    lib = await fixture_library(FILES, 7, tmp_path / "library.sqlite3")
+async def library(tmp_path: Path, built_library: Built) -> AsyncIterator[Library]:
+    lib = await built_library(FILES, 7, tmp_path / "library.sqlite3")
     database = Database(lib.path, readers=2)
     await database.connect()
     try:

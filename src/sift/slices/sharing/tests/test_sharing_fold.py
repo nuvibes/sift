@@ -24,12 +24,15 @@ from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore
 from sift.kernel.db import Database
 from sift.slices.sharing import SharingService
-from sift.testing.fixture_library import FixtureLibrary, fixture_library
+from sift.testing.built_library import Built
+from sift.testing.fixture_library import FixtureLibrary
 
 
 @pytest.fixture
-async def library(tmp_path: Path) -> AsyncIterator[tuple[FixtureLibrary, Database, SharingService]]:
-    lib = await fixture_library(6_000, 7, tmp_path / "library.sqlite3")
+async def library(
+    tmp_path: Path, built_library: Built
+) -> AsyncIterator[tuple[FixtureLibrary, Database, SharingService]]:
+    lib = await built_library(6_000, 7, tmp_path / "library.sqlite3")
     database = Database(lib.path, readers=1)
     await database.connect()
     await database.initialize_schema()

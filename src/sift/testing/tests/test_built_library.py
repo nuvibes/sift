@@ -27,10 +27,10 @@ def builds(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
     made: list[Path] = []
 
     async def counted(
-        files: int, seed: int, into: Path, viewer_rows: float = 1.0
+        files: int, seed: int, into: Path, viewer_rows: float = 1.0, one_root: float = 0.0
     ) -> FixtureLibrary:
         made.append(into)
-        return await real(files, seed, into, viewer_rows)
+        return await real(files, seed, into, viewer_rows, one_root)
 
     monkeypatch.setattr(made_by, "fixture_library", counted)
     return made
@@ -93,7 +93,9 @@ async def test_a_build_that_fails_leaves_nothing_to_copy(
 ) -> None:
     real = made_by.fixture_library
 
-    async def half(files: int, seed: int, into: Path, viewer_rows: float = 1.0) -> FixtureLibrary:
+    async def half(
+        files: int, seed: int, into: Path, viewer_rows: float = 1.0, one_root: float = 0.0
+    ) -> FixtureLibrary:
         into.write_bytes(b"half a library")
         raise RuntimeError("the build stopped")
 
@@ -117,14 +119,16 @@ async def test_two_builds_at_once_leave_one_whole_file(
     others: list[FixtureLibrary] = []
 
     async def overtaken(
-        files: int, seed: int, into: Path, viewer_rows: float = 1.0
+        files: int, seed: int, into: Path, viewer_rows: float = 1.0, one_root: float = 0.0
     ) -> FixtureLibrary:
         if not others:
-            others.append(await real(files, seed, tmp_path / "other.sqlite3", viewer_rows))
-            name = bl.kept_as(files, seed, viewer_rows)
+            others.append(
+                await real(files, seed, tmp_path / "other.sqlite3", viewer_rows, one_root)
+            )
+            name = bl.kept_as(files, seed, viewer_rows, one_root)
             (kept / f"{name}.json").write_text(bl._said(others[0]), encoding="utf-8")
             (tmp_path / "other.sqlite3").replace(kept / f"{name}.sqlite3")
-        return await real(files, seed, into, viewer_rows)
+        return await real(files, seed, into, viewer_rows, one_root)
 
     monkeypatch.setattr(made_by, "fixture_library", overtaken)
     lib = await bl.copy_of_built(kept, FILES, 7, tmp_path / "library.sqlite3")

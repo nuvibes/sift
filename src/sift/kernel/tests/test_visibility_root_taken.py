@@ -26,7 +26,7 @@ from sift.kernel.db import Database
 from sift.kernel.db_writer import PagePacer
 from sift.kernel.ids import new_id
 from sift.kernel.ledger import Actor
-from sift.testing.fixture_library import fixture_library
+from sift.testing.built_library import Built
 from sift.testing.fixtures import Actors, World, create_user, hide
 from sift.testing.library import hidden_row
 
@@ -97,8 +97,8 @@ class Coast(NamedTuple):
         return [await self.rows(sql) for sql in _KEPT]
 
 
-async def _coast(where: Path) -> Coast:
-    lib = await fixture_library(900, 2, where / "library.sqlite3")
+async def _coast(where: Path, built_library: Built) -> Coast:
+    lib = await built_library(900, 2, where / "library.sqlite3")
     database = Database(lib.path, readers=1)
     await database.connect()
     await database.initialize_schema()
@@ -146,12 +146,14 @@ async def _coast(where: Path) -> Coast:
 
 
 @pytest.fixture
-async def coast(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Coast]:
+async def coast(
+    tmp_path: Path, built_library: Built, monkeypatch: pytest.MonkeyPatch
+) -> AsyncIterator[Coast]:
     # Small pages of one size, so a removal of this few files is many of them.
     monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
     monkeypatch.setattr(visibility_withdrawing, "FIRST_PAIRS", 400)
     monkeypatch.setattr(PagePacer, "held", lambda _self, _ms: None)
-    made = await _coast(tmp_path)
+    made = await _coast(tmp_path, built_library)
     yield made
     await made.db.close()
 
@@ -178,11 +180,11 @@ def _after_each_write(
 
 
 async def test_a_removal_in_pages_leaves_what_the_delete_alone_leaves(
-    coast: Coast, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    coast: Coast, tmp_path: Path, built_library: Built, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Everybody's rows, whose Hidden each file was in, what holds it now, and every count; and no
     write on the way shows anybody a file they were not shown before."""
-    beside = await _coast(tmp_path / "beside")
+    beside = await _coast(tmp_path / "beside", built_library)
     await beside.held_kept()
     await beside.db.execute("DELETE FROM library_roots WHERE id = ?", (beside.root,))
 

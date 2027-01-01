@@ -31,7 +31,8 @@ from sift.kernel.tests.test_visibility_moved_recorded import (
     _nothing_left,
     _rows_wrong,
 )
-from sift.testing.fixture_library import FixtureLibrary, fixture_library
+from sift.testing.built_library import Built
+from sift.testing.fixture_library import FixtureLibrary
 
 _MOVE_PERSON = "UPDATE people SET country = ? WHERE id = ?"
 _PAGE = 150
@@ -231,9 +232,11 @@ async def _planted(connection: Connection, ids: dict[str, str]) -> None:
 
 
 @pytest.fixture
-async def tree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Tree]:
+async def tree(
+    tmp_path: Path, built_library: Built, monkeypatch: pytest.MonkeyPatch
+) -> AsyncIterator[Tree]:
     monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
-    lib = await fixture_library(900, 11, tmp_path / "library.sqlite3")
+    lib = await built_library(900, 11, tmp_path / "library.sqlite3")
     database = Database(lib.path, readers=1)
     await database.connect()
     await database.initialize_schema()

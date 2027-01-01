@@ -16,6 +16,7 @@ from sift.kernel.access import visibility, visibility_verdict
 from sift.kernel.db import Connection, Database
 from sift.kernel.ids import new_id
 from sift.kernel.sql_splice import splice
+from sift.testing.built_library import Built
 from sift.testing.fixture_library import FixtureLibrary, fixture_library
 
 # The bits alone over every file for one user: the part of the verdict that reads the grants.
@@ -69,12 +70,14 @@ def _grants_unmeasured(path: Path) -> None:
         connection.close()
 
 
-async def _library(tmp_path: Path) -> FixtureLibrary:
-    return await fixture_library(2_000, 3, tmp_path / "library.sqlite3")
+async def _library(tmp_path: Path, built_library: Built) -> FixtureLibrary:
+    return await built_library(2_000, 3, tmp_path / "library.sqlite3")
 
 
-async def test_a_pair_costs_the_same_however_many_grants_its_user_holds(tmp_path: Path) -> None:
-    lib = await _library(tmp_path)
+async def test_a_pair_costs_the_same_however_many_grants_its_user_holds(
+    tmp_path: Path, built_library: Built
+) -> None:
+    lib = await _library(tmp_path, built_library)
     few, many = lib.guests[0], lib.guests[-1]
     assert few != many
     connection = sqlite3.connect(lib.path)
@@ -94,8 +97,9 @@ async def test_a_pair_costs_the_same_however_many_grants_its_user_holds(tmp_path
 
 async def test_the_verdict_seeks_the_grants_by_thing_under_real_statistics(
     tmp_path: Path,
+    built_library: Built,
 ) -> None:
-    lib = await _library(tmp_path)
+    lib = await _library(tmp_path, built_library)
     guest = lib.guests[-1]
     _grant_things(lib.path, guest, 40)
     for measured in (True, False):
@@ -254,8 +258,9 @@ def _hide_sites(path: Path, users: Sequence[str], how_many: int, *, counted: boo
 
 async def test_a_file_is_decided_at_one_cost_however_many_sites_its_user_hides(
     tmp_path: Path,
+    built_library: Built,
 ) -> None:
-    lib = await _library(tmp_path)
+    lib = await _library(tmp_path, built_library)
     user = lib.guests[-1]
     _hide_sites(lib.path, lib.guests[-4:], 8, counted=True)
     few = _decided(lib.path, user)

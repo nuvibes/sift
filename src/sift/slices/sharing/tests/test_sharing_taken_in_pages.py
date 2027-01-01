@@ -120,7 +120,7 @@ async def taking(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, built_library: Built
 ) -> AsyncIterator[Taking]:
     monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
-    lib = await built_library(24_000, 7, tmp_path / "library.sqlite3")
+    lib = await built_library(7_000, 7, tmp_path / "library.sqlite3", one_root=0.75)
     database = Database(lib.path, readers=1)
     await database.connect()
     await database.initialize_schema()

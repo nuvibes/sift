@@ -19,7 +19,8 @@ from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
-from sift.testing.fixture_library import FixtureLibrary, fixture_library
+from sift.testing.built_library import Built
+from sift.testing.fixture_library import FixtureLibrary
 from sift.testing.library import hidden_row
 
 Library = tuple[FixtureLibrary, Database, Repository, str]
@@ -42,9 +43,11 @@ _DELETING = (
 
 
 @pytest.fixture
-async def library(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Library]:
+async def library(
+    tmp_path: Path, built_library: Built, monkeypatch: pytest.MonkeyPatch
+) -> AsyncIterator[Library]:
     monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
-    lib = await fixture_library(12_000, 7, tmp_path / "library.sqlite3")
+    lib = await built_library(7_000, 7, tmp_path / "library.sqlite3", one_root=0.75)
     database = Database(lib.path, readers=2)
     await database.connect()
     try:

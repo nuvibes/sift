@@ -437,7 +437,7 @@ async def test_a_filing_on_both_sides_of_a_refill_ends_exact(
     page reached are given a tag somebody is shared, kept from or hides, and some taken back:
     once the pages are through, every answer and count is a fresh one."""
     monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
-    lib = await built_library(24_000, 7, tmp_path / "library.sqlite3")
+    lib = await built_library(7_000, 7, tmp_path / "library.sqlite3", one_root=0.75)
     database = Database(lib.path, readers=1)
     await database.connect()
     try:
@@ -677,10 +677,10 @@ _NEW_GUEST = (
 )
 
 
-async def _steps(tmp_path: Path, how: str) -> tuple[int, int]:
+async def _steps(tmp_path: Path, built_library: Built, how: str) -> tuple[int, int]:
     """The steps of one write giving a new tag to 50 files, and of one taking it off them."""
     heard: list[StatementRun] = []
-    lib = await fixture_library(900, 3, tmp_path / f"{how}.sqlite3")
+    lib = await built_library(900, 3, tmp_path / f"{how}.sqlite3")
     statement_budget().heard = heard
     database = Database(lib.path, readers=1)
     try:
@@ -716,16 +716,19 @@ async def _steps(tmp_path: Path, how: str) -> tuple[int, int]:
 
 
 async def test_a_filing_under_a_granted_or_hidden_tag_costs_near_a_plain_one(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, built_library: Built, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The write reads the counts over the tags alone, whatever the tag: one somebody is kept
     from or hides costs deciding its files' answers once on top, not every count of each file."""
     monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
     # Counted in the write itself, as a small one is.
     monkeypatch.setattr(visibility_settled, "LEFT_FROM", 1_000)
-    plain, every = await _steps(tmp_path, "plain"), await _steps(tmp_path, "username")
+    plain, every = (
+        await _steps(tmp_path, built_library, "plain"),
+        await _steps(tmp_path, built_library, "username"),
+    )
     for how in ("restrict", "hidden"):
-        filed, unfiled = await _steps(tmp_path, how)
+        filed, unfiled = await _steps(tmp_path, built_library, how)
         assert filed < plain[0] * _MOST_OVER_PLAIN, (how, filed, plain)
         assert unfiled < plain[1] * _MOST_OVER_PLAIN, (how, unfiled, plain)
         assert filed < every[0] * _MOST_OF_EVERY_COUNT, (how, filed, every)

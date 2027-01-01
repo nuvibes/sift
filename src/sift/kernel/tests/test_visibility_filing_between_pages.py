@@ -13,7 +13,8 @@ import pytest
 from sift.kernel.access import visibility, visibility_refill
 from sift.kernel.db import Database
 from sift.testing import counts_read
-from sift.testing.fixture_library import FixtureLibrary, fixture_library
+from sift.testing.built_library import Built
+from sift.testing.fixture_library import FixtureLibrary
 from sift.testing.fixtures import hide
 
 Library = tuple[FixtureLibrary, Database]
@@ -47,9 +48,11 @@ _UNFILE = "DELETE FROM asset_tags WHERE asset_id = ? AND tag_id = ?"
 
 
 @pytest.fixture
-async def library(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Library]:
+async def library(
+    tmp_path: Path, built_library: Built, monkeypatch: pytest.MonkeyPatch
+) -> AsyncIterator[Library]:
     monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
-    lib = await fixture_library(12_000, 7, tmp_path / "library.sqlite3")
+    lib = await built_library(7_000, 7, tmp_path / "library.sqlite3", one_root=0.75)
     database = Database(lib.path, readers=1)
     await database.connect()
     try:
@@ -103,7 +106,8 @@ async def test_a_filing_on_both_sides_of_the_page_reached_shows_each_file_to_who
     library: Library, behind: str
 ) -> None:
     lib, database = library
-    guest = lib.guests[0]
+    # The one guest the large folder is not shared with.
+    guest = lib.guests[-1]
     at = await (_half_owed if behind == "owed" else _half_refilled)(lib, database)
     theirs_of = {"guest": guest, "admin": lib.admin}
     theirs = [str(row["id"]) for row in await database.fetch_all(_NOT_THE_GUESTS, theirs_of)]

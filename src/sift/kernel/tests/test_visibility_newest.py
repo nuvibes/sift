@@ -27,6 +27,7 @@ from sift.kernel.access import visibility_newest as vn
 from sift.kernel.access.repository.folders import _NEWEST_FILE, _NEWEST_UNDER
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
+from sift.testing.built_library import Built
 from sift.testing.fixture_library import FixtureLibrary, fixture_library
 from sift.testing.library import hidden_row
 from sift.testing.steps import Counted
@@ -53,8 +54,8 @@ def pages_by_hand(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture
-async def library(tmp_path: Path) -> AsyncIterator[Library]:
-    lib = await fixture_library(400, 7, tmp_path / "library.sqlite3")
+async def library(tmp_path: Path, built_library: Built) -> AsyncIterator[Library]:
+    lib = await built_library(400, 7, tmp_path / "library.sqlite3")
     database = Database(lib.path, readers=1)
     await database.connect()
     await database.initialize_schema()
@@ -254,12 +255,12 @@ async def _answered(database: Database, user: str) -> set[str]:
 @pytest.mark.parametrize("left_from", [1_000, 250], ids=["counted", "left to the pages"])
 @pytest.mark.parametrize("lose", [_hide_each, _keep_each])
 async def test_no_folder_answers_with_a_file_just_lost(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, lose: Any, left_from: int
+    tmp_path: Path, built_library: Built, monkeypatch: pytest.MonkeyPatch, lose: Any, left_from: int
 ) -> None:
     """Files hidden or kept from two users in one write of many: before any page no read answers
     one, though a kept row names it; counted in the write, none does."""
     monkeypatch.setattr(visibility_settled, "LEFT_FROM", left_from)
-    lib = await fixture_library(6_000, 7, tmp_path / "library.sqlite3")
+    lib = await built_library(6_000, 7, tmp_path / "library.sqlite3")
     database = await _opened(lib.path)
     # Nothing is kept from an admin, so theirs are only ever hidden.
     users = (lib.admin if lose is _hide_each else lib.guests[0], lib.guests[-1])
@@ -314,11 +315,11 @@ async def test_no_folder_answers_with_a_file_just_lost(
 
 @pytest.mark.parametrize("press", ["hide", "take back"])
 async def test_no_folder_answers_with_a_file_of_a_library_folder_just_lost(
-    tmp_path: Path, press: str
+    tmp_path: Path, built_library: Built, press: str
 ) -> None:
     """A whole library folder hidden, or its share taken back: the user's counts are kept, and each
     folder's newest file is walked for where the row still names one just lost."""
-    lib = await fixture_library(6_000, 7, tmp_path / "library.sqlite3")
+    lib = await built_library(6_000, 7, tmp_path / "library.sqlite3")
     database = await _opened(lib.path)
     user = lib.guests[-1]
     root = await database.fetch_one(

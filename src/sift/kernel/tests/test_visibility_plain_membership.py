@@ -15,6 +15,7 @@ import pytest
 from sift.kernel.access import visibility, visibility_refill, visibility_settled
 from sift.kernel.db import Database, StatementRun, statement_budget
 from sift.kernel.ids import new_id
+from sift.testing.built_library import Built
 from sift.testing.fixture_library import FixtureLibrary, fixture_library
 from sift.testing.library import hidden_row
 
@@ -48,9 +49,11 @@ Library = tuple[FixtureLibrary, Database]
 
 
 @pytest.fixture
-async def library(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Library]:
+async def library(
+    tmp_path: Path, built_library: Built, monkeypatch: pytest.MonkeyPatch
+) -> AsyncIterator[Library]:
     monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
-    lib = await fixture_library(900, 3, tmp_path / "library.sqlite3")
+    lib = await built_library(900, 3, tmp_path / "library.sqlite3")
     database = Database(lib.path, readers=1)
     await database.connect()
     await database.initialize_schema()

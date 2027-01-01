@@ -230,7 +230,7 @@ async def many(
     )
     path = tmp_path / "library.sqlite3"
     if made.fields is None:
-        lib = await built_library(6_000, 7, path)
+        lib = await built_library(_FILES + 100, 7, path)
         made.fields = {"admin": lib.admin, **await _things(path)}
         shutil.copy(path, made.path)
     else:

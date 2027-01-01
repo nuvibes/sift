@@ -50,8 +50,8 @@ async def library(
 ) -> AsyncIterator[Library]:
     """A library past the size from which a press of many files defers, the pages driven here."""
     monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
-    # Its largest root holds a quarter of it, which has to be past `DEFER_FROM`.
-    lib = await built_library(17_000, 7, tmp_path / "library.sqlite3")
+    # About 4,250 files in one folder: added up in batches, and some left for the fold.
+    lib = await built_library(7_000, 7, tmp_path / "library.sqlite3", one_root=0.6)
     database = Database(lib.path, readers=1)
     await database.connect()
     await database.initialize_schema()

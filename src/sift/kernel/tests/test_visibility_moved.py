@@ -9,7 +9,8 @@ from pathlib import Path
 from sift.kernel.access import visibility, visibility_settled
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
-from sift.testing.fixture_library import FixtureLibrary, fixture_library
+from sift.testing.built_library import Built
+from sift.testing.fixture_library import FixtureLibrary
 from sift.testing.fixtures import Actors, World
 from sift.testing.library import hidden_row
 
@@ -78,10 +79,12 @@ async def test_a_write_that_touches_nothing_moves_nothing(temp_db: Database, wor
     assert await _folds(temp_db) == 0
 
 
-async def _library(tmp_path: Path) -> tuple[FixtureLibrary, Database, str, str]:
+async def _library(
+    tmp_path: Path, built_library: Built
+) -> tuple[FixtureLibrary, Database, str, str]:
     """A library with a root one guest does not see, of more files than a share counts in its
     press: the guest and the root."""
-    lib = await fixture_library(6_000, 7, tmp_path / "library.sqlite3")
+    lib = await built_library(6_000, 7, tmp_path / "library.sqlite3")
     database = Database(lib.path, readers=1)
     await database.connect()
     await database.initialize_schema()
@@ -104,8 +107,10 @@ async def _share(database: Database, root: str, guest: str) -> None:
     )
 
 
-async def test_a_large_share_owes_its_counts_and_they_follow_exactly(tmp_path: Path) -> None:
-    lib, database, guest, root = await _library(tmp_path)
+async def test_a_large_share_owes_its_counts_and_they_follow_exactly(
+    tmp_path: Path, built_library: Built
+) -> None:
+    lib, database, guest, root = await _library(tmp_path, built_library)
     try:
         await _share(database, root, guest)
         owed = await _owed(database)
@@ -142,8 +147,10 @@ async def test_a_large_share_owes_its_counts_and_they_follow_exactly(tmp_path: P
         await database.close()
 
 
-async def test_a_share_taken_back_before_its_fold_moves_nothing(tmp_path: Path) -> None:
-    _lib, database, guest, root = await _library(tmp_path)
+async def test_a_share_taken_back_before_its_fold_moves_nothing(
+    tmp_path: Path, built_library: Built
+) -> None:
+    _lib, database, guest, root = await _library(tmp_path, built_library)
     try:
         before = await database.fetch_all(
             "SELECT * FROM viewer_entity_counts WHERE user_id = ? ORDER BY kind, object_id",

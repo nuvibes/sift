@@ -16,7 +16,8 @@ from sift.kernel.access.history_held import _HIDDEN_ASSETS, _file_held, files_to
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.sql_splice import splice
-from sift.testing.fixture_library import FixtureLibrary, fixture_library
+from sift.testing.built_library import Built
+from sift.testing.fixture_library import FixtureLibrary
 from sift.testing.fixtures import hide
 from sift.testing.steps import Counted
 
@@ -47,10 +48,12 @@ Library = tuple[FixtureLibrary, Database]
 
 
 @pytest.fixture
-async def library(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Library]:
+async def library(
+    tmp_path: Path, built_library: Built, monkeypatch: pytest.MonkeyPatch
+) -> AsyncIterator[Library]:
     """More files than a new admin is decided for in their press; the pages run here."""
     monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
-    lib = await fixture_library(4_500, 7, tmp_path / "library.sqlite3")
+    lib = await built_library(4_500, 7, tmp_path / "library.sqlite3")
     database = Database(lib.path, readers=1)
     await database.connect()
     await database.initialize_schema()
@@ -182,8 +185,10 @@ async def _steps(lib: FixtureLibrary, *, filing: bool) -> int:
 
 
 @pytest.mark.parametrize("filing", [False, True])
-async def test_its_cost_is_not_the_library_s(tmp_path: Path, filing: bool) -> None:
-    small = await fixture_library(1_000, 7, tmp_path / "small.sqlite3")
-    large = await fixture_library(4_000, 7, tmp_path / "large.sqlite3")
+async def test_its_cost_is_not_the_library_s(
+    tmp_path: Path, built_library: Built, filing: bool
+) -> None:
+    small = await built_library(1_000, 7, tmp_path / "small.sqlite3")
+    large = await built_library(4_000, 7, tmp_path / "large.sqlite3")
     few, many = await _steps(small, filing=filing), await _steps(large, filing=filing)
     assert many <= few * 1.1, f"{few} steps among 1,000 files, {many} among 4,000"

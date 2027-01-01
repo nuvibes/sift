@@ -32,16 +32,21 @@ KEPT = "built-libraries"
 
 class Built(Protocol):
     async def __call__(
-        self, files: int, seed: int, into: Path, viewer_rows: float = 1.0
+        self,
+        files: int,
+        seed: int,
+        into: Path,
+        viewer_rows: float = 1.0,
+        one_root: float = 0.0,
     ) -> FixtureLibrary: ...
 
 
-def kept_as(files: int, seed: int, viewer_rows: float = 1.0) -> str:
+def kept_as(files: int, seed: int, viewer_rows: float = 1.0, one_root: float = 0.0) -> str:
     """The name a build is kept under: what it was asked for, and the text of what builds it."""
     from sift.testing import fixture_library as made
 
     by = hashlib.sha256(Path(made.__file__).read_bytes()).hexdigest()[:12]
-    return f"{files}-{seed}-{viewer_rows}-{by}"
+    return f"{files}-{seed}-{viewer_rows}-{one_root}-{by}"
 
 
 def _put(own: Path, kept: Path) -> None:
@@ -87,24 +92,30 @@ def _drop(own: Path) -> None:
 
 
 def _copy(file: Path, facts: Path, into: Path) -> FixtureLibrary:
+    into.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(file, into)
     return _read(facts.read_text(encoding="utf-8"), into)
 
 
 async def copy_of_built(
-    kept: Path, files: int, seed: int, into: Path, viewer_rows: float = 1.0
+    kept: Path,
+    files: int,
+    seed: int,
+    into: Path,
+    viewer_rows: float = 1.0,
+    one_root: float = 0.0,
 ) -> FixtureLibrary:
     """A library of `files` files at `into`, the caller's own to write to: a copy of the one kept
     in `kept`, built now if none is. Built by the code as imported: a test that changes what a
     build makes calls `fixture_library` itself."""
     from sift.testing import fixture_library as made
 
-    name = await asyncio.to_thread(kept_as, files, seed, viewer_rows)
+    name = await asyncio.to_thread(kept_as, files, seed, viewer_rows, one_root)
     file, facts = kept / f"{name}.sqlite3", kept / f"{name}.json"
     if not await asyncio.to_thread(file.exists):
         own = kept / f"{name}.{uuid.uuid4().hex}"
         try:
-            lib = await made.fixture_library(files, seed, own, viewer_rows)
+            lib = await made.fixture_library(files, seed, own, viewer_rows, one_root)
             await asyncio.to_thread(_keep, lib, own, file, facts)
         except BaseException:
             await asyncio.to_thread(_drop, own)
@@ -127,7 +138,9 @@ def built_library(
     """`await built_library(files, seed, into)`: `fixture_library`, built once a run."""
     kept = kept_folder(request.config, tmp_path_factory.getbasetemp())
 
-    async def built(files: int, seed: int, into: Path, viewer_rows: float = 1.0) -> FixtureLibrary:
-        return await copy_of_built(kept, files, seed, into, viewer_rows)
+    async def built(
+        files: int, seed: int, into: Path, viewer_rows: float = 1.0, one_root: float = 0.0
+    ) -> FixtureLibrary:
+        return await copy_of_built(kept, files, seed, into, viewer_rows, one_root)
 
     return built

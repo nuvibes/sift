@@ -76,6 +76,8 @@ SONGS = 99
 GUESTS = 5
 #: What each guest is shared, as a share of the library's files.
 GUEST_SHARE = 0.2
+#: The library folder that holds `one_root` of the files: every guest but the last is shared it.
+ONE_ROOT = 3
 
 #: Every row is dated from this moment, so the same seed gives the same rows.
 EPOCH = 1_700_000_000
@@ -210,6 +212,8 @@ class _Build:
     #: How many times the usual rows of the signed-in users' own the library carries: the admin's
     #: hearts, views and ratings, and the share of the files each guest is shown.
     viewer_rows: float = 1.0
+    #: The share of the files in one library folder; 0 deals them over all of them alike.
+    one_root: float = 0.0
 
     def catalog(self, table: str, count: int, word: str) -> list[str]:
         ids = [self.new() for _ in range(count)]
@@ -266,12 +270,14 @@ class _Files:
     asset_people: list[tuple[str, str]]
 
 
-def _plan(files: int, seed: int, viewer_rows: float = 1.0) -> tuple[_Rows, dict[str, Any]]:
+def _plan(
+    files: int, seed: int, viewer_rows: float = 1.0, one_root: float = 0.0
+) -> tuple[_Rows, dict[str, Any]]:
     """Every row of the library, decided before anything is written."""
     rng = random.Random(seed)  # noqa: S311 (reproducible, not secret)
     new = _Ids(rng)
     names = _cast()
-    build = _Build(files, rng, new, _Rows([]), _embeddings(rng), viewer_rows)
+    build = _Build(files, rng, new, _Rows([]), _embeddings(rng), viewer_rows, one_root)
     tree = _folders(build)
     catalogs = _catalogs(build, names)
     made = _files(build, seed, tree, catalogs)
@@ -320,7 +326,12 @@ def _folders(build: _Build) -> _Tree:
         folders,
     )
     # Files per folder: median a third of the mean, the largest about ten times the median.
-    pick = _Weighted(rng, _lognormal(rng, folder_count, 1.3))
+    weights = _lognormal(rng, folder_count, 1.3)
+    if build.one_root:
+        held = sum(weights[ONE_ROOT::ROOTS])
+        more = build.one_root / (1 - build.one_root) * (sum(weights) - held) / held
+        weights[ONE_ROOT::ROOTS] = [weight * more for weight in weights[ONE_ROOT::ROOTS]]
+    pick = _Weighted(rng, weights)
     return _Tree(admin, guests, roots, folders, by_root, paths, pick)
 
 
@@ -709,13 +720,14 @@ def _shared_folder(folders: list[_Folder], locations: list[tuple[Any, ...]]) -> 
 
 
 async def fixture_library(
-    files: int, seed: int, into: Path, viewer_rows: float = 1.0
+    files: int, seed: int, into: Path, viewer_rows: float = 1.0, one_root: float = 0.0
 ) -> FixtureLibrary:
     """Build a library of `files` files at `into` (a database file): the schema by its own
     migrations, every row by the plan above, the stored answers by the backfill. `viewer_rows`
-    multiplies the users' own rows alone (`_Build.viewer_rows`)."""
+    multiplies the users' own rows alone, and `one_root` is the share of the files in one library
+    folder: a few thousand files then hold a folder past the size a press of many files defers at."""
     started = time.perf_counter()
-    rows, ids = await asyncio.to_thread(_plan, files, seed, viewer_rows)
+    rows, ids = await asyncio.to_thread(_plan, files, seed, viewer_rows, one_root)
     database = Database(into, readers=1)
     await database.connect()
     try:

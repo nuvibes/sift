@@ -22,7 +22,8 @@ from sift.kernel.db import Database
 from sift.kernel.db_writer import PagePacer
 from sift.kernel.ids import new_id
 from sift.kernel.tests.test_visibility_refill import _over
-from sift.testing.fixture_library import FixtureLibrary, fixture_library
+from sift.testing.built_library import Built
+from sift.testing.fixture_library import FixtureLibrary
 from sift.testing.fixtures import World
 
 _GRANT = (
@@ -39,10 +40,12 @@ Library = tuple[FixtureLibrary, Database]
 
 
 @pytest.fixture
-async def library(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Library]:
+async def library(
+    tmp_path: Path, built_library: Built, monkeypatch: pytest.MonkeyPatch
+) -> AsyncIterator[Library]:
     """A library with a move of more pairs than a write counts, the pages driven here."""
     monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
-    lib = await fixture_library(2_400, 11, tmp_path / "library.sqlite3")
+    lib = await built_library(2_400, 11, tmp_path / "library.sqlite3")
     database = Database(lib.path, readers=1)
     await database.connect()
     await database.initialize_schema()

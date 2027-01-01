@@ -224,7 +224,8 @@ async def test_a_panel_is_exact_while_a_guest_is_owed_a_loss(
     lib, database, root = owed_library
     settings = Settings(data_dir=tmp_path / "data", cache_dir=tmp_path / "cache")
     access = Repository(database, ContentStore(database, settings))
-    guest = Viewer(id=lib.guests[0], role=Role.GUEST)
+    # The one guest it is not shared with already.
+    guest = Viewer(id=lib.guests[-1], role=Role.GUEST)
     facets = ("orientation", "photo_sets", "songs", "enriched", "created", "fav", "usernames")
     # Fewer than half are of any one kind here: two together leave the third out.
     asked = (Where("media_type", ("image", "video")), *_NONE_OF[:2])
