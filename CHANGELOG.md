@@ -100,7 +100,7 @@ is published.
 
 **History and wording**
 
-- `317cee25b` **History now shows the current names of things.** If something was deleted, History
+- `9e1e437e7` **History now shows the current names of things.** If something was deleted, History
   shows its last name. The entries for a rename or a merge keep the names from that time.
 - `several commits` **Pages, settings and messages are now in plainer sentences.** Names such as
   Person, Tag and Song always start with a capital letter. When Sift doesn't know the time left yet,
@@ -108,9 +108,9 @@ is published.
 
 **Faces and Smart Search**
 
-- `f3e2eeaa1` **Groups of faces that mostly aren't faces now come last.** The groups are still
+- `d9cd5c335` **Groups of faces that mostly aren't faces now come last.** The groups are still
   listed, and every count stays the same.
-- `4f982d159` `c1dc9b10c` **Sift processes new files only once while the Smart Search models
+- `4d2f7ac69` `ba9f13028` **Sift processes new files only once while the Smart Search models
   change.** The files appear in Smart Search after the change. While the change is on hold, Sift
   processes new files with your current models.
 
@@ -127,10 +127,10 @@ is published.
 
 **Tasks and Activity**
 
-- `42afe7743` **Tasks that run as files are imported now also process older files they missed.**
+- `ddfbaf506` **Tasks that run as files are imported now also process older files they missed.**
   This starts by itself, including the first time you start Sift after this update. Turning a
   feature on later processes every older file in the folders it's on for.
-- `42afe7743` **A run of older files that you cancel stays canceled.** To start it again, click Run
+- `ddfbaf506` **A run of older files that you cancel stays canceled.** To start it again, click Run
   now or change the task's settings.
 - `275f83e58` **You can run, pause, resume or cancel all of your tasks together.** Run all tells you
   which tasks started, and why any others didn't.
@@ -169,7 +169,7 @@ is published.
 
 **Tunnels**
 
-- `988704c7a` **You can check which IP address a Site sees through a tunnel.** Click Check next to a
+- `60848134a` **You can check which IP address a Site sees through a tunnel.** Click Check next to a
   tunnel in `Settings > Sites and Tunnels`. The check contacts api.ipify.org, an outside service,
   only through the tunnel.
 
@@ -219,7 +219,7 @@ is published.
   Hidden is locked, Sift treats the name as a new one.
 - `759ab78df` **The file counts in Smart Search and Watermarks settings leave out hidden files.**
   They're included again while Hidden is unlocked.
-- `c59cbbb09` `79eea096f` **`Settings > Folders` no longer shows hidden folders while Hidden is
+- `12ec2c2c5` `8f7788265` **`Settings > Folders` no longer shows hidden folders while Hidden is
   locked.** It showed the name and location of a hidden library folder. The page now tells you when
   folders are missing from the list.
 - `d7d34cd2c` **App History no longer shows admins the names of a guest's own Collections.**
@@ -269,7 +269,7 @@ is published.
   reading a fast SSD one file at a time.
 - `1531ad886` **Files that went missing before Sift read them no longer count as scanned.** Scan may
   show a few files fewer after this update.
-- `1e3c9d080` **A .zip file you kept out of Photo Sets stays out when you add its folder again.**
+- `1242399d1` **A .zip file you kept out of Photo Sets stays out when you add its folder again.**
   Sift created the Photo Set again. You can still create it yourself from the .zip file.
 
 **Faces and Smart Search**
