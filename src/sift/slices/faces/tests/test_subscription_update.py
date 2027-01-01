@@ -49,7 +49,7 @@ from sift.slices.faces.service_subscriptions import (
 from sift.slices.faces.store import Store
 from sift.slices.faces.store_subscriptions import SubscriptionsStore
 from sift.slices.faces.subscription_fetch import UNREACHED, Fetched, Refused
-from sift.slices.faces.tests.conftest import FakePreferences, make_person, person_vector
+from sift.slices.faces.tests.conftest import FakePreferences, make_person, packs_kept, person_vector
 from sift.slices.faces.tests.test_packs import RECOGNISER, a_pack
 from sift.slices.workbench.store import Store as WorkbenchStore
 
@@ -135,7 +135,7 @@ async def test_a_newer_file_replaces_the_older_one_in_place_and_does_not_pile_up
     publisher.raw = a_pack(version="2", people=["Ada Lovelace"], faces_each=3)
     assert await subscriptions.check(subscribed, KEY) == "updated"
 
-    assert len(await store.packs()) == 1
+    assert len(await packs_kept(store)) == 1
     assert await _entry_of(temp_db, "Grace Hopper") is None
     assert await _entry_of(temp_db, "Ada Lovelace") == kept
     assert len(await store.entry_faces(str(kept and kept["id"]))) == 3
@@ -391,7 +391,7 @@ async def test_unsubscribing_keeps_what_it_brought_unless_told_and_forgets_the_a
     await subscriptions.check(kept, KEY)
 
     assert await subscriptions.unsubscribe(kept, keep=True, by="admin") is not None
-    assert len(await store.packs()) == 1
+    assert len(await packs_kept(store)) == 1
     assert await temp_db.fetch_all("SELECT id FROM secrets", ()) == []
 
     taken = await _subscribed(subscriptions)
@@ -399,7 +399,7 @@ async def test_unsubscribing_keeps_what_it_brought_unless_told_and_forgets_the_a
     await subscriptions.check(taken, KEY)
     removed = await subscriptions.unsubscribe(taken, keep=False, by="admin")
     assert removed is not None and removed.waiting == 1
-    assert [str(row["name"]) for row in await store.packs()] == ["Sample set"]
+    assert [str(row["name"]) for row in await packs_kept(store)] == ["Sample set"]
     assert await subscriptions.unsubscribe(taken, keep=False, by="admin") is None
 
 
@@ -536,7 +536,7 @@ async def test_faces_turned_off_while_the_file_was_read_takes_nothing_in(
     assert await subscriptions.check(subscribed, KEY) is None
 
     assert publisher.asked == 1
-    assert await store.packs() == []
+    assert await packs_kept(store) == []
     row = await subscriptions.one(subscribed)
     assert row is not None and (row.outcome, row.checked_at) == (None, None)
 
@@ -554,7 +554,7 @@ async def test_a_file_with_its_numbers_missing_is_refused_as_not_one(
 
     row = await subscriptions.one(subscribed)
     assert row is not None and row.said == packs.NOT_ONE
-    assert await store.packs() == []
+    assert await packs_kept(store) == []
 
 
 async def test_people_a_newer_file_drops_go_whether_or_not_it_held_faces_for_them(

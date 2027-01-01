@@ -222,12 +222,11 @@ def test_the_closer_look_answers_the_square_and_measure_the_work_in_place_gives(
     sharpened, aligned, measured = detector.look_closer(frame, face, LOW.values)
 
     assert pool.asked == ["fit_closer", "read_closer"]
-    in_place = prepare.looked_closer(frame, face, LOW.values, detector.refine)
-    assert sharpened == in_place[0]
+    in_place = fitting.align(frame, sharpened.landmarks)
     assert aligned.chip.dtype == np.uint8
-    assert aligned.chip.tobytes() == in_place[1].chip.tobytes()
-    assert aligned.containment == in_place[1].containment
-    assert measured == in_place[2]
+    assert aligned.chip.tobytes() == in_place.chip.tobytes()
+    assert aligned.containment == in_place.containment
+    assert measured == prepare.measure(sharpened, in_place, LOW.values)
 
 
 def test_a_face_whose_landmarks_cannot_be_aligned_is_refused_as_it_always_was() -> None:

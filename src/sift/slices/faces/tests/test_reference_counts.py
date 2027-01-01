@@ -2,15 +2,11 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 
-from sift.kernel.access.merging import CREATE_MERGING
 from sift.kernel.db import Connection, Database, in_clause, registered_invariants
 from sift.slices.faces import schema as faces_schema
 from sift.slices.faces.schema_kept import REFERENCE_COUNTS_NOW
-from sift.slices.faces.store import Store
 from sift.slices.faces.store_references import GAVE_A_REFERENCE
 from sift.slices.faces.store_tracks import PERSON_FACES
 from sift.slices.faces.tests.test_pile_unnamed import _face, _library
@@ -68,20 +64,6 @@ async def test_the_counts_are_filled_once_for_references_held_before_them(
         await connection.execute("DELETE FROM face_reference_counts")
         await faces_schema.initialize(connection, on_disk=47)
         assert await _agree(connection) == [("p1", 1, 0)]
-
-
-async def test_the_roster_reads_the_kept_counts(temp_db: Database, tmp_path: Path) -> None:
-    async with temp_db.write() as connection:
-        await _library(connection)
-        await connection.execute(CREATE_MERGING)
-        await connection.execute("ALTER TABLE people ADD COLUMN name TEXT")
-        await connection.execute("ALTER TABLE people ADD COLUMN name_sort TEXT")
-        await connection.execute("UPDATE people SET name = 'Ada' WHERE id = 'p1'")
-        await _reference(connection, "r1", "p1", "confirmed")
-        await _reference(connection, "r2", "p1", "seed")
-        await connection.execute("UPDATE face_reference_counts SET faces = 7")
-
-    assert await Store(temp_db, data_dir=tmp_path).roster() == [("p1", "Ada", 7, 1)]
 
 
 async def test_the_boot_puts_back_a_kept_trigger_a_rebuild_dropped(temp_db: Database) -> None:

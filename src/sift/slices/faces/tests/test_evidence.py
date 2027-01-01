@@ -516,9 +516,9 @@ async def test_naming_a_group_claims_its_unnamed_faces_and_leaves_the_named_ones
     await _track(temp_db, "t2", "a1", pile_id=PILE, person_id=SOMEBODY_ELSE)
 
     async with temp_db.write() as connection:
-        named = await evidence.name_group(connection, PILE, HER)
+        named = await evidence.name_group_recording(connection, PILE, HER)
 
-    assert named == 1
+    assert named == ["t1"]
     rows = await temp_db.fetch_all("SELECT id, person_id, attribution FROM face_tracks ORDER BY id")
     assert [(str(row["person_id"]), row["attribution"]) for row in rows] == [
         (HER, Attribution.CONFIRMED.value),
@@ -526,14 +526,14 @@ async def test_naming_a_group_claims_its_unnamed_faces_and_leaves_the_named_ones
     ]
 
 
-async def test_naming_a_group_that_has_nothing_left_to_claim_says_zero(
+async def test_naming_a_group_that_has_nothing_left_to_claim_names_none(
     evidence: FaceEvidence, temp_db: Database
 ) -> None:
     await _file(temp_db, "a1", "Her/one.mp4", HERS)
     await _track(temp_db, "t1", "a1", pile_id=PILE, person_id=SOMEBODY_ELSE)
 
     async with temp_db.write() as connection:
-        assert await evidence.name_group(connection, PILE, HER) == 0
+        assert await evidence.name_group_recording(connection, PILE, HER) == []
 
 
 async def test_the_stamp_moves_when_a_folders_faces_do(

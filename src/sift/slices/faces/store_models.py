@@ -409,9 +409,6 @@ class ModelsStore(PicturesStore):
         row = await self._db.fetch_one("SELECT recognizer FROM face_packs WHERE id = ?", (pack_id,))
         return None if row is None else str(row["recognizer"])
 
-    async def packs(self) -> list[Row]:
-        return await self._db.fetch_all("SELECT * FROM face_packs ORDER BY name", ())
-
     async def record_weight(self, weight_id: str, revision: str, digest: str, size: int) -> None:
         await self._db.execute(
             "INSERT INTO face_weights (id, revision, digest, size_bytes, installed_at) "

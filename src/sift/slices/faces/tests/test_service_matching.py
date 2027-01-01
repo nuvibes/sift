@@ -33,9 +33,8 @@ from sift.slices.faces.service import (
     AGREED_WITH_MATCHES,
     AGREED_WITH_PROPOSALS,
     FaceService,
-    Sighting,
-    _attention_first,
 )
+from sift.slices.faces.service_identified import _KnownCard
 from sift.slices.faces.store import Store
 from sift.slices.faces.tests import test_service
 from sift.slices.faces.tests.conftest import (
@@ -407,22 +406,9 @@ async def test_a_rematch_judges_each_person_at_their_own_bar(
     assert (asked.person_id, asked.attribution) == (barely, Attribution.SUGGESTED)
 
 
-def _card(name: str | None, *kinds: Attribution | None) -> tuple[str | None, list[Sighting]]:
-    faces = [
-        Sighting(
-            track_id=f"track-{at}",
-            asset_id="asset-1",
-            started_ms=0,
-            ended_ms=0,
-            picture_ms=0,
-            person_id=None if name is None else name.lower(),
-            person_name=name,
-            confidence=None,
-            attribution=kind,
-        )
-        for at, kind in enumerate(kinds)
-    ]
-    return (None if name is None else name.lower(), faces)
+def _card(name: str | None, kind: Attribution) -> _KnownCard:
+    person = None if name is None else name.lower()
+    return _KnownCard(person_id=person, name=name, members=(), counts={kind: 1})
 
 
 def test_the_people_who_need_an_answer_come_first_and_then_the_alphabet() -> None:
@@ -431,9 +417,9 @@ def test_the_people_who_need_an_answer_come_first_and_then_the_alphabet() -> Non
     esme_settled = _card("Esme Wrenfield", Attribution.CONFIRMED)
     ada_settled = _card("Ada Lovelace", Attribution.CONFIRMED)
 
-    ordered = sorted([esme_settled, fenn_waiting, ada_settled, bryn_matched], key=_attention_first)
+    ordered = sorted([esme_settled, fenn_waiting, ada_settled, bryn_matched], key=_KnownCard.key)
 
-    assert [one[0] for one in ordered] == [
+    assert [one.person_id for one in ordered] == [
         "fenn marchetti",
         "ada lovelace",
         "bryn calloway",
@@ -445,7 +431,7 @@ def test_the_card_with_no_name_sorts_last_inside_its_half() -> None:
     nameless = _card(None, Attribution.CONFIRMED)
     named = _card("Ada Lovelace", Attribution.CONFIRMED)
 
-    assert [one[0] for one in sorted([nameless, named], key=_attention_first)] == [
+    assert [one.person_id for one in sorted([nameless, named], key=_KnownCard.key)] == [
         "ada lovelace",
         None,
     ]

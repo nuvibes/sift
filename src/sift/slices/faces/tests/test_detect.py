@@ -17,6 +17,7 @@ from sift.slices.faces.detect import AnchorDetector, PyramidDetector
 from sift.slices.faces.fitting import add_border, letterbox, suppress
 from sift.slices.faces.models import Box, Detection
 from sift.slices.faces.runner import Loaded
+from sift.slices.faces.tests.conftest import landmarks_for
 from sift.slices.faces.weights import CATALOG
 
 pytestmark = pytest.mark.unit
@@ -198,17 +199,21 @@ def test_the_second_look_is_skipped_when_the_first_one_found_something() -> None
     assert len(runner.blobs) == 1
 
 
+_BLACK = np.zeros((400, 400, 3), dtype=np.uint8)
+_ANY = (0, 0.0, 0.0)
+
+
 def test_looking_closely_at_a_face_reports_its_features_in_the_frames_own_pixels() -> None:
     runner = Canned(anchor_outputs(position=40, stride_index=1, score=0.9))
     detector = AnchorDetector(runner, loaded_for("accurate"), preparer=HERE)  # type: ignore[arg-type]
     detection = Detection(
         box=Box(x=100, y=100, width=80, height=80),
         score=0.77,
-        landmarks=((0.0, 0.0),) * 5,
+        landmarks=landmarks_for(Box(x=100, y=100, width=80, height=80)),
         timestamp_ms=1234,
     )
 
-    sharper = detector.refine(np.zeros((400, 400, 3), dtype=np.uint8), detection)
+    sharper, _, _ = detector.look_closer(_BLACK, detection, _ANY)
 
     assert sharper.timestamp_ms == 1234
     assert sharper.score == pytest.approx(0.77)
@@ -217,24 +222,19 @@ def test_looking_closely_at_a_face_reports_its_features_in_the_frames_own_pixels
 def test_a_face_too_small_to_look_at_closely_is_left_as_it_was() -> None:
     runner = Canned(anchor_outputs(position=0, stride_index=0, score=0.0))
     detector = AnchorDetector(runner, loaded_for("accurate"), preparer=HERE)  # type: ignore[arg-type]
-    detection = Detection(
-        box=Box(x=0, y=0, width=4, height=4), score=0.5, landmarks=((1.0, 1.0),) * 5, timestamp_ms=0
-    )
+    box = Box(x=0, y=0, width=4, height=4)
+    detection = Detection(box=box, score=0.5, landmarks=landmarks_for(box), timestamp_ms=0)
 
-    assert detector.refine(np.zeros((400, 400, 3), dtype=np.uint8), detection) == detection
+    assert detector.look_closer(_BLACK, detection, _ANY)[0] == detection
 
 
 def test_a_closer_look_that_finds_nothing_leaves_the_face_as_it_was() -> None:
     runner = Canned(anchor_outputs(position=0, stride_index=0, score=0.0))
     detector = AnchorDetector(runner, loaded_for("accurate"), preparer=HERE)  # type: ignore[arg-type]
-    detection = Detection(
-        box=Box(x=100, y=100, width=80, height=80),
-        score=0.5,
-        landmarks=((1.0, 1.0),) * 5,
-        timestamp_ms=0,
-    )
+    box = Box(x=100, y=100, width=80, height=80)
+    detection = Detection(box=box, score=0.5, landmarks=landmarks_for(box), timestamp_ms=0)
 
-    assert detector.refine(np.zeros((400, 400, 3), dtype=np.uint8), detection) == detection
+    assert detector.look_closer(_BLACK, detection, _ANY)[0] == detection
 
 
 def test_each_family_gets_its_own_reader() -> None:

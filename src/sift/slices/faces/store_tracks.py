@@ -22,7 +22,6 @@ from sift.slices.faces.models import (
     Attribution,
     NamedBy,
     Unnamed,
-    Vector,
 )
 from sift.slices.faces.schema import FACE_BAND_KIND, FACE_BAND_SEPARATOR
 from sift.slices.faces.store_pictures import (
@@ -464,16 +463,6 @@ class TracksStore(PicturesStore):
                 found.setdefault(str(row["track_id"]), []).append(_face(row))
         return found
 
-    async def best_face_per_track(self) -> list[tuple[str, Vector]]:
-        rows = await self._db.fetch_all(
-            "SELECT track_id, embedding FROM face_detections "
-            "WHERE id IN (SELECT id FROM face_detections AS inner_faces "
-            "WHERE inner_faces.track_id = face_detections.track_id "
-            "ORDER BY quality DESC, id LIMIT 1) ORDER BY track_id",
-            (),
-        )
-        return [(str(row["track_id"]), recognize.unpack(bytes(row["embedding"]))) for row in rows]
-
     async def attribute(
         self,
         track_id: str,
@@ -599,17 +588,6 @@ class TracksStore(PicturesStore):
                 shown = await who_may_see_this_thing(connection, "person", person_id)
                 announce(shown, About.LIBRARY)
         return bool(rows)
-
-    async def unattributed(self, recognizer: str) -> list[tuple[str, str, Vector]]:
-        rows = await self._db.sweep_all(UNATTRIBUTED, (recognizer,), what="facial fingerprints")
-        return [
-            (
-                str(row["track_id"]),
-                str(row["asset_id"]),
-                recognize.unpack(bytes(row["embedding"])),
-            )
-            for row in rows
-        ]
 
     async def unattributed_block(self, recognizer: str) -> Unnamed:
         rows = await self._db.sweep_all(UNATTRIBUTED, (recognizer,), what="facial fingerprints")

@@ -31,9 +31,9 @@ async def test_matching_and_grouping_see_only_the_faces_the_model_in_use_describ
         "UPDATE face_scans SET recognizer = 'older' WHERE asset_id = ?", (other_clip.asset.id,)
     )
 
-    listed = await store.unattributed("test-recognizer")
+    listed = await store.unattributed_block("test-recognizer")
 
-    assert [asset_id for _, asset_id, _ in listed] == [clip.asset.id]
+    assert listed.asset_ids == [clip.asset.id]
     assert await store.measured_by_others("test-recognizer", limit=10) == [other_clip.asset.id]
     assert await store.count_measured_by_others("test-recognizer") == 1
 
@@ -69,9 +69,9 @@ async def test_the_gallery_is_one_models_references_and_the_rest_wait_to_be_meas
     )
     assert kept and older and numbers_only
 
-    gallery = await store.reference_gallery("test-recognizer")
+    gallery = await store.reference_vectors("test-recognizer")
 
-    assert [reference.id for reference in gallery[person]] == [kept]
+    assert gallery == [(person, FaceOrigin.CONFIRMED, recognize.pack(person_vector(0)))]
     assert [
         reference_id
         for reference_id, _, _ in await store.references_measured_by_others(
@@ -83,11 +83,9 @@ async def test_the_gallery_is_one_models_references_and_the_rest_wait_to_be_meas
     await store.remeasure_reference(
         older, embedding=recognize.pack(person_vector(3)), recognizer="test-recognizer"
     )
-    assert {
-        reference.id for reference in (await store.reference_gallery("test-recognizer"))[person]
-    } == {
-        kept,
-        older,
+    assert {vector for _, _, vector in await store.reference_vectors("test-recognizer")} == {
+        recognize.pack(person_vector(0)),
+        recognize.pack(person_vector(3)),
     }
     assert await store.references_measured_by_others("test-recognizer", limit=10) == []
 
@@ -241,21 +239,6 @@ async def test_taking_a_name_off_a_face_with_no_picture_left_takes_nothing_back(
 
     assert await store.remove_references_from_track(person, tracks[0]) == 0
     assert await store.reference_count(person) == 1
-
-
-async def test_how_many_appearances_somebody_agreed_to(
-    store: Store, temp_db: Database, clip: Ingested
-) -> None:
-    person = await make_person(temp_db, "Ada Lovelace")
-    tracks = await record(store, clip.asset.id, count=3)
-
-    assert await store.confirmed_appearances(person) == 0
-
-    await store.attribute(tracks[0], person, confidence=1.0, attribution=Attribution.CONFIRMED)
-    await store.attribute(tracks[1], person, confidence=0.7, attribution=Attribution.MATCHED)
-    await store.attribute(tracks[2], person, confidence=0.6, attribution=Attribution.MATCHED)
-
-    assert await store.confirmed_appearances(person) == 1
 
 
 async def test_everybodys_reference_count_in_one_answer(store: Store, temp_db: Database) -> None:

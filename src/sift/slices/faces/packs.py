@@ -7,7 +7,6 @@ import math
 import zipfile
 from dataclasses import dataclass
 from io import BytesIO
-from pathlib import Path
 from typing import Any
 
 from blake3 import blake3
@@ -231,7 +230,3 @@ def _count(value: object) -> int | None:
     if isinstance(value, bool) or not isinstance(value, int) or value < 0:
         return None
     return value
-
-
-def read_file(path: Path, *, expect_recognizer: str) -> Pack:
-    return read(path.read_bytes(), expect_recognizer=expect_recognizer)

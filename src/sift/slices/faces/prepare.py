@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 import numpy as np
@@ -55,17 +55,6 @@ def ranked(
         aligned = fitting.align(frame, detection.landmarks)
         scores.append(measure(detection, aligned, bar).score)
     return scores
-
-
-def looked_closer(
-    picture: np.ndarray,
-    detection: Detection,
-    bar: Sequence[float],
-    refine: Callable[[np.ndarray, Detection], Detection],
-) -> tuple[Detection, cropping.Aligned, Quality]:
-    sharpened = refine(picture, detection)
-    aligned = fitting.align(picture, sharpened.landmarks)
-    return sharpened, aligned, measure(sharpened, aligned, bar)
 
 
 def _found(params: Mapping[str, Any], *, threshold: float, timestamp_ms: int) -> list[Detection]:
@@ -129,9 +118,7 @@ def read_closer(picture: Any, params: Mapping[str, Any], infer: Infer) -> dict[s
             params, threshold=tuning.DETECTOR_CONFIDENCE, timestamp_ms=detection.timestamp_ms
         )
         sharpened = fitting.sharpened(detection, found, int(window[0]), int(window[1]))
-    bar = params.get("bar")
-    if bar is None:
-        return {"detection": plain_detection(sharpened)}
+    bar = params["bar"]
     aligned = fitting.align(frame, sharpened.landmarks)
     return {
         "detection": plain_detection(sharpened),

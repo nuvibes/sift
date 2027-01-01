@@ -19,17 +19,9 @@ from sift.kernel.ids import new_id
 from sift.kernel.sorting import sort_key
 from sift.kernel.sql_splice import splice
 from sift.kernel.threads import in_turn
-from sift.slices.faces.models import (
-    Attribution,
-    Reference,
-)
 from sift.slices.faces.schema_kept import FILED_BY_A_PASS
 from sift.slices.faces.store_pictures import (
     PicturesStore,
-)
-from sift.slices.faces.store_records import (
-    _NAMES_THE_FILE,
-    _reference,
 )
 
 _ALIASES_OF = splice(
@@ -47,31 +39,12 @@ _PEOPLE_CALLED = splice(
 
 _PEOPLE_OF_A_NAME = "SELECT id FROM people WHERE name = ? COLLATE NOCASE ORDER BY id"
 
-_ROSTER = splice(
-    """
-SELECT c.person_id AS person_id, p.name AS name, c.faces AS faces, c.starters AS starters
-  FROM face_reference_counts c
-  JOIN people p ON p.id = c.person_id
- WHERE (? = '' OR p.name LIKE ? ESCAPE '\\') AND {{STAYS}}
- ORDER BY COALESCE(p.name_sort, p.name), c.person_id
-""",
-    STAYS=staying("'person'", "p.id"),
-)
-
 _FILES_A_TURN = 2000
 
 _FILED_UNDER = (
     "SELECT ap.asset_id, ap.person_id FROM json_each(?) AS f "
     "CROSS JOIN asset_people AS ap ON ap.asset_id = f.value "
     "WHERE ap.source IN (SELECT value FROM json_each(?))"
-)
-
-_GALLERY_ROWS = (
-    "SELECT r.* FROM face_references AS r "
-    "WHERE r.recognizer = ? AND (r.origin != 'seed' OR (r.retired_at IS NULL AND NOT EXISTS ("
-    "SELECT 1 FROM face_references AS own WHERE own.person_id = r.person_id "
-    "AND own.origin != 'seed' AND own.recognizer = ?))) "
-    "ORDER BY r.person_id, r.id"
 )
 
 _GALLERY_VECTORS = (
@@ -98,23 +71,6 @@ _PEOPLE_GOING = "SELECT losing_id, keeping_id FROM merging WHERE kind = 'person'
 
 
 class PeopleStore(PicturesStore):
-    async def confirmed_appearances(self, person_id: str) -> int:
-        row = await self._db.fetch_one(
-            "SELECT COUNT(*) AS n FROM face_tracks WHERE person_id = ? AND attribution = ?",
-            (person_id, Attribution.CONFIRMED.value),
-        )
-        return int(sole_row(row)["n"])
-
-    async def roster(self, prefix: str = "") -> list[tuple[str, str, int, int]]:
-        rows = await self._db.fetch_all(
-            _ROSTER,
-            (prefix, f"%{prefix}%"),
-        )
-        return [
-            (str(row["person_id"]), str(row["name"]), int(row["faces"]), int(row["starters"]))
-            for row in rows
-        ]
-
     async def reference_counts(self, *, recognizer: str | None = None) -> dict[str, int]:
         rows = await (
             self._db.fetch_all(
@@ -142,13 +98,6 @@ class PeopleStore(PicturesStore):
         rows = await self._db.fetch_all(_PEOPLE_GOING, ())
         return {str(row["losing_id"]): str(row["keeping_id"]) for row in rows}
 
-    async def reference_gallery(self, recognizer: str) -> dict[str, list[Reference]]:
-        rows = await self._db.fetch_all(_GALLERY_ROWS, (recognizer, recognizer))
-        by_person: dict[str, list[Reference]] = {}
-        for row in rows:
-            by_person.setdefault(str(row["person_id"]), []).append(_reference(row))
-        return by_person
-
     async def reference_vectors(self, recognizer: str) -> list[tuple[str, str, bytes]]:
         rows = await self._db.fetch_all(_GALLERY_VECTORS, (recognizer, recognizer))
         return [
@@ -164,14 +113,6 @@ class PeopleStore(PicturesStore):
         return [
             (str(row["person_id"]), str(row["origin"]), bytes(row["embedding"])) for row in rows
         ]
-
-    async def people_with_faces(self, asset_id: str) -> list[str]:
-        rows = await self._db.fetch_all(
-            "SELECT DISTINCT person_id FROM face_tracks WHERE asset_id = ? "
-            "AND person_id IS NOT NULL AND attribution IN (?, ?)",
-            (asset_id, *_NAMES_THE_FILE),
-        )
-        return [str(row["person_id"]) for row in rows]
 
     async def person_name(self, person_id: str) -> str | None:
         row = await self._db.fetch_one("SELECT name FROM people WHERE id = ?", (person_id,))

@@ -95,22 +95,6 @@ CATALOG: dict[str, Weight] = {
 }
 
 
-MISSPELT_RECOGNIZER = "accurate.recogniser"
-
-
-def retire_misspelt(settings: Settings) -> bool:
-    current = CATALOG["accurate.recognizer"]
-    stale = store(settings).directory() / f"{MISSPELT_RECOGNIZER}{current.suffix}"
-    if not stale.is_file():
-        return False
-    try:
-        verify(settings, current)
-    except WeightError:
-        return False
-    stale.unlink()  # nosemgrep: sift-no-file-removal-outside-delete-trash
-    return True
-
-
 def download_bytes(wanted: Iterable[Weight]) -> int:
     return sum(weight.archive_bytes or weight.size_bytes for weight in wanted)
 

@@ -293,22 +293,6 @@ class RemovalsStore(TracksStore):
         )
         return [recognize.unpack(bytes(row["embedding"])) for row in rows]
 
-    async def removal_measurements(
-        self,
-    ) -> list[tuple[float, int | None, float | None, float | None]]:
-        rows = await self._db.fetch_all(
-            "SELECT quality, pixels, sharpness, frontality FROM face_removals ORDER BY quality", ()
-        )
-        return [
-            (
-                float(row["quality"]),
-                None if row["pixels"] is None else int(row["pixels"]),
-                None if row["sharpness"] is None else float(row["sharpness"]),
-                None if row["frontality"] is None else float(row["frontality"]),
-            )
-            for row in rows
-        ]
-
     async def reject(self, track_id: str, person_id: str) -> bool:
         if await self.track(track_id) is None:
             return False
@@ -364,13 +348,6 @@ class RemovalsStore(TracksStore):
             return {}
         believed, claimed = await _named_and_claimed(connection.execute_fetchall, wanted)
         return await _bring_into_line(connection, wanted, believed, claimed)
-
-    async def claimed_people(self, asset_id: str) -> list[str]:
-        rows = await self._db.fetch_all(
-            "SELECT person_id FROM face_asset_people WHERE asset_id = ? ORDER BY person_id",
-            (asset_id,),
-        )
-        return [str(row["person_id"]) for row in rows]
 
     async def forget_rejection(self, track_id: str, person_id: str) -> None:
         async with self._db.write() as connection:

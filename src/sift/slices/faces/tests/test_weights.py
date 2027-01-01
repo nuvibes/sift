@@ -65,27 +65,6 @@ def test_a_file_fetched_as_it_is_counts_as_itself() -> None:
     assert weights.download_bytes(permissive) == sum(weight.size_bytes for weight in permissive)
 
 
-def test_the_recognizers_copy_under_its_old_spelling_goes_once_the_current_one_verifies(
-    settings: Settings, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    directory = weights.store(settings).directory()
-    directory.mkdir(parents=True)
-    stale = directory / "accurate.recogniser.onnx"
-    stale.write_bytes(b"the old copy")
-
-    def refuses(_settings: Settings, _weight: Weight) -> None:
-        raise WeightError("not there")
-
-    monkeypatch.setattr(weights, "verify", refuses)
-    assert weights.retire_misspelt(settings) is False
-    assert stale.exists(), "kept while the current copy does not verify"
-
-    monkeypatch.setattr(weights, "verify", lambda _settings, _weight: None)
-    assert weights.retire_misspelt(settings) is True
-    assert not stale.exists()
-    assert weights.retire_misspelt(settings) is False, "nothing left to retire"
-
-
 def test_a_set_of_models_that_does_not_exist_is_refused() -> None:
     with pytest.raises(WeightError, match="no set of models"):
         weights.pairing("imaginary")

@@ -15,12 +15,6 @@ from sift.slices.faces.store import PersonFace, StoredTrack
 _SUREST_STEP = 48
 
 
-def _attention_first(entry: tuple[str | None, list[Sighting]]) -> tuple[int, int, str]:
-    _person_id, faces = entry
-    outstanding = any(face.attribution is Attribution.SUGGESTED for face in faces)
-    return _attention_key(outstanding=outstanding, name=faces[0].person_name if faces else None)
-
-
 def _attention_key(*, outstanding: bool, name: str | None) -> tuple[int, int, str]:
     return (0 if outstanding else 1, 0 if name else 1, (name or "").casefold())
 

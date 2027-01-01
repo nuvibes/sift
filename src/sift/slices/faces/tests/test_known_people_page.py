@@ -8,12 +8,13 @@ import pytest
 
 import sift.slices.faces.schema  # noqa: F401
 from sift.kernel.access import Repository, Role
+from sift.kernel.access.merging import staying
 from sift.kernel.access.repository.read_people import KnownPeoplePage
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.content import ContentStore
 from sift.kernel.db import Database, StatementRun, statement_budget
 from sift.kernel.ids import new_id
-from sift.slices.faces.store import Store
+from sift.kernel.sql_splice import splice
 from sift.testing import library
 from sift.testing.fixtures import create_user
 
@@ -70,31 +71,46 @@ async def _known(database: Database, people: int, *, seed: int = 0) -> list[str]
     return ids
 
 
+_LISTED = splice(
+    """
+SELECT c.person_id AS person_id, c.faces AS faces, c.starters AS starters
+  FROM face_reference_counts c
+  JOIN people p ON p.id = c.person_id
+ WHERE (? = '' OR p.name LIKE ? ESCAPE '\\') AND {{STAYS}}
+ ORDER BY COALESCE(p.name_sort, p.name), c.person_id
+""",
+    STAYS=staying("'person'", "p.id"),
+)
+
+
 async def _as_before(
-    access: Repository, store: Store, viewer: Viewer, name: str, offset: int, limit: int | None
+    access: Repository,
+    database: Database,
+    viewer: Viewer,
+    name: str,
+    offset: int,
+    limit: int | None,
 ) -> KnownPeoplePage:
-    listed = await store.roster(name)
+    rows = await database.fetch_all(_LISTED, (name, f"%{name}%"))
+    listed = [(str(row["person_id"]), int(row["faces"]), int(row["starters"])) for row in rows]
     shown = await access.visible_people(viewer, [one[0] for one in listed])
     matching = [one for one in listed if one[0] in shown]
     found = matching[offset:] if limit is None else matching[offset : offset + limit]
     return KnownPeoplePage(
-        people=[(shown[person], faces, starters) for person, _, faces, starters in found],
+        people=[(shown[person], faces, starters) for person, faces, starters in found],
         total=len(matching),
         shareable=sum(
             1
-            for person, _, faces, _ in matching
+            for person, faces, _ in matching
             if faces > 0 and not (shown[person].keep_local or shown[person].keep_from_swaps)
         ),
     )
 
 
-async def test_the_page_answers_as_the_roster_held_to_the_wall_did(
-    temp_db: Database, tmp_path: Path
-) -> None:
+async def test_the_page_answers_as_the_kept_counts_held_to_the_wall_do(temp_db: Database) -> None:
     await temp_db.initialize_schema()
     ids = await _known(temp_db, 24)
     access = Repository(temp_db, ContentStore(temp_db, None))  # type: ignore[arg-type]
-    store = Store(temp_db, data_dir=tmp_path)
     admin = await create_user(temp_db, Role.ADMIN)
     shown_one = await create_user(temp_db, Role.GUEST)
     shown_none = await create_user(temp_db, Role.GUEST)
@@ -103,13 +119,14 @@ async def test_the_page_answers_as_the_roster_held_to_the_wall_did(
     async with temp_db.write() as connection:
         await connection.execute(library._INSERT_SHARE, (new_id(), folder["id"], shown_one.id))
         await connection.execute(*library.hidden_row("person", ids[2], admin.id))
+        await connection.execute("UPDATE face_reference_counts SET faces = faces + 7")
 
     asked = 0
     for viewer in (admin, shown_one, shown_none):
         for name in ("", "a", "Venn", "nobody"):
             for offset, limit in ((0, None), (0, 5), (3, 4), (40, 5)):
                 new = await access.known_people_page(viewer, name=name, offset=offset, limit=limit)
-                old = await _as_before(access, store, viewer, name, offset, limit)
+                old = await _as_before(access, temp_db, viewer, name, offset, limit)
                 assert new == old, (viewer.role, name, offset, limit)
                 asked += bool(new.people)
     assert asked > 12

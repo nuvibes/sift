@@ -560,25 +560,6 @@ def test_grouping_stops_when_every_pair_has_been_joined() -> None:
     assert clustering.agglomerate([person_vector(0)], join_above=0.5) == [[0]]
 
 
-def test_a_pack_read_from_a_file_on_disk_is_the_same_as_one_read_from_bytes(
-    tmp_path: Path,
-) -> None:
-    from sift.slices.faces import packs
-
-    raw = packs.build(
-        name="Sample",
-        version="1",
-        recognizer="test-recognizer",
-        dimension=8,
-        people=[],
-        include_pictures=False,
-    )
-    target = tmp_path / "sample.pack"
-    target.write_bytes(raw)
-
-    assert packs.read_file(target, expect_recognizer="test-recognizer").name == "Sample"
-
-
 def test_a_pack_with_no_manifest_in_it_is_refused() -> None:
     import zipfile
     from io import BytesIO
@@ -591,23 +572,6 @@ def test_a_pack_with_no_manifest_in_it_is_refused() -> None:
 
     with pytest.raises(PackError, match=r"That isn't a facial fingerprints file."):
         read(buffer.getvalue(), expect_recognizer="test-recognizer")
-
-
-def test_a_spreadsheet_row_with_no_name_in_it_is_skipped(tmp_path: Path) -> None:
-    (tmp_path / "people.csv").write_text("Name,Aliases\n,orphaned alias\nAda,ada l\n")
-
-    sheet = references_module.read_sheet(tmp_path)
-
-    assert list(sheet.aliases) == ["Ada"]
-
-
-def test_a_spreadsheet_without_the_optional_columns_still_reads(tmp_path: Path) -> None:
-    (tmp_path / "people.csv").write_text("Name\nAda Lovelace\n")
-
-    sheet = references_module.read_sheet(tmp_path)
-
-    assert sheet.aliases["Ada Lovelace"] == ()
-    assert sheet.links["Ada Lovelace"] == ()
 
 
 def test_a_picture_that_was_refused_is_not_compared_with_the_ones_that_passed() -> None:
@@ -1046,7 +1010,7 @@ async def test_a_file_with_no_unnamed_faces_contributes_nothing_to_match_against
     for track_id in track_ids:
         await store.attribute(track_id, person, confidence=0.9, attribution=None)
 
-    assert await store.unattributed("test-recognizer") == []
+    assert (await store.unattributed_block("test-recognizer")).track_ids == []
 
 
 def test_boxes_that_all_overlap_are_reduced_to_one_without_running_out_of_candidates() -> None:
@@ -1123,7 +1087,7 @@ async def test_several_pictures_of_one_appearance_yield_one_description_to_match
         ),
     )
 
-    assert len(await store.unattributed("test-recognizer")) == 1
+    assert len((await store.unattributed_block("test-recognizer")).track_ids) == 1
 
 
 async def test_importing_a_folder_matches_nothing_inside_the_request(

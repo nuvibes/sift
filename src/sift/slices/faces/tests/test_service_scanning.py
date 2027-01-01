@@ -951,14 +951,6 @@ async def test_the_account_a_queued_sweep_names_is_resolved_or_reported_gone(
     assert (await service.viewer_for("01HXNOSUCHACCOUNTATALL0000")) is None
 
 
-async def test_the_roster_is_empty_while_recognition_is_off(
-    service: FaceService, preferences: FakePreferences
-) -> None:
-    preferences.set("faces.enabled", False)
-
-    assert await service.roster() == []
-
-
 async def test_a_run_scans_under_the_settings_it_started_with(
     service: FaceService, preferences: FakePreferences, clip: Ingested, store: Store
 ) -> None:

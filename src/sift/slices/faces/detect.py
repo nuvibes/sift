@@ -135,9 +135,7 @@ class Detector(ABC):
         finally:
             steps.release_all(outputs)
 
-    def _closer(
-        self, frame: np.ndarray, detection: Detection, bar: list[float] | None
-    ) -> dict[str, Any]:
+    def _closer(self, frame: np.ndarray, detection: Detection, bar: list[float]) -> dict[str, Any]:
         plain_detection = plain.plain_detection(detection)
         with steps.place(frame) as picture:
             fitted = self._ask(FIT_CLOSER, picture, {"detection": plain_detection})
@@ -156,9 +154,6 @@ class Detector(ABC):
                 return self._ask(READ_CLOSER, picture, read)
             finally:
                 steps.release_all(read)
-
-    def refine(self, frame: np.ndarray, detection: Detection) -> Detection:
-        return plain.detection_of(self._closer(frame, detection, None)["detection"])
 
     def look_closer(
         self, picture: np.ndarray, detection: Detection, bar: tuple[int, float, float]

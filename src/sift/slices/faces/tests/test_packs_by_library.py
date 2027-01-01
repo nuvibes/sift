@@ -11,6 +11,7 @@ from sift.slices.faces import schema as faces_schema
 from sift.slices.faces.service import FaceService
 from sift.slices.faces.store import Store
 from sift.slices.faces.tests import test_routes
+from sift.slices.faces.tests.conftest import packs_kept
 from sift.slices.faces.tests.test_export_waiting import MODEL, _entry, _pack
 from sift.slices.faces.tests.test_packs import RECOGNISER, _as_edition, a_pack
 from sift.slices.faces.tests.test_routes import db_path, sign_in, turn_on, write
@@ -161,5 +162,5 @@ async def test_a_library_before_41_keeps_its_packs_by_name_and_gains_a_library_s
 
     waiting = {str(one["name"]): str(one["source"]) for one in await service.waiting()}
     assert waiting == {"Neve Arbor": "Sample set", "Orla Tennant": "Sample set"}
-    assert [row["library"] for row in await store.packs()].count(None) == 1
+    assert [row["library"] for row in await packs_kept(store)].count(None) == 1
     assert exported.library == await store.own_library()

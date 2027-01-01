@@ -95,9 +95,6 @@ class FakeFaces:
             )
         return found
 
-    async def name_group(self, connection: Connection, group_id: str, person_id: str) -> int:
-        return len(await self.name_group_recording(connection, group_id, person_id))
-
     async def name_group_recording(
         self, connection: Connection, group_id: str, person_id: str
     ) -> list[str]:

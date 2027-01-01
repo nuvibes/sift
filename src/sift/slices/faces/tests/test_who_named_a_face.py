@@ -173,7 +173,7 @@ async def test_a_folders_answer_is_a_persons(
         queue=None,  # type: ignore[arg-type]
     )
     async with temp_db.write() as connection:
-        assert await evidence.name_group(connection, pile, ada) == 2
+        assert len(await evidence.name_group_recording(connection, pile, ada)) == 2
     assert [await _stands(store, one) for one in faces] == [(CONFIRMED, PERSON)] * 2
     async with temp_db.write() as connection:
         await evidence.unname_faces(connection, faces)

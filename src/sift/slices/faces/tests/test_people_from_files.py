@@ -41,6 +41,7 @@ from sift.slices.faces.tests.conftest import (
     FakePreferences,
     FakeRecognizer,
     RecordingReindexer,
+    claimed_on,
     draw_face,
     make_person,
     noisy_frame,
@@ -341,7 +342,7 @@ async def test_a_person_made_from_faces_is_named_on_them_and_holds_their_files(
         assert (named.person_id, named.attribution) == (made["id"], Attribution.MATCHED)
         assert named.confidence is not None and named.confidence >= 0.6
     assert await _filed_under(temp_db, clip.asset.id) == [made["id"]]
-    assert await store.claimed_people(clip.asset.id) == [made["id"]]
+    assert await claimed_on(temp_db, clip.asset.id) == [made["id"]]
     await service.rematch()
     again = await store.track(tracks[0])
     assert again is not None and again.attribution is Attribution.MATCHED
@@ -548,7 +549,7 @@ async def test_undo_of_a_person_made_takes_her_and_her_names_back_and_keeps_the_
     back = await store.track(tracks[0])
     assert back is not None and back.person_id is None
     assert await _filed_under(temp_db, clip.asset.id) == [], "her file stayed filed"
-    assert await store.claimed_people(clip.asset.id) == []
+    assert await claimed_on(temp_db, clip.asset.id) == []
     assert await store.references(str(made["id"])) == []
     assert [str(row["name"]) for row in await store.unclaimed_entries("Liora Fenwick")] == [
         "Liora Fenwick"

@@ -430,16 +430,6 @@ async def test_the_backlog_says_why_each_file_wants_a_look_and_adds_up_to_the_wh
     assert await counted() == (0, 1, 1), "a file given up on is not waiting to be looked at"
 
 
-async def test_the_best_description_of_each_appearance_is_what_matching_reads(
-    store: Store, clip: Ingested
-) -> None:
-    track_ids = await record(store, clip.asset.id, count=2)
-
-    best = await store.best_face_per_track()
-
-    assert sorted(track_id for track_id, _ in best) == sorted(track_ids)
-
-
 async def test_deleting_a_file_takes_its_faces_with_it(
     store: Store, content_store: ContentStore, clip: Ingested, temp_db: Database
 ) -> None:
@@ -708,7 +698,8 @@ async def test_who_is_in_a_file_is_the_distinct_people_across_its_faces(
     for track_id in track_ids:
         await store.attribute(track_id, person, confidence=0.9, attribution=Attribution.MATCHED)
 
-    assert await store.people_with_faces(clip.asset.id) == [person]
+    added, _removed = await store.reconcile_people(clip.asset.id)
+    assert added == [person]
 
 
 async def test_taking_a_person_off_a_face_clears_the_confidence_that_went_with_it(
@@ -781,8 +772,6 @@ async def test_a_piles_faces_can_be_read_a_page_at_a_time(store: Store, clip: In
     assert len(await store.pile_tracks(made[0])) == 3
     assert len(await store.pile_tracks(made[0], limit=2)) == 2
     assert len(await store.pile_tracks(made[0], limit=2, offset=2)) == 1
-    assert await store.count_pile_tracks(made[0]) == 3
-    assert await store.count_pile_tracks("no-such-pile") == 0
 
 
 async def test_a_rebuild_keeps_the_piles_it_is_told_to_and_deletes_the_rest(

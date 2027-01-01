@@ -140,17 +140,6 @@ def pile_up(
     return agglomerate(vectors, join_above=join_above)
 
 
-def nearest_pile(
-    vector: Vector, centroids: Sequence[Vector], *, join_above: float = tuning.PILE_JOIN
-) -> int | None:
-    if not centroids:
-        return None
-    matrix = np.asarray(centroids, dtype=np.float32)
-    scores = matrix @ np.asarray(vector, dtype=np.float32)
-    best = int(scores.argmax())
-    return best if float(scores[best]) >= join_above else None
-
-
 def nearest_piles(
     vectors: Sequence[Vector],
     centroids: Sequence[Vector] | np.ndarray,

@@ -80,7 +80,6 @@ async def test_a_question_does_not_put_its_person_on_the_file(
 
     assert (added, removed) == ([], [])
     assert await people_on(temp_db, clip.asset.id) == []
-    assert await store.people_with_faces(clip.asset.id) == []
 
 
 @pytest.mark.parametrize("state", [Attribution.MATCHED, Attribution.CONFIRMED])
@@ -95,7 +94,6 @@ async def test_a_face_recognized_or_confirmed_does(
 
     assert added == [person]
     assert await people_on(temp_db, clip.asset.id) == [person]
-    assert await store.people_with_faces(clip.asset.id) == [person]
 
 
 async def test_a_face_that_goes_back_to_being_a_question_takes_the_name_off(

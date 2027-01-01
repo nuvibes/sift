@@ -422,26 +422,6 @@ class FoundStore(PicturesStore):
     def never_scanned(self) -> Lack:
         return Lack(_NEVER_SCANNED, (), product=VerdictProduct.FACES.value)
 
-    async def settled_count(self, digest: str, *, shape: str = "", density: float = 0.0) -> int:
-        row = await self._db.fetch_one(
-            "SELECT COUNT(*) AS total FROM face_scans s WHERE s.coverage >= 1.0"
-            " AND s.quality_version IS NOT NULL AND s.quality_version >= :quality"
-            " AND s.sampling_version IS NOT NULL AND s.sampling_version >= :sampling"
-            " AND ("
-            "  s.settings_digest = :digest"
-            "  OR (s.settings_shape IS NOT NULL AND s.settings_shape = :shape"
-            "      AND s.settings_density IS NOT NULL AND s.settings_density >= :density)"
-            ")",
-            {
-                "digest": digest,
-                "shape": shape,
-                "density": density,
-                "quality": QUALITY_VERSION,
-                "sampling": FACE_SAMPLING_VERSION,
-            },
-        )
-        return int(sole_row(row)["total"])
-
     async def waiting_asset_ids(self, limit: int) -> tuple[list[str], int]:
         rows = await self._db.fetch_all(
             "SELECT payload FROM jobs "

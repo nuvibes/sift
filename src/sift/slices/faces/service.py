@@ -31,7 +31,7 @@ from sift.slices.faces.service_base import (
 )
 from sift.slices.faces.service_decisions import ONE_FACE, RunAnswered
 from sift.slices.faces.service_fingerprints import FingerprintsMixin
-from sift.slices.faces.service_identified import AppearancesView, IdentifiedView, _attention_first
+from sift.slices.faces.service_identified import AppearancesView, IdentifiedView
 from sift.slices.faces.service_matching import _how_sure, _undo_asks
 from sift.slices.faces.service_may_be import (
     LIKENESS_REASON,
@@ -119,7 +119,6 @@ __all__ = [
     "Strength",
     "Strengths",
     "ToCheckView",
-    "_attention_first",
     "_how_sure",
     "_undo_asks",
     "_with_depth",

@@ -184,8 +184,8 @@ async def test_her_own_reference_retires_her_starters(
     await _reference(store, person, person_vector(0, 1), FaceOrigin.CONFIRMED, "b")
 
     assert await _retired(temp_db, starter) is True
-    gallery = await store.reference_gallery(RECOGNIZER)
-    assert [one.origin for one in gallery[person]] == [FaceOrigin.CONFIRMED]
+    gallery = await store.reference_vectors(RECOGNIZER)
+    assert [(who, origin) for who, origin, _ in gallery] == [(person, FaceOrigin.CONFIRMED)]
     assert await store.reference_stamp() != stamp
 
 
@@ -201,7 +201,7 @@ async def test_a_no_about_her_retires_her_starters(
 
     assert await _retired(temp_db, starter) is True
     assert await store.reference_stamp() != stamp
-    assert person not in await store.reference_gallery(RECOGNIZER)
+    assert person not in {who for who, _, _ in await store.reference_vectors(RECOGNIZER)}
 
 
 async def test_the_gallery_leaves_starters_out_beside_her_own(
@@ -214,9 +214,9 @@ async def test_the_gallery_leaves_starters_out_beside_her_own(
         "UPDATE face_references SET person_id = ? WHERE person_id = ?", (person, other)
     )
 
-    gallery = await store.reference_gallery(RECOGNIZER)
+    gallery = await store.reference_vectors(RECOGNIZER)
 
-    assert [one.origin for one in gallery[person]] == [FaceOrigin.ADDED]
+    assert [(who, origin) for who, origin, _ in gallery] == [(person, FaceOrigin.ADDED)]
 
 
 async def test_starters_are_never_counted_as_what_sift_knows_her_by(
@@ -229,8 +229,6 @@ async def test_starters_are_never_counted_as_what_sift_knows_her_by(
     assert await store.reference_counts(recognizer=RECOGNIZER) == {}
     strength = await service.recognition_of(person)
     assert (strength.references, strength.starters, strength.starters_from) == (0, 1, ("FansDB",))
-    ((_, _, faces, starters),) = await service.roster()
-    assert (faces, starters) == (0, 1)
 
 
 async def test_a_pack_never_carries_a_starter_out(

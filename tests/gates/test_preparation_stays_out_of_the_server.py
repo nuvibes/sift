@@ -35,7 +35,6 @@ MOVED: frozenset[str] = frozenset(
         "sift.slices.faces.fitting.similarity_transform",
         "sift.slices.faces.fitting.suppress",
         "sift.slices.faces.fitting.warp",
-        "sift.slices.faces.prepare.looked_closer",
         "sift.slices.faces.prepare.measure",
         "sift.slices.faces.prepare.ranked",
         "sift.slices.faces.regroup_steps.grouped",

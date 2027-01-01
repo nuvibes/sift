@@ -137,10 +137,6 @@ class Box:
     height: int
 
     @property
-    def short_side(self) -> int:
-        return min(self.width, self.height)
-
-    @property
     def long_side(self) -> int:
         return max(self.width, self.height)
 

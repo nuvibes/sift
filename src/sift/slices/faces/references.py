@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import csv
-import io
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
@@ -15,7 +13,7 @@ import numpy as np
 from sift.kernel.config import Settings
 from sift.kernel.ingress import ALLOWED_MEDIA, Kind
 from sift.kernel.log import get_logger
-from sift.kernel.long_paths import is_file, is_folder, listed, open_whole, read_bytes
+from sift.kernel.long_paths import is_file, is_folder, listed, read_bytes
 from sift.kernel.text import clean_stored_text
 from sift.kernel.threads import waits_on_storage
 from sift.slices.faces import crop as cropping
@@ -34,9 +32,6 @@ REFERENCE_SUFFIXES = frozenset(
     if media.kind is Kind.IMAGE
     for extension in media.extensions
 )
-
-SHEET_NAMES = ("people.csv", "aliases.csv")
-SHEET_COLUMNS = ("name", "aliases", "channel url", "social url")
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,12 +82,6 @@ class PersonReport:
     @property
     def turned(self) -> int:
         return sum(1 for item in self.candidates if item.turned)
-
-
-@dataclass(frozen=True, slots=True)
-class Sheet:
-    aliases: dict[str, tuple[str, ...]]
-    links: dict[str, tuple[str, ...]]
 
 
 class Auditor:
@@ -276,35 +265,6 @@ def mark_odd_ones_out(report: PersonReport) -> None:
     for position, (index, _) in enumerate(described):
         if float(averages[position]) < tuning.ODD_ONE_OUT:
             report.candidates[index] = _with(report.candidates[index], Finding.ODD_ONE_OUT)
-
-
-def read_sheet(root: Path) -> Sheet:
-    aliases: dict[str, tuple[str, ...]] = {}
-    links: dict[str, tuple[str, ...]] = {}
-    for name in SHEET_NAMES:
-        path = root / name
-        if not is_file(path):
-            continue
-        with io.TextIOWrapper(open_whole(path, "rb"), encoding="utf-8-sig", newline="") as handle:
-            reader = csv.DictReader(handle)
-            headings = {
-                (field or "").strip().casefold(): field for field in (reader.fieldnames or [])
-            }
-            if "name" not in headings:
-                log.warning("faces.sheet.no_name_column", path=str(path))
-                continue
-            for row in reader:
-                person = clean_stored_text(str(row.get(headings["name"]) or "")).strip()
-                if not person:
-                    continue
-                aliases[person] = _split(row, headings, "aliases")
-                links[person] = tuple(
-                    value
-                    for column in ("channel url", "social url")
-                    for value in _split(row, headings, column)
-                )
-        break
-    return Sheet(aliases=aliases, links=links)
 
 
 def _split(row: dict[str, str | None], headings: dict[str, str], column: str) -> tuple[str, ...]:

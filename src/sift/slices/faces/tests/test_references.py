@@ -12,7 +12,7 @@ from sift.kernel.config import Settings
 from sift.slices.faces import references as references_module
 from sift.slices.faces import tuning
 from sift.slices.faces.models import Box, Finding
-from sift.slices.faces.references import Auditor, Candidate, PersonReport, read_sheet
+from sift.slices.faces.references import Auditor, Candidate, PersonReport
 from sift.slices.faces.service import Strength
 from sift.slices.faces.service_references import band_of
 from sift.slices.faces.tests.conftest import (
@@ -396,42 +396,6 @@ async def test_a_parent_folder_is_read_as_one_person_per_folder(
     reports = await auditor.folder(tmp_path)
 
     assert [report.name for report in reports] == ["Ada Lovelace", "Grace Hopper"]
-
-
-def test_the_spreadsheet_is_read_by_column_name_and_tolerates_extra_columns(
-    tmp_path: Path,
-) -> None:
-    (tmp_path / "people.csv").write_text(
-        "Status,Name,Aliases,Channel URL,Social URL,Note\n"
-        'Verified,Ada Lovelace,"ada l, countess",https://example.test/ada,https://social.test/ada,ok\n'
-        "Draft,Grace Hopper,,,,\n"
-    )
-
-    sheet = read_sheet(tmp_path)
-
-    assert sheet.aliases["Ada Lovelace"] == ("ada l", "countess")
-    assert sheet.links["Ada Lovelace"] == (
-        "https://example.test/ada",
-        "https://social.test/ada",
-    )
-    assert sheet.aliases["Grace Hopper"] == ()
-
-
-def test_no_spreadsheet_is_perfectly_valid(tmp_path: Path) -> None:
-    sheet = read_sheet(tmp_path)
-
-    assert sheet.aliases == {}
-    assert sheet.links == {}
-
-
-def test_a_spreadsheet_with_no_name_column_is_ignored_rather_than_guessed_at(
-    tmp_path: Path,
-) -> None:
-    (tmp_path / "people.csv").write_text("Who,Aliases\nAda,ada l\n")
-
-    sheet = read_sheet(tmp_path)
-
-    assert sheet.aliases == {}
 
 
 def strength(references: int) -> Strength:

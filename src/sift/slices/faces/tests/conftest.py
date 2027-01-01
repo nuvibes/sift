@@ -17,7 +17,7 @@ from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore
 from sift.kernel.content.identity_models import Ingested
 from sift.kernel.content.library import LibraryStore, Root
-from sift.kernel.db import Database
+from sift.kernel.db import Database, Row
 from sift.kernel.hardware import HardwareReport
 from sift.kernel.ids import new_id
 from sift.kernel.ingress import Origin, verify_ingress
@@ -25,7 +25,7 @@ from sift.kernel.ml import child as ml_child
 from sift.kernel.ml import runtime, session
 from sift.kernel.ml.runtime import DEFAULT_DEVICE
 from sift.kernel.sorting import sort_key
-from sift.slices.faces import pipeline, prepare, service_weights, weights
+from sift.slices.faces import fitting, pipeline, prepare, service_weights, weights
 from sift.slices.faces import runner as faces_runner
 from sift.slices.faces import settings as face_settings
 from sift.slices.faces.crop import CHIP_SIZE, Aligned
@@ -118,7 +118,9 @@ class FakeDetector:
     def look_closer(
         self, picture: np.ndarray, detection: Detection, bar: tuple[int, float, float]
     ) -> tuple[Detection, Aligned, Quality]:
-        return prepare.looked_closer(picture, detection, bar, self.refine)
+        sharpened = self.refine(picture, detection)
+        aligned = fitting.align(picture, sharpened.landmarks)
+        return sharpened, aligned, prepare.measure(sharpened, aligned, bar)
 
     def refine(self, frame: np.ndarray, detection: Detection, *, margin: float = 0.8) -> Detection:
         self.refine_calls += 1
@@ -169,6 +171,18 @@ def unit(values: list[float] | tuple[float, ...]) -> Vector:
     array = np.asarray(values, dtype=np.float32)
     length = float(np.linalg.norm(array))
     return tuple((array / length).tolist()) if length else tuple(array.tolist())
+
+
+async def claimed_on(database: Database, asset_id: str) -> list[str]:
+    rows = await database.fetch_all(
+        "SELECT person_id FROM face_asset_people WHERE asset_id = ? ORDER BY person_id",
+        (asset_id,),
+    )
+    return [str(row["person_id"]) for row in rows]
+
+
+async def packs_kept(store: Store) -> list[Row]:
+    return await store._db.fetch_all("SELECT * FROM face_packs ORDER BY name")
 
 
 def person_vector(index: int, variant: int = 0) -> Vector:

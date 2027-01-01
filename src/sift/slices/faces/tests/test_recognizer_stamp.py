@@ -195,7 +195,6 @@ async def test_every_read_that_decides_a_scan_is_stale_asks_the_two_code_version
         )
 
     digest = "abcd1234"
-    assert await store.settled_count(digest) == 0
     assert await store.unsettled_among([clip.asset.id], digest) == {clip.asset.id}
 
     lacking = store.lack(digest)
@@ -211,7 +210,7 @@ async def test_every_read_that_decides_a_scan_is_stale_asks_the_two_code_version
             "UPDATE face_scans SET quality_version = quality_version + 1 WHERE asset_id = ?",
             (clip.asset.id,),
         )
-    assert await store.settled_count(digest) == 1
+    assert await store.unsettled_among([clip.asset.id], digest) == set()
 
 
 async def _a_person(database: Database) -> str:

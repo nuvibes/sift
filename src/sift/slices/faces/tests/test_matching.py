@@ -165,22 +165,12 @@ def test_two_similar_people_never_land_in_one_pile_even_at_the_cost_of_extra_pil
     assert len(piles) >= 2
 
 
-def test_a_new_face_joins_the_pile_it_belongs_to_rather_than_starting_another() -> None:
-    centroids = [person_vector(0), person_vector(4)]
-
-    assert clustering.nearest_pile(person_vector(0, 1), centroids) == 0
-    assert clustering.nearest_pile(person_vector(4, 1), centroids) == 1
-    assert clustering.nearest_pile(person_vector(2), centroids) is None
-    assert clustering.nearest_pile(person_vector(0), []) is None
-
-
 def test_a_batch_of_new_faces_is_placed_as_each_would_be_on_its_own() -> None:
     centroids = [person_vector(0), person_vector(4)]
     faces = [person_vector(0, 1), person_vector(4, 1), person_vector(2), person_vector(4, 2)]
 
     placed = clustering.nearest_piles(faces, centroids)
 
-    assert placed == [clustering.nearest_pile(face, centroids) for face in faces]
     assert placed == [0, 1, None, 1]
     assert clustering.nearest_piles(faces, []) == [None] * 4
     assert clustering.nearest_piles([], centroids) == []

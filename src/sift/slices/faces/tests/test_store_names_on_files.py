@@ -14,7 +14,7 @@ from sift.slices.faces.models import (
     Attribution,
 )
 from sift.slices.faces.store import Store
-from sift.slices.faces.tests.conftest import make_person
+from sift.slices.faces.tests.conftest import claimed_on, make_person
 from sift.slices.faces.tests.test_store import record
 
 pytestmark = pytest.mark.integration
@@ -110,7 +110,7 @@ async def test_a_name_somebody_put_on_by_hand_is_never_taken_off(
 
     added, _ = await store.reconcile_people(clip.asset.id)
     assert added == [], "a pair that was already there is not this feature's to claim"
-    assert await store.claimed_people(clip.asset.id) == []
+    assert await claimed_on(temp_db, clip.asset.id) == []
 
     await store.attribute(track_id, None, confidence=None, attribution=None)
     _, removed = await store.reconcile_people(clip.asset.id)
@@ -153,4 +153,4 @@ async def test_deleting_everything_takes_back_its_own_names_and_leaves_the_rest(
     await store.forget_everything(actor=Actor.sift("faces"))
 
     assert await people_on(temp_db, clip.asset.id) == [by_hand]
-    assert await store.claimed_people(clip.asset.id) == []
+    assert await claimed_on(temp_db, clip.asset.id) == []

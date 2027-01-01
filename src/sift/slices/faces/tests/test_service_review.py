@@ -271,9 +271,10 @@ async def test_what_a_removed_face_measured_is_kept(
 
     await service.remove_faces([tracks[0].id])
 
-    measured = await store.removal_measurements()
-    assert len(measured) == 1
-    quality, pixels, sharpness, frontality = measured[0]
+    (measured,) = await store._db.fetch_all(
+        "SELECT quality, pixels, sharpness, frontality FROM face_removals"
+    )
+    quality, pixels, sharpness, frontality = measured
     assert 0 < quality <= 1
     assert pixels and pixels > 0
     assert sharpness is not None

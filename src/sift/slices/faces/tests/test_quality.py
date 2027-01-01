@@ -187,7 +187,6 @@ def test_a_face_is_measured_down_its_long_axis_rather_than_across_its_narrow_one
     tall = Box(x=0, y=0, width=78, height=112)
 
     assert tall.long_side == 112
-    assert tall.short_side == 78
 
 
 def test_a_web_sized_portrait_face_clears_the_floor() -> None:

@@ -95,11 +95,6 @@ class Strengths:
 
 
 class ReferencesMixin(WeightsMixin, GroupingMixin):
-    async def roster(self, prefix: str = "") -> list[tuple[str, str, int, int]]:
-        if not await self.enabled():
-            return []
-        return await self._store.roster(prefix)
-
     async def reference_strengths(self, viewer: Viewer | None = None) -> Strengths:
         bands = {
             "target": tuning.GOOD_REFERENCES,

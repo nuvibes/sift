@@ -25,6 +25,7 @@ from sift.slices.faces.tests.conftest import (
     DIMENSION,
     FakePreferences,
     make_person,
+    packs_kept,
     person_vector,
 )
 
@@ -364,7 +365,7 @@ async def test_a_later_edition_of_a_pack_updates_what_the_earlier_one_brought(
     entries = await store.unclaimed_entries()
     assert len(entries) == 1
     assert len(await store.entry_faces(str(entries[0]["id"]))) == 3
-    installed = await store.packs()
+    installed = await packs_kept(store)
     assert len(installed) == 1
     assert str(installed[0]["version"]) == "2"
 
@@ -398,7 +399,7 @@ async def test_removing_a_pack_removes_only_what_it_brought(
     await service.take_from_swap(a_pack(), suggest_only=False)
     assert len(await store.references(person)) == 3
 
-    pack_id = str((await store.packs())[0]["id"])
+    pack_id = str((await packs_kept(store))[0]["id"])
     removed = await store.remove_references(pack_id=pack_id)
 
     assert removed == 2

@@ -76,10 +76,6 @@ def test_the_pictures_of_a_deep_person_are_not_left_out_without_a_word(tmp_path:
     assert references.not_photos_in(ada) == [note]
 
 
-def test_the_sheet_of_a_deep_folder_is_read(people: Path) -> None:
-    assert references.read_sheet(people).aliases == {"Ada Lumen": ("ada l", "countess")}
-
-
 def test_a_deep_granted_folder_is_imported_under_its_ordinary_name(people: Path) -> None:
     faces = Faces()
 
