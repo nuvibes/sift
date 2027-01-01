@@ -16,9 +16,10 @@ import asyncio
 import dataclasses
 import hashlib
 import json
-import os
 import shutil
+import time
 import uuid
+from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol
 
@@ -50,10 +51,13 @@ def kept_as(files: int, seed: int, viewer_rows: float = 1.0, one_root: float = 0
 
 
 def _put(own: Path, kept: Path) -> None:
-    """In place under its kept name, whole. Where another build is there and being read, Windows
-    refuses the replace: that one is whole too, and this one goes."""
+    """In place under its kept name, whole. Where another build is there it is as whole, and this one
+    goes: a file replaced while another worker opens it is refused to that worker by Windows."""
     try:
-        os.replace(own, kept)
+        if kept.exists():
+            raise FileExistsError(kept)
+        # Refused on Windows where another got there first; elsewhere it replaces, and nobody minds.
+        own.rename(kept)
     except OSError:
         if not kept.exists():
             raise
@@ -91,10 +95,23 @@ def _drop(own: Path) -> None:
     _facts_of(own).unlink(missing_ok=True)
 
 
+def _once_there[T](read: Callable[[], T]) -> T:
+    """What `read` answers, asked again while the file is still being given its name, which Windows
+    refuses a reader in."""
+    until = time.monotonic() + 5
+    while True:
+        try:
+            return read()
+        except PermissionError:
+            if time.monotonic() > until:
+                raise
+            time.sleep(0.01)
+
+
 def _copy(file: Path, facts: Path, into: Path) -> FixtureLibrary:
     into.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(file, into)
-    return _read(facts.read_text(encoding="utf-8"), into)
+    _once_there(lambda: shutil.copyfile(file, into))
+    return _read(_once_there(lambda: facts.read_text(encoding="utf-8")), into)
 
 
 async def copy_of_built(

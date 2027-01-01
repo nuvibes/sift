@@ -449,7 +449,9 @@ async def test_a_library_at_version_forty_six_goes_on_with_the_move_that_waits(
         after = await connection.execute_fetchall("SELECT COUNT(*) FROM visibility_move_files")
         gone = "SELECT 1 FROM sqlite_master WHERE name = 'visibility_was_ancestry'"
         assert not await connection.execute_fetchall(gone)
-        assert not await connection.execute_fetchall("SELECT 1 FROM sqlite_temp_master")
+        # The whole-library check keeps its own.
+        left = "SELECT name FROM sqlite_temp_master WHERE name <> 'visibility_expected'"
+        assert not await connection.execute_fetchall(left)
     assert [tuple(row) for row in after] == [tuple(row) for row in before]
     if waiting is not None:
         assert await tree.numbers() == {1}

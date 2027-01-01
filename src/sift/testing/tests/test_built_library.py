@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import dataclasses
 import hashlib
-import os
 import sqlite3
 from pathlib import Path
 from types import SimpleNamespace
@@ -150,7 +149,7 @@ async def test_a_build_being_read_is_kept_and_the_later_one_goes(
     def refused(source: Path, target: Path) -> None:
         raise PermissionError("being read")
 
-    monkeypatch.setattr(os, "replace", refused)
+    monkeypatch.setattr(Path, "rename", refused)
     bl._put(own, kept)
     assert kept.read_bytes() == b"the first, whole" and not own.exists()
 
