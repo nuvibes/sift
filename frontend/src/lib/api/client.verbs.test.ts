@@ -34,6 +34,21 @@ describe('the verbs of the request client', () => {
 		expect(JSON.parse(String(sent?.body))).toEqual({ vault: false });
 	});
 
+	it('answers the file itself for a read whose answer is a file', async () => {
+		const fetch = answering(
+			() =>
+				new Response('PK-made-up', { status: 200, headers: { 'content-type': 'application/zip' } })
+		);
+
+		const file = await api.file('/logs/archive');
+
+		expect(file.type).toBe('application/zip');
+		await expect(file.text()).resolves.toBe('PK-made-up');
+		const [asked, sent] = fetch.mock.calls[0];
+		expect(String(asked)).toContain('/logs/archive');
+		expect(sent?.method).toBe('GET');
+	});
+
 	it('answers the file itself for a POST whose answer is a file', async () => {
 		const fetch = answering(
 			() =>

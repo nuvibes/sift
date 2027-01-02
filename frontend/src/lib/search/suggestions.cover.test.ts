@@ -2,12 +2,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '$lib/api/client';
 import {
+	answerShowingOthers,
 	confirmSuggestion,
 	filedWithoutAsking,
 	filingsFromFilenames,
 	oddFiles,
 	rejectSuggestion,
 	sayWhoAFolderIs,
+	showingOthers,
 	suggestions,
 	SUGGESTIONS_PER_PAGE,
 	takeBackFolder,
@@ -101,6 +103,27 @@ describe('what there is to answer', () => {
 		});
 		expect(get).toHaveBeenCalledExactlyOnceWith('/suggestions/filenames', {
 			query: { limit: '20', offset: '20' }
+		});
+	});
+});
+
+describe('a folder named after somebody that shows others', () => {
+	it('lists the People it is asked about', async () => {
+		const people = [{ person_id: 'p1' }];
+		get.mockResolvedValue({ people } as never);
+
+		expect(await showingOthers()).toBe(people);
+		expect(get).toHaveBeenCalledExactlyOnceWith('/suggestions/showing-others');
+	});
+
+	it('takes the answer for one folder or for every one', async () => {
+		expect(await answerShowingOthers('p/1', 'yes', 'f1')).toBe(ANSWER);
+		expect(post).toHaveBeenLastCalledWith('/suggestions/showing-others/p%2F1', {
+			body: { answer: 'yes', folder_id: 'f1' }
+		});
+		await answerShowingOthers('p1', 'no', null);
+		expect(post).toHaveBeenLastCalledWith('/suggestions/showing-others/p1', {
+			body: { answer: 'no', folder_id: null }
 		});
 	});
 });

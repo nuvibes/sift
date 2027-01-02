@@ -27,6 +27,7 @@ import {
 	rejectNamed,
 	removeFaces,
 	restoreGroup,
+	sayDifferent,
 	scanLibrary,
 	setAsideFaces,
 	startersOffer,
@@ -48,6 +49,12 @@ afterEach(() => {
 const RUN = { scope: 'picked', track_ids: ['t1'] } as never;
 
 const ANSWERS: [string, () => Promise<unknown>, string, unknown][] = [
+	[
+		'Two People who are not the same',
+		() => sayDifferent('p1', 'p2'),
+		'/faces/different-people',
+		{ person_id: 'p1', other_person_id: 'p2' }
+	],
 	[
 		'Yes to every look-alike',
 		() => confirmLookAlikes('p/1'),
