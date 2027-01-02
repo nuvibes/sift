@@ -488,8 +488,14 @@ def test_a_command_from_a_phone_does_not_wait_for_the_count(client: TestClient) 
         time.sleep(QUIET_SECONDS)
         asked.clear()
         (open_now,) = bus_of(client)._by_user[admin]
-        open_now.note(About.JOBS, admins_only=True)
-        open_now.note_command(press, expires_at=time.monotonic() + 60)
+
+        def both_in_one_step() -> None:
+            open_now.note(About.JOBS, admins_only=True)
+            open_now.note_command(press, expires_at=time.monotonic() + 60)
+
+        portal = client.portal
+        assert portal is not None
+        portal.call(both_in_one_step)
         heard = socket.receive_json()
 
     assert {"jobs", "remote"} <= set(heard["about"])

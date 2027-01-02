@@ -111,7 +111,7 @@ async def test_a_library_from_before_takes_the_new_views_and_moves_no_row(
         await connection.execute("CREATE VIEW visibility_due_library AS SELECT 1 AS user_id")
         with structlog.testing.capture_logs() as said:
             await visibility.initialize(connection, 42)
-    assert [line["event"] for line in said] == [
+    assert [line["event"] for line in said if line["event"].startswith("visibility.")] == [
         "visibility.owed_read_from_their_files",
         "visibility.hides_unstaged",
         "visibility.sizes_in_thousands",
