@@ -52,7 +52,7 @@ import { shareBook, withoutServer } from './shareask';
 import { showInTray, whatClosingDoes } from './tray';
 import { declareShellScheme, serveShellPages, SHELL_ORIGIN } from './shellpage';
 import { answerSmokeRun } from './smoke';
-import { openShellLink, type Deferred, type ShellLink } from './shelllink';
+import { openShellLink, type Deferred, type LastMove, type ShellLink } from './shelllink';
 import { howToAppear, startedAtSignIn, startWithWindows } from './startup';
 import { move, refuse as refuseStorageFolder, StorageSizes, type MoveResult } from './storage';
 import { recordForUninstaller } from './uninstall';
@@ -385,7 +385,7 @@ const NOT_RUNNING_HERE: Settled = {
 	refusal: "The Sift app on the computer running Sift doesn't have a library open."
 };
 
-let lastMove: Settled | null = null;
+let lastMove: LastMove | null = null;
 const storageSizes = new StorageSizes();
 
 async function sharingFromAfar(on: boolean): Promise<Deferred<Settled>> {
@@ -401,7 +401,9 @@ async function moveFromAfar(folder: string): Promise<Deferred<Settled>> {
 		answer: { ok: true, refusal: null },
 		after: async () => {
 			const outcome = await moveFolders(folder, () => {});
-			lastMove = outcome.ok ? { ok: true, refusal: null } : { ok: false, refusal: outcome.reason };
+			lastMove = outcome.ok
+				? { ok: true, refusal: null, left: outcome.left }
+				: { ok: false, refusal: outcome.reason, left: [] };
 			log.info('storage.moved_for_another_computer', { ok: outcome.ok });
 		}
 	};

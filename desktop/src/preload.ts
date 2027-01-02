@@ -88,6 +88,7 @@ type MoveOutcome =
 			ok: true;
 			locations: { dataDir: string; cacheDir: string };
 			renamed: boolean;
+			left: string[];
 	  }
 	| { ok: false; reason: string | null };
 

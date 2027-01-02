@@ -20,7 +20,8 @@ export interface StorageReport extends DataLocations {
 }
 
 export type MoveResult =
-	{ ok: true; locations: DataLocations; renamed: boolean } | { ok: false; reason: string };
+	| { ok: true; locations: DataLocations; renamed: boolean; left: string[] }
+	| { ok: false; reason: string };
 
 export interface Measured {
 	bytes: number;
@@ -312,8 +313,9 @@ export async function move(
 			reason: `Sift couldn't move its data: ${(error as Error).message}. ${after}`
 		};
 	}
-	for (const one of placed) {
-		if (one.copied) await fsp.rm(one.from, { recursive: true, force: true }).catch(() => undefined);
+	const left: string[] = [];
+	for (const one of placed.filter((each) => each.copied)) {
+		await fsp.rm(one.from, { recursive: true, force: true }).catch(() => left.push(one.from));
 	}
-	return { ok: true, locations: wanted, renamed: placed.every((one) => !one.copied) };
+	return { ok: true, locations: wanted, renamed: placed.every((one) => !one.copied), left };
 }

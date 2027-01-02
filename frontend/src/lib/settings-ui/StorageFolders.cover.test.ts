@@ -53,6 +53,33 @@ it.each(['library.storage_folders', 'library.save_folder'])(
 	}
 );
 
+it.each([
+	[['C:\\old\\data'], 'delete that folder yourself'],
+	[['C:\\old\\data', 'C:\\old\\cache'], 'delete those folders yourself']
+])('names the old folders a move could not delete: %s', async (left, asks) => {
+	const storage = vi.fn(async () => ({
+		dataDir: 'D:\\library',
+		cacheDir: 'D:\\pictures',
+		dataBytes: 1,
+		cacheBytes: 1,
+		measuredAt: 1_700_000_000_000,
+		measuring: false
+	}));
+	const moveStorage = vi.fn(async () => ({ ok: true as const, left }));
+	window.sift = { moveStorage, storage } as unknown as typeof window.sift;
+	const show = vi.spyOn(toasts, 'show').mockReturnValue(1);
+	draw();
+	(
+		await until(() =>
+			[...document.querySelectorAll('button')].find((one) => words(one) === COPY.move)
+		)
+	).click();
+
+	const said = await until(() => words(document.body).includes(asks) && words(document.body));
+	for (const folder of left) expect(said).toContain(folder);
+	expect(show).not.toHaveBeenCalled();
+});
+
 it('moves both folders from the press beside the generated pictures too', async () => {
 	const moveStorage = vi.fn(async () => ({ ok: true as const }));
 	const storage = vi.fn(async () => ({

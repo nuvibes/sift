@@ -285,7 +285,12 @@ export interface MoveProgress {
 }
 
 type MoveOutcome =
-	| { ok: true; locations: { dataDir: string; cacheDir: string }; renamed: boolean }
+	| {
+			ok: true;
+			locations: { dataDir: string; cacheDir: string };
+			renamed: boolean;
+			left?: string[];
+	  }
 	| { ok: false; reason: string | null };
 
 export const bridge: NativeBridge = {

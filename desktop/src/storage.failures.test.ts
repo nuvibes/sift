@@ -12,6 +12,7 @@ const fake = vi.hoisted(() => ({
 	vanishing: null as string | null,
 	truncateCopyOf: null as string | null,
 	goneOnceCopied: null as string | null,
+	heldOpen: null as string | null,
 	copied: [] as string[]
 }));
 
@@ -37,6 +38,10 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 				throw new Error('the drive was unplugged');
 			}
 			return actual.readdir(where, options as never);
+		},
+		async rm(where: string, options?: unknown) {
+			if (where === fake.heldOpen) throw new Error('a program has it open');
+			return actual.rm(where, options as never);
 		},
 		async writeFile(where: string, what: string) {
 			if (fake.refuseWrites) throw new Error('read-only');
@@ -124,6 +129,18 @@ describe('a move to another drive', () => {
 		}
 	);
 
+	it('names an old folder it could not delete', { timeout: 30_000 }, async () => {
+		const target = await emptyFolder('other-drive');
+		fake.heldOpen = current.dataDir;
+
+		const outcome = await move(current, target);
+		fake.heldOpen = null;
+
+		expect(outcome).toMatchObject({ ok: true, left: [current.dataDir] });
+		expect(await there(path.join(target, 'data', 'sift.sqlite3'))).toBe(true);
+		expect(await there(current.cacheDir)).toBe(false);
+	});
+
 	it(
 		'says a copy happened rather than claiming the rename it could not do',
 		{ timeout: 30_000 },
@@ -135,6 +152,7 @@ describe('a move to another drive', () => {
 			expect(outcome).toEqual({
 				ok: true,
 				renamed: false,
+				left: [],
 				locations: {
 					dataDir: path.join(target, 'data'),
 					cacheDir: path.join(target, 'cache')

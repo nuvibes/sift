@@ -18826,6 +18826,18 @@ export interface components {
             to_start: string;
         };
         /**
+         * LastMove
+         * @description What the last move came to, and the old folders it couldn't delete.
+         */
+        LastMove: {
+            /** Left */
+            left: string[];
+            /** Ok */
+            ok: boolean;
+            /** Refusal */
+            refusal: string | null;
+        };
+        /**
          * LastPassView
          * @description What the last run that judged anything did.
          */
@@ -26928,7 +26940,7 @@ export interface components {
             data_bytes: number;
             /** Data Dir */
             data_dir: string;
-            last_move: components["schemas"]["ActTaken"] | null;
+            last_move: components["schemas"]["LastMove"] | null;
             /** Measured At */
             measured_at: number | null;
             /** Measuring */

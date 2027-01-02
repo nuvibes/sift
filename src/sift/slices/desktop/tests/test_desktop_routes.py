@@ -36,6 +36,7 @@ class FakeShell:
         self.firewall: dict[str, Any] = {"state": "closed", "networks": ["Private"], "scope": None}
         self.garbled = False
         self.refusal: str | None = None
+        self.last_move: dict[str, Any] = {"ok": False, "refusal": "The drive filled up."}
         self.update: dict[str, Any] = {"ok": True, "version": "0.1.300"}
 
     def _taken(self) -> dict[str, Any]:
@@ -76,7 +77,7 @@ class FakeShell:
                 "cacheBytes": 20,
                 "measuredAt": 1_700_000_000_000,
                 "measuring": True,
-                "lastMove": {"ok": False, "refusal": "The drive filled up."},
+                "lastMove": self.last_move,
             }
         if method == "POST" and path in ("/storage/move", "/libraries/open"):
             return 200, self._taken()
@@ -375,8 +376,12 @@ def test_the_storage_folders_are_read_there_with_the_last_move(
         "cache_bytes": 20,
         "measured_at": 1_700_000_000_000,
         "measuring": True,
-        "last_move": {"ok": False, "refusal": "The drive filled up."},
+        "last_move": {"ok": False, "refusal": "The drive filled up.", "left": []},
     }
+
+    shell[0].last_move = {"ok": True, "refusal": None, "left": ["C:\\Lib\\data"]}
+    moved = client.get("/api/desktop/storage").json()
+    assert moved["last_move"] == {"ok": True, "refusal": None, "left": ["C:\\Lib\\data"]}
 
 
 def test_a_move_the_app_refuses_is_said_in_its_words(

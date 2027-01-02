@@ -60,6 +60,12 @@ class ActTaken(Wire):
     refusal: str | None
 
 
+class LastMove(ActTaken):
+    """What the last move came to, and the old folders it couldn't delete."""
+
+    left: list[str] = Field(default_factory=list)
+
+
 class StorageView(Wire):
     """Where Sift keeps its two folders there, and what the last move came to (null: none)."""
 
@@ -69,7 +75,7 @@ class StorageView(Wire):
     cache_bytes: int
     measured_at: int | None
     measuring: bool
-    last_move: ActTaken | None
+    last_move: LastMove | None
 
 
 class MoveStorage(Wire):

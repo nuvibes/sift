@@ -18,6 +18,8 @@ export const COPY = {
 	measuring: 'Measuring',
 	moving: 'Moving Sift data',
 	moved: 'Sift is using the new folder',
+	left: (folders: readonly string[]) =>
+		`Sift is using the new folder, but it couldn't delete ${folders.join(' and ')}. To free up the space, delete ${folders.length === 1 ? 'that folder' : 'those folders'} yourself.`,
 	inTheApp: 'Use the Sift app to choose where Sift keeps its data and saves files to.',
 	server: {
 		help: (machine: string | null) =>

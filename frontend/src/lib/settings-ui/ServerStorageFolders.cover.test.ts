@@ -98,6 +98,16 @@ it('shows the sizes in place of Measuring once the next read has them, and asks 
 	expect(storage).toHaveBeenCalledTimes(2);
 });
 
+it('names the old folder the last move left on that computer', async () => {
+	storage.mockResolvedValue({
+		...measured,
+		last_move: { ok: true, refusal: null, left: ['C:\\old\\data'] }
+	});
+	draw();
+
+	await until(() => text().includes(COPY.left(['C:\\old\\data'])));
+});
+
 it('opens the folders of that computer from the press beside the generated pictures too', async () => {
 	storage.mockResolvedValue(measured);
 	draw();

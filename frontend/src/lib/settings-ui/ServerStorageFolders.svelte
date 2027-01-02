@@ -53,6 +53,8 @@
 		report?.last_move && !report.last_move.ok ? WORDS.lastFailed(report.last_move.refusal) : null
 	);
 
+	const left = $derived(report?.last_move?.left ?? []);
+
 	async function choose() {
 		problem = null;
 		await sheet?.show();
@@ -101,6 +103,7 @@
 {#if moving}
 	<Note>{WORDS.moving(machine)}</Note>
 {/if}
+{#if left.length > 0 && !moving}<Note>{COPY.left(left)}</Note>{/if}
 <Problem message={problem ?? lastFailed} />
 
 <FolderSheet

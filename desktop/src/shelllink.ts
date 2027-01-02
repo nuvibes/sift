@@ -37,8 +37,12 @@ export interface Deferred<T> {
 	after?: () => Promise<void>;
 }
 
+export interface LastMove extends Settled {
+	left: string[];
+}
+
 export interface LinkStorage extends StorageReport {
-	lastMove: Settled | null;
+	lastMove: LastMove | null;
 }
 
 export interface ShellLink {

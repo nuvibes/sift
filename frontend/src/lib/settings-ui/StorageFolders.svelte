@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import Note from '$lib/components/common/Note.svelte';
 	import Problem from '$lib/components/common/Problem.svelte';
 	import ProgressBar from '$lib/components/common/ProgressBar.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
@@ -18,6 +19,7 @@
 	let moving = $state(false);
 	let progress = $state<MoveProgress | null>(null);
 	let problem = $state<string | null>(null);
+	let left = $state<string[]>([]);
 
 	const offered = bridge.canMoveStorage();
 	let desk = $state<ServerDesktop | null>(null);
@@ -55,12 +57,14 @@
 	async function moveIt() {
 		moving = true;
 		problem = null;
+		left = [];
 		progress = null;
 		try {
 			const outcome = await bridge.moveStorage();
 			if (outcome.ok) {
 				await read();
-				toasts.show(COPY.moved, { tone: 'success' });
+				left = outcome.left ?? [];
+				if (left.length === 0) toasts.show(COPY.moved, { tone: 'success' });
 			} else if (outcome.reason !== null) {
 				problem = outcome.reason;
 			}
@@ -110,6 +114,7 @@
 		/>
 	{/if}
 
+	{#if left.length > 0}<Note>{COPY.left(left)}</Note>{/if}
 	<Problem message={problem} />
 {:else if offersServer(desk)}
 	<ServerStorageFolders machine={desk.machine} />
