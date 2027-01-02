@@ -6,6 +6,7 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -209,32 +210,43 @@ def test_two_different_passwords_are_refused(monkeypatch: pytest.MonkeyPatch) ->
         _prompt_new_password()
 
 
-async def _nothing() -> None:
-    return None
+class _Lent:
+    def __init__(self, database: Database) -> None:
+        self._database = database
+        self.closed = 0
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._database, name)
+
+    async def connect(self) -> None:
+        return None
+
+    async def close(self) -> None:
+        self.closed += 1
 
 
 @pytest.fixture
 def at_the_console(
     monkeypatch: pytest.MonkeyPatch, auth_db: Database, tmp_path: Path
-) -> Callable[..., None]:
+) -> Callable[..., _Lent]:
 
-    def _drive(*, answer: str, password: str = PASSWORD_TWO) -> None:
+    def _drive(*, answer: str, password: str = PASSWORD_TWO) -> _Lent:
+        lent = _Lent(auth_db)
         monkeypatch.setattr(admin_cli, "get_settings", lambda: SimpleNamespace(data_dir=tmp_path))
         monkeypatch.setattr(admin_cli, "check_sqlite_capabilities", lambda **_: None)
         monkeypatch.setattr(
             "sift.slices.auth.admin_cli.Database.for_data_dir",
-            classmethod(lambda cls, _: auth_db),
+            classmethod(lambda cls, _: lent),
         )
-        monkeypatch.setattr(auth_db, "connect", _nothing)
-        monkeypatch.setattr(auth_db, "close", _nothing)
         monkeypatch.setattr("builtins.input", lambda *_: answer)
         monkeypatch.setattr("getpass.getpass", lambda *_: password)
+        return lent
 
     return _drive
 
 
 async def test_the_console_run_resets_the_only_admin(
-    at_the_console: Callable[..., None],
+    at_the_console: Callable[..., _Lent],
     service: AuthService,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -249,7 +261,7 @@ async def test_the_console_run_resets_the_only_admin(
 
 
 async def test_saying_no_changes_nothing(
-    at_the_console: Callable[..., None],
+    at_the_console: Callable[..., _Lent],
     service: AuthService,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -263,7 +275,7 @@ async def test_saying_no_changes_nothing(
 
 
 async def test_the_account_can_be_named_on_the_command_line(
-    at_the_console: Callable[..., None], service: AuthService
+    at_the_console: Callable[..., _Lent], service: AuthService
 ) -> None:
     await service.create_first_admin("kate", PASSWORD)
     at_the_console(answer="reset")
@@ -274,24 +286,16 @@ async def test_the_account_can_be_named_on_the_command_line(
 
 
 async def test_the_database_is_closed_even_when_the_reset_fails(
-    at_the_console: Callable[..., None],
+    at_the_console: Callable[..., _Lent],
     service: AuthService,
-    auth_db: Database,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     await service.create_first_admin("kate", PASSWORD)
-    at_the_console(answer="reset")
-    closed: list[bool] = []
-    monkeypatch.setattr(auth_db, "close", lambda: _record(closed))
+    lent = at_the_console(answer="reset")
 
     with pytest.raises(ResetError):
         await admin_cli._run("nobody")
 
-    assert closed == [True]
-
-
-async def _record(seen: list[bool]) -> None:
-    seen.append(True)
+    assert lent.closed == 1
 
 
 def test_a_problem_ends_the_command_with_a_message_rather_than_a_traceback(

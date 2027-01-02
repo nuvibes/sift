@@ -202,6 +202,9 @@ async def temp_db(tmp_path: Path) -> AsyncIterator[Database]:
         yield database
     finally:
         await database.close()
+    if database._writer is not None:
+        await Database.close(database)
+        pytest.fail("the test replaced the close of its database, which stayed open")
 
 
 def let_closed_databases_go() -> None:
