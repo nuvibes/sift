@@ -3,14 +3,18 @@
 from __future__ import annotations
 
 import asyncio
+import json
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Any
 
 import pytest
 from structlog.testing import capture_logs
 
-from sift.kernel.access import Repository, visibility
+from sift.kernel.access import Repository, visibility, visibility_refill, visibility_settled
 from sift.kernel.access import visibility_by_media as bm
 from sift.kernel.db import Connection, Database
+from sift.kernel.ids import new_id
 from sift.testing.fixtures import Actors, World
 from sift.testing.logs import uncached_log
 
@@ -167,3 +171,170 @@ async def test_a_drop_another_run_finished_first_takes_nothing_it_has_counted_si
     assert held is not None and held["done"] == 1
     async with temp_db.write() as connection:
         assert await visibility.differences(connection) == []
+
+
+async def _filed(database: Database, world: World, many: int) -> list[tuple[str]]:
+    files = [new_id() for _ in range(many)]
+    async with database.write() as connection:
+        await connection.execute("UPDATE people SET country = 'GB' WHERE id = ?", (world.person,))
+        await connection.executemany(
+            "INSERT INTO assets (id, identity, identity_version, media_type, added_at)"
+            " VALUES (?, ?, 1, 'video', 0)",
+            [(one, one) for one in files],
+        )
+        await connection.executemany(
+            "INSERT INTO asset_locations (id, asset_id, root_id, folder_id, rel_path, filename,"
+            " first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, ?, 'a.mp4', 0, 0)",
+            [(new_id(), one, world.root, world.leaf, one) for one in files],
+        )
+        await connection.executemany(
+            "INSERT INTO asset_people (asset_id, person_id) VALUES (?, ?)",
+            [(one, world.person) for one in files],
+        )
+        await connection.executemany(
+            "INSERT INTO photo_set_items (photo_set_id, asset_id) VALUES (?, ?)",
+            [(world.photo_set, one) for one in files],
+        )
+    return [(one,) for one in files]
+
+
+async def _counted_out(database: Database) -> None:
+    while await visibility_refill.next_page(database):
+        pass
+
+
+_PRESSES = {
+    "a folder renamed after a person came off files": (
+        "DELETE FROM asset_people WHERE asset_id = ?",
+        "UPDATE folders SET name = 'Renamed' WHERE id = :other",
+    ),
+    "a Photo Set renamed after files left another": (
+        "DELETE FROM photo_set_items WHERE asset_id = ?",
+        "UPDATE photo_sets SET name = 'Renamed' WHERE id = :photo_set",
+    ),
+}
+
+
+@pytest.mark.parametrize("press", _PRESSES)
+async def test_a_set_made_stale_while_a_press_is_counted_is_dropped_after_it(
+    access: Repository,
+    actors: Actors,
+    world: World,
+    temp_db: Database,
+    monkeypatch: pytest.MonkeyPatch,
+    press: str,
+) -> None:
+    monkeypatch.setattr(bm, "RUN_FILLS", False)
+    monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
+    taken, renamed = _PRESSES[press]
+    files = await _filed(temp_db, world, visibility_settled.LEFT_FROM)
+    await _counted_out(temp_db)
+    async with temp_db.write() as connection:
+        assert await visibility.differences(connection) == []
+        await connection.executemany(taken, files)
+    assert await temp_db.fetch_all(visibility_settled.ANY_FILE_OWED)
+    await temp_db.execute(renamed, {"other": world.other, "photo_set": world.photo_set})
+
+    for fill in bm.STALED_BY_A_NAME:
+        await bm._drop_stale(temp_db, fill)
+        async with temp_db.write() as connection:
+            assert await bm.fill_page(connection, fill=fill) in (None, False)
+    await _counted_out(temp_db)
+    await bm.fill_in_background(temp_db)
+
+    assert await bm.fill_owed(temp_db) is False
+    async with temp_db.write() as connection:
+        assert await visibility.differences(connection) == []
+
+
+_KEPT_OF = (
+    "SELECT DISTINCT user_id FROM viewer_entity_counts"
+    " WHERE kind IN (SELECT value FROM json_each(?))"
+)
+_RECORDED_OF = (
+    "SELECT kind FROM visibility_members WHERE kind IN (SELECT value FROM json_each(?)) LIMIT 1"
+)
+
+
+@pytest.mark.parametrize("press", _PRESSES)
+async def test_a_press_between_two_users_of_a_drop_records_nothing_of_what_is_dropped(
+    access: Repository,
+    actors: Actors,
+    world: World,
+    temp_db: Database,
+    monkeypatch: pytest.MonkeyPatch,
+    press: str,
+) -> None:
+    monkeypatch.setattr(bm, "RUN_FILLS", False)
+    monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
+    taken, renamed = _PRESSES[press]
+    files = await _filed(temp_db, world, visibility_settled.LEFT_FROM)
+    await temp_db.execute(
+        "INSERT INTO acl_grants (id, object_type, subject_user_id, effect, created_at)"
+        " VALUES (?, 'global', ?, 'share', 0)",
+        (new_id(), actors.guest.id),
+    )
+    await _counted_out(temp_db)
+    await temp_db.execute(renamed, {"other": world.other, "photo_set": world.photo_set})
+    (fill, *_rest) = [
+        one for one in bm.STALED_BY_A_NAME if await temp_db.fetch_all(one.sql(bm._STALE_NOW))
+    ]
+    kinds = (json.dumps(list(fill.sources)),)
+    assert len(await temp_db.fetch_all(_KEPT_OF, kinds)) == 2
+    write = temp_db.write
+    pressed: list[str] = []
+
+    @asynccontextmanager
+    async def then_the_press() -> AsyncIterator[Connection]:
+        async with write() as connection:
+            yield connection
+        if not pressed and len(await temp_db.fetch_all(_KEPT_OF, kinds)) == 1:
+            pressed.append(press)
+            async with write() as connection:
+                await connection.executemany(taken, files)
+            assert await temp_db.fetch_all(visibility_settled.ANY_FILE_OWED)
+            assert await temp_db.fetch_all("SELECT 1 FROM visibility_members LIMIT 1")
+            assert await temp_db.fetch_all(_RECORDED_OF, kinds) == []
+
+    with monkeypatch.context() as between:
+        between.setattr(temp_db, "write", then_the_press)
+        await bm._drop_stale(temp_db, fill)
+    assert pressed == [press]
+    assert await temp_db.fetch_all(_KEPT_OF, kinds) == []
+    await _counted_out(temp_db)
+    await bm.fill_in_background(temp_db)
+
+    async with temp_db.write() as connection:
+        assert await visibility.differences(connection) == []
+
+
+@pytest.mark.parametrize("fill", bm.CHECKED_ONCE, ids=lambda one: one.marker)
+async def test_a_library_of_version_fifty_seven_recounts_what_is_kept_by_a_name_once(
+    access: Repository,
+    actors: Actors,
+    world: World,
+    temp_db: Database,
+    monkeypatch: pytest.MonkeyPatch,
+    fill: bm.Fill,
+) -> None:
+    monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
+    monkeypatch.setattr(bm, "RUN_FILLS", False)
+    await _filed(temp_db, world, 3)
+    await _counted_out(temp_db)
+    async with temp_db.write() as connection:
+        changed = await connection.execute(
+            "UPDATE viewer_entity_counts SET permitted = permitted + 1"
+            " WHERE kind IN (SELECT value FROM json_each(?))",
+            (json.dumps(list(fill.sources)),),
+        )
+        assert changed.rowcount > 0
+        assert await visibility.differences(connection) != []
+        await visibility.initialize(connection, 57)
+    assert await bm._sets_to_check(temp_db) == [bm.BY_COLUMN, *bm.CHECKED_ONCE]
+
+    await bm.check_columns(temp_db)
+
+    assert await bm.fill_owed(temp_db) is False
+    async with temp_db.write() as connection:
+        assert await visibility.differences(connection) == []
+    assert await bm._sets_to_check(temp_db) == [bm.BY_COLUMN]

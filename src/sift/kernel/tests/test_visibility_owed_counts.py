@@ -691,6 +691,7 @@ async def _rows_each_hide_leaves(database: Database, user: str, root: str) -> di
 
 _STEP_43, _STEP_44 = "visibility.owed_read_from_their_files", "visibility.hides_unstaged"
 _STEP_45, _STEP_53 = "visibility.sizes_in_thousands", "visibility.total_kept_whole"
+_STEP_58 = "visibility.names_to_check"
 
 
 async def test_a_library_from_before_hides_the_same_rows_and_recounts_nothing(
@@ -706,8 +707,8 @@ async def test_a_library_from_before_hides_the_same_rows_and_recounts_nothing(
     differ = {name for name, body in built.items() if older[name] != body}
     assert older.keys() == built.keys() and len(differ) == 3 * len(visibility_hide_steps._KIND_OF)
     opened: tuple[tuple[int, list[str]], ...] = (
-        (42, [_STEP_43, _STEP_44, _STEP_45, _STEP_53]),
-        (43, [_STEP_44, _STEP_45, _STEP_53]),
+        (42, [_STEP_43, _STEP_44, _STEP_45, _STEP_53, _STEP_58]),
+        (43, [_STEP_44, _STEP_45, _STEP_53, _STEP_58]),
         (visibility.VERSION, []),
     )
     for at, steps in opened:

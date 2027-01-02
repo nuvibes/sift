@@ -55,6 +55,9 @@ _FINISHED = "UPDATE <<MARKER>> SET done = 1 WHERE id = 1"
 STALE = "!"
 _STALED = "UPDATE <<MARKER>> SET upto = '!', done = 0 WHERE id = 1"
 _STALE_NOW = "SELECT 1 FROM <<MARKER>> WHERE id = 1 AND upto = '!'"
+_TO_CHECK = "UPDATE <<MARKER>> SET upto = '?' WHERE id = 1 AND done = 1"
+_TO_CHECK_NOW = "SELECT '<<MARKER>>' AS marker FROM <<MARKER>> WHERE id = 1 AND upto = '?'"
+_CHECKED = "UPDATE <<MARKER>> SET upto = '' WHERE id = 1 AND upto = '?'"
 _DROPPED_WHOLE = "UPDATE <<MARKER>> SET upto = '' WHERE id = 1 AND upto = '!'"
 
 _SOURCES = {
@@ -364,6 +367,8 @@ UNSETTLED = (
     + visibility_settled.ANY_OWED
 )
 
+_STALE_AND_SETTLED = _STALE_NOW + " AND NOT EXISTS (" + UNSETTLED + ")"
+
 _NEXT_UPTO = "SELECT MAX(id) AS upto FROM (SELECT id FROM assets WHERE id > ? ORDER BY id LIMIT ?)"
 
 _FILL_PAGE = (
@@ -422,6 +427,17 @@ async def restart_columns(connection: Connection) -> None:
     await connection.execute(COLUMN_STALED)
 
 
+CHECKED_ONCE = (BY_LINK_PLACE, BY_SET_NAME, BY_ENRICHED)
+_ANY_TO_CHECK = " UNION ALL ".join(fill.sql(_TO_CHECK_NOW) for fill in CHECKED_ONCE)
+
+
+async def check_names_once(connection: Connection) -> None:
+    for fill in CHECKED_ONCE:
+        # nosemgrep: sift-no-string-built-sql
+        await connection.execute(fill.sql(_TO_CHECK))
+    log.info("visibility.names_to_check")
+
+
 async def make_whole(connection: Connection) -> None:
     for fill in FILLS:
         await connection.execute(fill.sql(_CREATE))
@@ -434,11 +450,11 @@ async def fill_page(
     held = next(iter(await connection.execute_fetchall(fill.sql(_HELD))), None)
     if held is None or held["done"]:
         return False
-    if held["upto"] == STALE:
-        return True
     # nosemgrep: sift-no-string-built-sql
     if await connection.execute_fetchall(UNSETTLED):
         return None
+    if held["upto"] == STALE:
+        return True
     after = str(held["upto"])
     rows = list(await connection.execute_fetchall(_NEXT_UPTO, (after, limit)))
     upto = rows[0]["upto"] if rows else None
@@ -464,7 +480,8 @@ async def fill_owed(database: Database) -> bool:
 
 
 async def _drop_stale(database: Database, fill: Fill) -> None:
-    if not await database.fetch_all(fill.sql(_STALE_NOW)):
+    # nosemgrep: sift-no-string-built-sql
+    if not await database.fetch_all(fill.sql(_STALE_AND_SETTLED)):
         return
     log.info("visibility.by_media_dropping", marker=fill.marker)
     for user in await database.fetch_all(_EVERY_USER):
@@ -566,6 +583,17 @@ async def columns_whole(database: Database) -> bool:
     )
 
 
+async def _sets_to_check(database: Database) -> list[Fill]:
+    # nosemgrep: sift-no-string-built-sql
+    once = {str(row["marker"]) for row in await database.fetch_all(_ANY_TO_CHECK)}
+    always = [BY_COLUMN] if await columns_whole(database) else []
+    return always + [fill for fill in CHECKED_ONCE if fill.marker in once]
+
+
+async def check_owed(database: Database) -> bool:
+    return bool(await _sets_to_check(database))
+
+
 async def _rows_apart(database: Database, one: Counted) -> int:
     from sift.kernel.access.visibility_kinds import _every_kind_joined
     from sift.kernel.access.visibility_tables import _ENTITY_COUNT_ROWS_ONE
@@ -585,20 +613,29 @@ async def _rows_apart(database: Database, one: Counted) -> int:
 async def check_columns(database: Database) -> None:
     from sift.kernel.access.visibility_kinds import counted
 
+    sets = await _sets_to_check(database)
+    by_kind = {one.kind: one for one in counted()}
+    apart: list[Fill] = []
     began = time.monotonic()
     longest = 0.0
-    for one in [one for one in counted() if one.kind in BY_COLUMN_KINDS]:
-        asked = time.monotonic()
-        differing = await _rows_apart(database, one)
-        longest = max(longest, time.monotonic() - asked)
-        if differing:
-            log.warning("visibility.by_column_out_of_step", kind=one.kind, rows=differing)
-            break
-    else:
+    for fill in sets:
+        for kind in fill.sources:
+            asked = time.monotonic()
+            differing = await _rows_apart(database, by_kind[kind])
+            longest = max(longest, time.monotonic() - asked)
+            if differing:
+                log.warning("visibility.by_column_out_of_step", kind=kind, rows=differing)
+                apart.append(fill)
+                break
+    if not apart:
         ms = round((time.monotonic() - began) * 1000)
         log.info("visibility.by_column_checked", ms=ms, longest_ms=round(longest * 1000))
+    told = [fill for fill in sets if fill in apart or fill in CHECKED_ONCE]
+    if not told:
         return
     async with database.write() as connection:
-        # nosemgrep: sift-no-string-built-sql
-        await connection.execute(COLUMN_STALED)
-    await fill_in_background(database)
+        for fill in told:
+            # nosemgrep: sift-no-string-built-sql
+            await connection.execute(fill.sql(_STALED if fill in apart else _CHECKED))
+    if apart:
+        await fill_in_background(database)

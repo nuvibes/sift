@@ -137,7 +137,7 @@ log = get_logger(__name__)
 
 
 COMPONENT = "visibility"
-VERSION = 57
+VERSION = 58
 
 
 def _agree_on_keys(new: Watched) -> None:
@@ -620,6 +620,7 @@ def _steps() -> tuple[tuple[int, int, _Step], ...]:
         (54, 55, _alone(list_no_file_for_a_show)),
         (55, 56, _alone(call_what_every_hide_does)),
         (56, 57, _alone(name_what_a_kind_is_read_from)),
+        (40, 58, _alone(by.check_names_once)),
     )
 
 
@@ -952,5 +953,5 @@ register_schema_initializer(
 )
 register_schema_invariant(COMPONENT, keep_true)
 after_boot(visibility_by_media.fill_in_background, visibility_by_media.fill_owed)
-after_boot(visibility_by_media.check_columns, visibility_by_media.columns_whole)
+after_boot(visibility_by_media.check_columns, visibility_by_media.check_owed)
 after_boot(visibility_refill.remember, visibility_refill.holds_pages)

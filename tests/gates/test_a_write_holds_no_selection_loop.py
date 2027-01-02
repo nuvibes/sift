@@ -14,6 +14,9 @@ SOURCE = Path(__file__).resolve().parents[2] / "src" / "sift"
 WRITES = frozenset({"write", "telling", "writing", "_writing", "pressed"})
 
 BOUNDED: dict[str, str] = {
+    "kernel/access/visibility_by_media.py::check_columns::told": (
+        "one statement a set of kept counts, of four sets"
+    ),
     "kernel/messages.py::tell_what_arrived::groupby(arrived, key=lambda one: (one[0], one[1]))": (
         "one message a guest and kind with something new, of six kinds, each a few statements"
     ),
