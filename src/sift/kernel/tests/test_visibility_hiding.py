@@ -572,3 +572,23 @@ async def test_a_library_at_version_forty_seven_gains_the_pages_without_a_rebuil
     await many.press("tag")
     assert await many.held_back() == set(many.files)
     await many.whole()
+
+
+async def test_the_pictures_move_again_once_the_last_page_is_hidden(many: Many) -> None:
+    async def stamp() -> int:
+        row = await many.database.fetch_one(
+            "SELECT cache_stamp FROM users WHERE id = ?", (many.admin,)
+        )
+        assert row is not None
+        return int(row["cache_stamp"])
+
+    between: list[int] = []
+
+    async def look(_writes: int) -> None:
+        between.append(await stamp())
+
+    async with _between_writes(many, look):
+        await many.press("tag")
+
+    assert await many.held_back() >= set(many.files)
+    assert await stamp() > between[1], "a picture read while the pages ran keeps its address"

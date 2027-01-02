@@ -7,6 +7,7 @@ from dataclasses import replace
 
 import pytest
 
+import sift.slices.faces.schema
 import sift.slices.stash_boxes.schema
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Effect, ObjectType, Repository, Viewer
@@ -199,3 +200,33 @@ async def test_a_file_s_history_names_no_person_or_tag_the_guest_may_not_be_show
             ("person", UNSEEN, "Fenn Marchetti"),
             ("tag", TAG, "poolside"),
         }
+
+
+async def test_a_name_sift_only_suspects_is_said_to_an_admin_and_never_to_a_guest(
+    temp_db: Database, access: Repository, actors: Actors, library: None
+) -> None:
+    await temp_db.execute(
+        "INSERT INTO people (id, name, created_at) VALUES (?, 'Fenn Marchetti', 0)", (UNSEEN,)
+    )
+    await temp_db.execute(
+        "INSERT INTO face_scans (asset_id, status, depth, coverage, frames_sampled, track_count,"
+        " identified_count, detector, recognizer, settings_digest, scanned_at)"
+        " VALUES (?, 'none_identified', 'fast', 1.0, 10, 1, 0, 'd', 'r', 'x', 1000)",
+        (SHARED,),
+    )
+    await temp_db.execute(
+        "INSERT INTO face_tracks (id, asset_id, started_ms, ended_ms, seen_in, quality, person_id,"
+        " confidence, attribution, attributed_at, created_at)"
+        " VALUES ('track', ?, 0, 1, 1, 1.0, ?, 0.5, 'suggested', 1000, 1000)",
+        (SHARED, UNSEEN),
+    )
+
+    said = {}
+    for viewer in (actors.admin, actors.guest):
+        events = await history_of_asset(temp_db, access, await _as(access, viewer), SHARED)
+        said[viewer.id] = [one.pieces for one in events if one.kind == "face_run"]
+
+    (to_admin,), (to_guest,) = said[actors.admin.id], said[actors.guest.id]
+    assert UNSEEN in {one.id for one in _pieces(to_admin)}
+    assert UNSEEN not in {one.id for one in _pieces(to_guest)}
+    assert "Fenn" not in "".join(one.text for one in _pieces(to_guest))

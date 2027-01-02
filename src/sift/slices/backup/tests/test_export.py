@@ -602,3 +602,18 @@ def test_a_carried_file_gone_as_its_folder_is_listed_is_not_named(
 
     monkeypatch.setattr(backup_packing, "listed", taken_meanwhile)
     assert backup_packing._files_under(tmp_path) == [tmp_path / "in" / "kept.jpg"]
+
+
+async def test_another_backup_folder_gives_back_the_one_before(
+    backup: BackupService, prepared_db: Database, settings: Settings, tmp_path: Path, actors: Actors
+) -> None:
+    store = LibraryStore(prepared_db, settings)
+    first, second = tmp_path / "drive-d" / "one", tmp_path / "drive-e" / "two"
+    for folder in (first, second):
+        folder.mkdir(parents=True)
+        await store.grant(folder)
+
+    await backup.set_schedule(actors.admin, folder=str(second), every_days=1)
+
+    held = [Path(grant.abs_path) for grant in await store.grants()]
+    assert first.resolve() not in held

@@ -234,6 +234,17 @@ async def test_undo_puts_the_site_back_whole(db: Database) -> None:
     assert await account_for(db, HER) is None, "the answer outlived its Undo"
 
 
+async def test_a_site_put_back_was_last_edited_when_it_was(db: Database) -> None:
+    await _a_site(db, HER_SITE, HER, scenes=((HER,),) * 3)
+    await db.execute("UPDATE sites SET edited_at = 42 WHERE id = ?", (HER_SITE,))
+    await _repaired(db)
+
+    assert await CreatorStudios(db).put_back(await _moved_payload(db))
+
+    row = await db.fetch_one("SELECT edited_at FROM sites WHERE id = ?", (HER_SITE,))
+    assert row is not None and row["edited_at"] == 42
+
+
 async def test_a_site_with_a_file_filed_by_hand_keeps_it_and_the_box_files_move(
     db: Database,
 ) -> None:
