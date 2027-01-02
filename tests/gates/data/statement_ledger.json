@@ -6494,6 +6494,14 @@
    },
    "why": "the schema read at the start names 138 more views and seven more triggers: what each kind of thing is counted from, and what a reader is owed of it, each written once in place of up to eleven times, so the schema is a third shorter to parse"
   },
+  "select:sqlite_master#34934831@start": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 6352,
+    "80000": 6352
+   },
+   "why": "behind the start, before the kept counts are checked: whether their marker is there; one row"
+  },
   "select:sqlite_master#3ab1d857": {
    "stage": "db.read",
    "steps": {
@@ -7919,6 +7927,14 @@
     "80000": 0
    }
   },
+  "select:visibility_by_column#08820355@start": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "why": "behind the start: whether the kept counts are whole, and so can be checked; one row"
+  },
   "select:visibility_by_column#a4fdbc98": {
    "stage": "db.write",
    "steps": {
@@ -7987,6 +8003,21 @@
     "20000": 0,
     "80000": 0
    }
+  },
+  "select:visibility_by_link_place#e559a6ab": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   }
+  },
+  "select:visibility_by_link_place#e559a6ab@start": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "behind the start: which of three sets kept by a name a library from before has still to check once; one row each"
   },
   "select:visibility_by_measure#3b1c4e10": {
    "stage": "db.read",
