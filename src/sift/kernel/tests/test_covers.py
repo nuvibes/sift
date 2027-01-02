@@ -7,9 +7,9 @@ from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.testclient import TestClient
 
 from sift.kernel import media
 from sift.kernel.access import Viewer
@@ -98,10 +98,10 @@ async def _store(tmp_path: Path) -> CoverPictures:
 pytestmark = pytest.mark.anyio
 
 
-def _asked(app: FastAPI, *, art: str | None = "v1") -> Any:
-    # quirk: A TestClient left open by a failing test holds a thread that stops the interpreter from exiting
-    with TestClient(app) as client:
-        return client.get("/cover" if art is None else f"/cover?v={art}")
+async def _asked(app: FastAPI, *, art: str | None = "v1") -> Any:
+    sent = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=sent, base_url="http://sift") as client:
+        return await client.get("/cover" if art is None else f"/cover?v={art}")
 
 
 class TestTheRefusals:
@@ -225,7 +225,7 @@ class TestWhatIsAskedFor:
                 pictures=pictures,
             )
 
-        answer = _asked(app)
+        answer = await _asked(app)
 
         assert answer.status_code == 200
         assert access.asked == [], "the file was never read: the upload answered first"
@@ -250,7 +250,7 @@ class TestSendingIt:
                 pictures=pictures,
             )
 
-        answer = _asked(app)
+        answer = await _asked(app)
 
         assert answer.status_code == 200
         assert answer.headers["content-type"] == "image/jpeg"
@@ -276,7 +276,7 @@ class TestSendingIt:
                 pictures=pictures,
             )
 
-        answer = _asked(app)
+        answer = await _asked(app)
 
         assert answer.status_code == 200
         assert "no-cache" in answer.headers["cache-control"]
@@ -301,7 +301,7 @@ class TestHowLongItMayBeKept:
                 pictures=pictures,
             )
 
-        answer = _asked(app, art="v1.a1")
+        answer = await _asked(app, art="v1.a1")
 
         assert "max-age" in answer.headers["cache-control"]
 
@@ -325,8 +325,8 @@ class TestHowLongItMayBeKept:
                 pictures=pictures,
             )
 
-        assert "no-cache" in _asked(app, art="v1.a2").headers["cache-control"]
-        assert "no-cache" in _asked(app, art="v1").headers["cache-control"]
+        assert "no-cache" in (await _asked(app, art="v1.a2")).headers["cache-control"]
+        assert "no-cache" in (await _asked(app, art="v1")).headers["cache-control"]
 
     async def test_a_cover_asked_for_without_its_token_may_not_be_kept(
         self, tmp_path: Path
@@ -348,7 +348,7 @@ class TestHowLongItMayBeKept:
                 pictures=pictures,
             )
 
-        answer = _asked(app, art=None)
+        answer = await _asked(app, art=None)
 
         assert "no-cache" in answer.headers["cache-control"]
         assert "max-age" not in answer.headers["cache-control"]
@@ -373,12 +373,12 @@ class TestHowLongItMayBeKept:
                 pictures=pictures,
             )
 
-        answer = _asked(app, art="v1.a1")
+        answer = await _asked(app, art="v1.a1")
 
         assert "no-cache" in answer.headers["cache-control"]
         assert "max-age" not in answer.headers["cache-control"]
-        assert "no-cache" in _asked(app, art="v1.a1.1000").headers["cache-control"]
-        assert "immutable" in _asked(app, art="v1.a1.61500").headers["cache-control"]
+        assert "no-cache" in (await _asked(app, art="v1.a1.1000")).headers["cache-control"]
+        assert "immutable" in (await _asked(app, art="v1.a1.61500")).headers["cache-control"]
 
     async def test_an_uploaded_cover_may_not_be_kept_unless_the_address_names_it(
         self, tmp_path: Path
@@ -398,13 +398,16 @@ class TestHowLongItMayBeKept:
                 pictures=pictures,
             )
 
-        answer = _asked(app)
+        answer = await _asked(app)
 
         assert "no-cache" in answer.headers["cache-control"]
         stamped = face_version(A_VIEWER.cache_stamp)
-        assert "no-cache" in _asked(app, art=f".{upload_id}").headers["cache-control"]
-        assert "no-cache" in _asked(app, art=f"{stamped}.other").headers["cache-control"]
-        assert "immutable" in _asked(app, art=f"{stamped}.{upload_id}").headers["cache-control"]
+        assert "no-cache" in (await _asked(app, art=f".{upload_id}")).headers["cache-control"]
+        assert "no-cache" in (await _asked(app, art=f"{stamped}.other")).headers["cache-control"]
+        assert (
+            "immutable"
+            in (await _asked(app, art=f"{stamped}.{upload_id}")).headers["cache-control"]
+        )
 
 
 class TestTakingAPictureIn:
@@ -791,7 +794,7 @@ class TestTheShippedLogo:
                 instead=logo,
             )
 
-        answer = _asked(app)
+        answer = await _asked(app)
 
         assert answer.status_code == 200
         assert answer.headers["content-type"] == "image/png"
@@ -823,7 +826,7 @@ class TestTheShippedLogo:
         app = self._logo_app(tmp_path, logo, await _store(tmp_path))
         named = f"{face_version(A_VIEWER.cache_stamp)}.{token_of(logo)}"
 
-        kept = _asked(app, art=named)
+        kept = await _asked(app, art=named)
 
         assert kept.status_code == 200
         assert "immutable" in kept.headers["cache-control"]
@@ -837,7 +840,7 @@ class TestTheShippedLogo:
         stamp = face_version(A_VIEWER.cache_stamp)
 
         for art in (stamp, f"{stamp}.not-this-picture", f".{token_of(logo)}", None):
-            answer = _asked(app, art=art)
+            answer = await _asked(app, art=art)
             assert answer.status_code == 200
             assert "no-cache" in answer.headers["cache-control"], art
             assert "immutable" not in answer.headers["cache-control"], art
@@ -985,7 +988,7 @@ class TestAFrameThatCannotBeCut:
                 pictures=pictures,
             )
 
-        answer = _asked(app, art=f"v1.a1.{_A_WINDOW.token}")
+        answer = await _asked(app, art=f"v1.a1.{_A_WINDOW.token}")
 
         assert answer.status_code == 200
         assert answer.headers["cache-control"] == "private, no-cache"
