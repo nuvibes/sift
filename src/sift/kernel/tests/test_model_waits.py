@@ -15,7 +15,14 @@ import pytest
 from sift.kernel import log as log_module
 from sift.kernel.config import Settings
 from sift.kernel.hardware import HardwareReport
-from sift.kernel.jobs import JobContext, JobQueue, WorkerPool, register_handler, worker_pool
+from sift.kernel.jobs import (
+    JobContext,
+    JobQueue,
+    WaitsFor,
+    WorkerPool,
+    register_handler,
+    worker_pool,
+)
 from sift.kernel.log import JobCost, costing, note_model_wait
 from sift.kernel.ml import child as ml_child
 from sift.kernel.ml import gather
@@ -287,9 +294,9 @@ async def test_the_wait_reaches_the_job_s_line_and_the_minute(
     assert log_module.job_cost() is None
 
 
-@pytest.mark.parametrize("words", [(), ("The models aren't here.", "No models.")])
-async def test_models_arriving_start_the_tasks_in_their_words_or_every_file_of_several_products(
-    monkeypatch: pytest.MonkeyPatch, words: tuple[str, ...]
+@pytest.mark.parametrize("what", [None, WaitsFor.FACE_MODELS])
+async def test_models_arriving_start_the_tasks_that_wait_for_them_or_every_file_of_several_products(
+    monkeypatch: pytest.MonkeyPatch, what: WaitsFor | None
 ) -> None:
     asked: list[dict[str, str]] = []
 
@@ -300,9 +307,9 @@ async def test_models_arriving_start_the_tasks_in_their_words_or_every_file_of_s
 
     monkeypatch.setattr("sift.kernel.jobs.registered_product_carriers", lambda: {"b", "a"})
 
-    started = await try_parked_again(Queue(), waiting_for=words)  # type: ignore[arg-type]
+    started = await try_parked_again(Queue(), waiting_for=what)  # type: ignore[arg-type]
 
-    if not words:
+    if what is None:
         assert (asked, started) == ([{"job_type": "a"}, {"job_type": "b"}], ["job-1", "job-2"])
     else:
-        assert (asked, started) == ([{"waiting_for": one} for one in words], ["job-1", "job-2"])
+        assert (asked, started) == ([{"waiting_for": "face_models"}], ["job-1"])

@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 from sift.kernel import sampling as sampler
 from sift.kernel.content import ContentStore
-from sift.kernel.jobs import BACKGROUND_PRIORITY, JobQueue
+from sift.kernel.jobs import BACKGROUND_PRIORITY, JobQueue, WaitsFor
 from sift.kernel.log import get_logger
 from sift.kernel.ml.weights import try_parked_again
 from sift.kernel.version import app_version
@@ -61,7 +61,7 @@ async def _models_put_here(
     queue: JobQueue, recognition: faces.FaceService, parked: ParkedFiles | None
 ) -> None:
     if await recognition.weights_problem() is None:
-        await try_parked_again(queue, waiting_for=faces.WAITS_FOR_THE_MODELS)
+        await try_parked_again(queue, waiting_for=WaitsFor.FACE_MODELS)
     elif parked is not None and await parked.can_make_more(queue):
         await try_parked_again(queue)
 

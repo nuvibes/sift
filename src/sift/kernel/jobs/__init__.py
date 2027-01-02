@@ -14,8 +14,6 @@ from sift.kernel.jobs.queue import (
     STOP_TO_HAND_BACK,
     STOP_TO_PAUSE,
     TERMINAL_STATES,
-    UNLOCK_WAIT,
-    WAITS_FOR_A_SIGN_IN,
     Beat,
     Ended,
     Ending,
@@ -37,10 +35,10 @@ from sift.kernel.jobs.queue import (
     TaskRun,
     UnknownJobType,
     WaitingForPassword,
+    WaitsFor,
     WorkKind,
     WorkSummary,
     folded_state,
-    waits_for_password,
 )
 from sift.kernel.jobs.recovery import recover
 from sift.kernel.jobs.retrying import backoff, backs_off
@@ -114,9 +112,7 @@ __all__ = [
     "STOP_TO_HAND_BACK",
     "STOP_TO_PAUSE",
     "TERMINAL_STATES",
-    "UNLOCK_WAIT",
     "WAITED_ON_PRIORITY",
-    "WAITS_FOR_A_SIGN_IN",
     "Beat",
     "Ended",
     "Ending",
@@ -150,6 +146,7 @@ __all__ = [
     "TaskRun",
     "UnknownJobType",
     "WaitingForPassword",
+    "WaitsFor",
     "WorkAhead",
     "WorkKind",
     "WorkSummary",
@@ -183,5 +180,4 @@ __all__ = [
     "schema",
     "sweep",
     "unlisted_job_types",
-    "waits_for_password",
 ]

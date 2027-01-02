@@ -13,6 +13,7 @@ from sift.kernel.jobs import (
     JobBlocked,
     JobContext,
     JobQueue,
+    WaitsFor,
     register_handler,
 )
 from sift.kernel.records import FoundRecord, Subject
@@ -240,7 +241,7 @@ async def test_several_that_went_wrong_are_counted_and_listed_for_show_which(
 async def test_sealed_keys_still_park_the_whole_batch(
     context_for: Callable[..., Awaitable[JobContext]],
 ) -> None:
-    entities = _Entities([JobBlocked("the stash-box keys are sealed")])
+    entities = _Entities([JobBlocked("the stash-box keys are sealed", WaitsFor.SIGN_IN)])
     context = await context_for(
         STASH_ENRICH,
         {

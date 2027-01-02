@@ -19,7 +19,7 @@ from sift.kernel.changes import About, announce_now
 from sift.kernel.client import Client
 from sift.kernel.db import Database, Row, point_read, sole_row
 from sift.kernel.ids import new_id
-from sift.kernel.jobs import WAITS_FOR_A_SIGN_IN, JobQueue
+from sift.kernel.jobs import JobQueue, WaitsFor
 from sift.kernel.log import get_logger, security_event
 from sift.kernel.messages import Kind, Thing, post_to_admins
 from sift.kernel.wiring import Part
@@ -798,8 +798,7 @@ class AuthService(ManagedUsers):
 
     async def _release_blocked_jobs(self) -> None:
         if self._queue is not None and self._writing():
-            for words in WAITS_FOR_A_SIGN_IN:
-                await self._queue.unblock(waiting_for=words)
+            await self._queue.unblock(waiting_for=WaitsFor.SIGN_IN)
 
     async def _create_session(
         self,

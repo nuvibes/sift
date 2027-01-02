@@ -16,7 +16,7 @@ from sift.kernel.migrations import column_exists
 log = get_logger(__name__)
 
 COMPONENT = "jobs"
-VERSION = 25
+VERSION = 26
 
 _CREATE_TABLE = """
 CREATE TABLE IF NOT EXISTS jobs (
@@ -73,7 +73,8 @@ CREATE TABLE IF NOT EXISTS jobs (
   -- names no file or the storage is not known, and the claim passes no such row over. Version 23.
   storage      TEXT,
   -- How a done run ended (`queue_rows.Ending`), NULL for one that did what it was asked. Version 25.
-  ending       TEXT
+  ending       TEXT,
+  waits_for    TEXT
 )
 """
 
@@ -338,6 +339,24 @@ async def _to_version_25(connection: Connection) -> None:
         await connection.execute("ALTER TABLE jobs ADD COLUMN ending TEXT")
 
 
+_WHAT_IS_WAITED_FOR = """
+UPDATE jobs
+   SET waits_for = CASE
+           WHEN error LIKE 'Waiting for your password to unlock %' THEN 'sign_in'
+           WHEN error LIKE 'Waiting for someone to sign in%' THEN 'sign_in'
+           WHEN type = 'download' THEN 'cookies'
+           ELSE 'face_models'
+       END
+ WHERE state = 'blocked'
+"""
+
+
+async def _to_version_26(connection: Connection) -> None:
+    if not await column_exists(connection, "jobs", "waits_for"):
+        await connection.execute("ALTER TABLE jobs ADD COLUMN waits_for TEXT")
+    await connection.execute(_WHAT_IS_WAITED_FOR)
+
+
 _STEPS: tuple[tuple[int, Callable[[Connection], Awaitable[None]], bool], ...] = (
     (13, _to_version_13, False),
     (14, _to_version_14, False),
@@ -352,6 +371,7 @@ _STEPS: tuple[tuple[int, Callable[[Connection], Awaitable[None]], bool], ...] = 
     (23, _to_version_23, True),
     (24, _to_version_24, True),
     (25, _to_version_25, False),
+    (26, _to_version_26, False),
 )
 
 

@@ -135,9 +135,6 @@ from sift.kernel.jobs.queue_rows import (
     STOP_TO_HAND_BACK,
     STOP_TO_PAUSE,
     TERMINAL_STATES,
-    UNLOCK_WAIT,
-    WAITING_FOR_LOGIN,
-    WAITS_FOR_A_SIGN_IN,
     Beat,
     Ended,
     Ending,
@@ -161,6 +158,7 @@ from sift.kernel.jobs.queue_rows import (
     TaskRun,
     UnknownJobType,
     WaitingForPassword,
+    WaitsFor,
     WorkKind,
     WorkSummary,
     _check_payload,
@@ -170,7 +168,6 @@ from sift.kernel.jobs.queue_rows import (
     _products_named,
     _to_job,
     folded_state,
-    waits_for_password,
 )
 from sift.kernel.jobs.queue_runs import (
     _A_RUN_ENDED,
@@ -228,9 +225,6 @@ __all__ = [
     "STOP_TO_PAUSE",
     "SUMMARY_FRESH_FOR_SECONDS",
     "TERMINAL_STATES",
-    "UNLOCK_WAIT",
-    "WAITING_FOR_LOGIN",
-    "WAITS_FOR_A_SIGN_IN",
     "_ABSOLUTE_PATH",
     "_ADD_STEPS",
     "_AND",
@@ -371,6 +365,7 @@ __all__ = [
     "TaskRun",
     "UnknownJobType",
     "WaitingForPassword",
+    "WaitsFor",
     "WorkKind",
     "WorkSummary",
     "_capped",
@@ -391,7 +386,6 @@ __all__ = [
     "_where",
     "claim_parameters",
     "folded_state",
-    "waits_for_password",
 ]
 
 

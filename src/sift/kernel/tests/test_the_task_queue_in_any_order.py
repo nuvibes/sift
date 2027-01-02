@@ -12,7 +12,7 @@ from typing import Any, ClassVar
 import pytest
 
 from sift.kernel.db import Database
-from sift.kernel.jobs import JobQueue, register_handler
+from sift.kernel.jobs import JobQueue, WaitsFor, register_handler
 from sift.kernel.jobs.holding import Pause
 from sift.kernel.jobs.recovery import recover
 from sift.kernel.jobs.registry import watched_job_types
@@ -236,7 +236,9 @@ class TheQueue:
             self.ended(job_id, "failed")
 
     def _miss_something(self, job_id: str, worker: str, mine: Task | None) -> None:
-        landed = self.ran(self.queue.block(job_id, worker, "Waiting for a model"))
+        landed = self.ran(
+            self.queue.block(job_id, worker, "Waiting for a model", WaitsFor.FACE_MODELS)
+        )
         assert landed is (mine is not None)
         if mine:
             self.played["paused and missing something"] += mine.stop == "pause"
@@ -436,7 +438,7 @@ class TheQueue:
     def look(self) -> None:
         rows = self.ran(
             self.database.fetch_all(
-                "SELECT id, state, attempts, stop_wanted, claimed_by, heartbeat_at FROM jobs"
+                "SELECT id, state, attempts, stop_wanted, claimed_by, heartbeat_at, waits_for FROM jobs"
             )
         )
         stands = {
@@ -448,6 +450,7 @@ class TheQueue:
             for one, task in self.tasks.items()
         }
         assert all((row["heartbeat_at"] is None) is (row["claimed_by"] is None) for row in rows)
+        assert all((row["waits_for"] is None) is (row["state"] != "blocked") for row in rows)
         assert sorted(self.told) == sorted(self.due_to_be_told), "each ending is told once"
 
     def everything_can_end(self) -> None:

@@ -1585,9 +1585,14 @@ def test_a_job_parked_for_the_password_says_so_and_is_counted(client: TestClient
         "01HX0000000000000000000071",
         state="blocked",
         error="Waiting for your password to unlock the stash-box keys.",
+        waits_for="sign_in",
     )
     seed_job(
-        database, "01HX0000000000000000000072", state="blocked", error="The models are not on disk."
+        database,
+        "01HX0000000000000000000072",
+        state="blocked",
+        error="The models are not on disk.",
+        waits_for="face_models",
     )
     sign_in(client, "admin")
 

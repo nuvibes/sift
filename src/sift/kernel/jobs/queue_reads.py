@@ -15,7 +15,6 @@ from sift.kernel.jobs.queue_claim import _EXCLUSIVE_HELD
 from sift.kernel.jobs.queue_core import KEPT_FOR_COST
 from sift.kernel.jobs.queue_rows import (
     MAX_PAGE_SIZE,
-    UNLOCK_WAIT,
     FilesToRead,
     Job,
     JobState,
@@ -259,7 +258,7 @@ _LIVE_BY_TYPE = (
 
 _PARKED_UNTIL_UNLOCKED = (
     "SELECT type, COUNT(*) AS n FROM jobs "
-    "WHERE state = 'blocked' AND substr(error, 1, ?) = ? GROUP BY type"
+    "WHERE state = 'blocked' AND waits_for = 'sign_in' GROUP BY type"
 )
 
 _TO_READ = """
@@ -522,7 +521,7 @@ class Reads(SwitchboardReads):
     async def waiting_for_password(self) -> dict[str, int]:
         rows = await self._kept_read(
             ("waiting_for_password",),
-            lambda: self._db.fetch_all(_PARKED_UNTIL_UNLOCKED, (len(UNLOCK_WAIT), UNLOCK_WAIT)),
+            lambda: self._db.fetch_all(_PARKED_UNTIL_UNLOCKED),
         )
         return {str(row["type"]): int(row["n"]) for row in rows}
 

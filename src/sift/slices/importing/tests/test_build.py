@@ -26,6 +26,7 @@ from sift.kernel.jobs import (
     JobQueue,
     JobState,
     SystemCapabilities,
+    WaitsFor,
     WorkerPool,
     register_handler,
     worker_pool,
@@ -1084,7 +1085,7 @@ async def test_a_product_that_has_to_wait_does_not_park_the_others(
     parked = faces.product()
 
     async def waits(_context: JobContext) -> None:
-        raise JobBlocked("The face models are not installed.")
+        raise JobBlocked("The face models are not installed.", WaitsFor.FACE_MODELS)
 
     registry = ProductRegistry(night_start=_eleven)
     registry.register(replace(parked, build=waits))

@@ -21,6 +21,7 @@ from sift.kernel.jobs import (
     JobQueue,
     JobSwitchedOff,
     WaitingForPassword,
+    WaitsFor,
     backs_off,
     register_handler,
 )
@@ -43,7 +44,6 @@ from sift.slices.faces.service import (
     FaceService,
     next_remeasure_page,
 )
-from sift.slices.faces.service_weights import WAITS_FOR_THE_MODELS
 from sift.slices.faces.store_left_out import LeftOutStore
 
 log = get_logger(__name__)
@@ -99,7 +99,7 @@ async def scan(context: JobContext, *, service: FaceService) -> None:
     waiting = await service.weights_problem(run=run_id)
     if waiting is not None:
         log.info("faces.scan.held", asset_id=asset_id, reason="models not installed")
-        raise JobBlocked(waiting)
+        raise JobBlocked(waiting, WaitsFor.FACE_MODELS)
     again = context.payload.get(AGAIN) is True
     if not again and not await service.wants_a_look(asset_id, depth=depth, run=run_id):
         log.info("faces.job.skipped", job=FACE_SCAN, reason="already looked at")
@@ -112,7 +112,7 @@ async def scan(context: JobContext, *, service: FaceService) -> None:
         if waiting is None:
             raise
         log.info("faces.scan.held", asset_id=asset_id, reason="models missing at load")
-        raise JobBlocked(waiting) from None
+        raise JobBlocked(waiting, WaitsFor.FACE_MODELS) from None
     if status in _LEFT_SOMETHING_UNCLAIMED:
         await ask_for_grouping(context.queue)
     if await service.fingerprints_match_file(asset_id):
@@ -383,7 +383,7 @@ async def fetch_weights(context: JobContext, *, service: FaceService) -> None:
     await context.set_progress(1.0)
     log.info("faces.weights.job_finished", installed=len(installed))
     if installed:
-        released = await try_parked_again(context.queue, waiting_for=WAITS_FOR_THE_MODELS)
+        released = await try_parked_again(context.queue, waiting_for=WaitsFor.FACE_MODELS)
         if released:
             log.info("faces.scans.released", count=len(released))
         if await service.measured_by_another_model():
@@ -402,7 +402,7 @@ async def starters(
     waiting = await service.weights_problem()
     if waiting is not None:
         log.info("faces.starter.held", reason="models not installed")
-        raise JobBlocked(waiting)
+        raise JobBlocked(waiting, WaitsFor.FACE_MODELS)
     key = await context.master_key()
     if key is None:
         raise WaitingForPassword("the stash-box keys")

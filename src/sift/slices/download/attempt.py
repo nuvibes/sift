@@ -21,6 +21,7 @@ from sift.kernel.jobs import (
     JobContext,
     JobFailedPermanently,
     JobPaused,
+    WaitsFor,
 )
 from sift.kernel.jobs.retrying import WaitingForSpace
 from sift.kernel.log import get_logger
@@ -239,7 +240,7 @@ async def _fetch_failed(
     if isinstance(exc, _DiskLow):
         await _give_up(service, download_id, _disk_full_message())
     if isinstance(exc, CookiesNeeded):
-        raise JobBlocked(str(exc)) from exc
+        raise JobBlocked(str(exc), WaitsFor.COOKIES) from exc
     if isinstance(
         exc, LoginRequired | NothingFound | PrivateNetworkRefused | UnsupportedURL | UrlRejected
     ):

@@ -29,13 +29,13 @@ from sift.kernel.jobs import (
     JobQueue,
     JobState,
     LaterFor,
+    WaitsFor,
     WorkAhead,
     WorkerPool,
     by_itself_job_types,
     later_for,
     registered_job_names,
     unlisted_job_types,
-    waits_for_password,
 )
 from sift.kernel.jobs.failure_words import (
     in_one_line,
@@ -177,7 +177,7 @@ def _view(
         created_at=job.created_at,
         updated_at=job.updated_at,
         steps=steps,
-        waits_for_password=job.state is JobState.BLOCKED and waits_for_password(job.error),
+        waits_for_password=job.waits_for is WaitsFor.SIGN_IN,
         reason=in_one_line(error) if job.state is JobState.FAILED and error else None,
         ending=job.ending,
         later=_later(job, quiet),

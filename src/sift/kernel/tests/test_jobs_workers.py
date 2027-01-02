@@ -30,6 +30,7 @@ from sift.kernel.jobs import (
     JobState,
     SystemCapabilities,
     SystemSecrets,
+    WaitsFor,
     WorkerPool,
     recover,
     register_handler,
@@ -142,7 +143,7 @@ async def test_a_retried_failure_written_for_a_person_is_stored_as_its_sentence(
 @pytest.mark.integration
 async def test_a_handler_that_needs_a_login_parks_its_job(job_queue: JobQueue) -> None:
     async def needs_cookies(context: JobContext) -> None:
-        raise JobBlocked("this site needs a login")
+        raise JobBlocked("this site needs a login", WaitsFor.COOKIES)
 
     register_handler("download", needs_cookies, name="Test job")
     job_id = await job_queue.enqueue("download", max_attempts=3)
@@ -864,7 +865,7 @@ async def test_a_job_blocks_rather_than_fails_when_nobody_has_logged_in(
 
     async def handler(context: JobContext) -> None:
         if await context.master_key() is None:
-            raise JobBlocked("this site needs a login")
+            raise JobBlocked("this site needs a login", WaitsFor.COOKIES)
 
     register_handler("download", handler, name="Test job")
     job_id = await job_queue.enqueue("download")

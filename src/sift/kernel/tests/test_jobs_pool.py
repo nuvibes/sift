@@ -25,6 +25,7 @@ from sift.kernel.jobs import (
     Readiness,
     Switchboard,
     SystemCapabilities,
+    WaitsFor,
     WorkerPool,
     Workspaces,
     in_claim_order,
@@ -1274,7 +1275,7 @@ async def test_each_job_ends_with_one_line_saying_what_became_of_it_and_where_it
             await asyncio.sleep(0.02)
 
     async def needs_a_login(context: JobContext) -> None:
-        raise JobBlocked("waiting for a login")
+        raise JobBlocked("waiting for a login", WaitsFor.COOKIES)
 
     async def busy(context: JobContext) -> None:
         raise JobHeld("busy", retry_in=60)

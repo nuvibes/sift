@@ -16,6 +16,7 @@ from sift.kernel.jobs import (
     JobQueue,
     JobState,
     SystemCapabilities,
+    WaitsFor,
     WorkerPool,
     register_handler,
     worker_pool,
@@ -178,7 +179,11 @@ async def test_a_task_that_outlives_its_file_and_a_wait_of_any_task_are_left_as_
     failed = RuntimeError("no such file")
     assert await ends("thumbnail", failed) == Ended(Ending.NO_LONGER_APPLIES, NOT_IN_THE_LIBRARY)
     assert await ends("picture_of_a_creator", failed) is None
-    for waits in (JobHeld("the share is away", retry_in=60), JobBlocked("sealed"), JobPaused()):
+    for waits in (
+        JobHeld("the share is away", retry_in=60),
+        JobBlocked("sealed", WaitsFor.SIGN_IN),
+        JobPaused(),
+    ):
         assert await ends("thumbnail", waits) is None
 
 

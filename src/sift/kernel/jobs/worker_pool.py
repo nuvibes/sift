@@ -36,7 +36,6 @@ from sift.kernel.jobs.queue import (
     STOP_TO_CANCEL,
     STOP_TO_HAND_BACK,
     TERMINAL_STATES,
-    WAITING_FOR_LOGIN,
     Ended,
     Ending,
     Job,
@@ -711,7 +710,7 @@ class WorkerPool:
             )
             outcome = how.ending or outcome
         elif isinstance(error, JobBlocked):
-            landed = await self._queue.block(job.id, worker_id, str(error) or WAITING_FOR_LOGIN)
+            landed = await self._queue.block(job.id, worker_id, str(error), error.waits_for)
             outcome = "blocked"
         elif (hold := held_for(error)) is not None:
             held = await self._queue.hold(

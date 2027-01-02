@@ -23,6 +23,7 @@ from sift.kernel.jobs import (
     JobQueue,
     JobState,
     SystemCapabilities,
+    WaitsFor,
     WorkerPool,
     register_handler,
 )
@@ -215,7 +216,7 @@ async def test_a_folder_is_on_its_way_until_the_library_is_told(
     assert isinstance(meanwhile[0], JobHeld)
     assert meanwhile[1:] == [None]
     assert isinstance(await _held(content_store, job, failed, [located]), JobHeld)
-    for other in (JobBlocked("sealed"), StoppedAnswering(Path("x"), "share")):
+    for other in (JobBlocked("sealed", WaitsFor.SIGN_IN), StoppedAnswering(Path("x"), "share")):
         assert await _held(content_store, job, other, [located]) is None
     moved = await content_store.location(located.id)
     assert moved is not None

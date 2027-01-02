@@ -73,11 +73,11 @@ async def test_waiting_for_cookies_is_read_off_the_job_and_does_not_turn_the_gly
     )
 
 
-async def _parked(db: Database, download_id: str, error: str) -> None:
+async def _parked(db: Database, download_id: str, error: str, waits_for: str = "cookies") -> None:
     await db.execute(
-        "UPDATE jobs SET state = 'blocked', error = ?"
+        "UPDATE jobs SET state = 'blocked', error = ?, waits_for = ?"
         " WHERE id = (SELECT job_id FROM downloads WHERE id = ?)",
-        (error, download_id),
+        (error, waits_for, download_id),
     )
 
 
@@ -116,7 +116,8 @@ async def test_a_download_waiting_for_the_password_asks_no_site_for_cookies(
     download_service: DownloadService, temp_db: Database
 ) -> None:
     download_id = await download_service.submit_url(url="https://www.tiktok.com/@a/video/1")
-    await _parked(temp_db, download_id, str(WaitingForPassword("the saved cookies for TikTok")))
+    waiting = WaitingForPassword("the saved cookies for TikTok")
+    await _parked(temp_db, download_id, str(waiting), waiting.waits_for)
 
     facts = await download_service.rail(paused=False)
     assert (facts.waiting_for_cookies, facts.sites_waiting) == (1, ())

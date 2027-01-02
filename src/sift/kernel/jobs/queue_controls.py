@@ -49,6 +49,7 @@ UPDATE jobs
        claimed_by = NULL,
        heartbeat_at = NULL,
        stop_wanted = NULL,
+       waits_for = NULL,
        note = NULL,
        error = CASE WHEN id = ? AND ? IS NOT NULL THEN ? ELSE error END,
        updated_at = ?

@@ -14,6 +14,7 @@ from sift.kernel.jobs import (
     JobQueue,
     JobState,
     PutOff,
+    WaitsFor,
     WorkAhead,
     families,
     folded_state,
@@ -228,7 +229,7 @@ async def test_outstanding_counts_a_blocked_job_as_work_that_will_happen(
 
     claimed = await job_queue.claim(WORKER)
     assert claimed is not None and claimed.id == job_id
-    await job_queue.block(job_id, WORKER, "this site needs a login")
+    await job_queue.block(job_id, WORKER, "this site needs a login", WaitsFor.COOKIES)
 
     job = await job_queue.get(job_id)
     assert job is not None and job.state == "blocked"
@@ -305,7 +306,7 @@ async def test_a_blocked_job_still_wants_the_machine(job_queue: JobQueue) -> Non
     job_id = await job_queue.enqueue("sweep", {"n": 1})
     claimed = await job_queue.claim(WORKER)
     assert claimed is not None
-    await job_queue.block(job_id, WORKER, "this site needs a login")
+    await job_queue.block(job_id, WORKER, "this site needs a login", WaitsFor.COOKIES)
 
     assert await job_queue.unfinished_by_type() == {"sweep": 1}
 

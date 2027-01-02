@@ -2043,7 +2043,8 @@
         "to_read": "text",
         "type": "text not null",
         "units": "integer not null default 1",
-        "updated_at": "integer not null"
+        "updated_at": "integer not null",
+        "waits_for": "text"
       },
       "constraints": [],
       "options": ""
@@ -5133,7 +5134,7 @@
     "identity": 4,
     "importing": 2,
     "insights": 12,
-    "jobs": 25,
+    "jobs": 26,
     "ledger": 8,
     "library": 7,
     "merged_lines": 1,

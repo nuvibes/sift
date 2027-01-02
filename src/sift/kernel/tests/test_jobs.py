@@ -23,6 +23,7 @@ from sift.kernel.jobs import (
     JobQueue,
     JobState,
     UnknownJobType,
+    WaitsFor,
     WorkerPool,
     by_itself_job_types,
     job_context,
@@ -213,6 +214,33 @@ async def test_version_25_gives_a_library_how_its_runs_ended(job_queue: JobQueue
 
 
 @pytest.mark.integration
+async def test_version_26_starts_again_what_an_older_library_left_waiting(
+    job_queue: JobQueue,
+) -> None:
+    said = {
+        "Waiting for your password to unlock the stash-box keys.": WaitsFor.SIGN_IN,
+        "Waiting for someone to sign in": WaitsFor.SIGN_IN,
+        "The recognition models haven't been downloaded yet.": WaitsFor.FACE_MODELS,
+    }
+    ids = {
+        words: await job_queue.enqueue("probe", {"said": n}, require_handler=False)
+        for n, words in enumerate(said)
+    }
+    site = await job_queue.enqueue("download", require_handler=False)
+    async with job_queue._db.write() as connection:
+        await connection.execute("ALTER TABLE jobs DROP COLUMN waits_for")
+        await connection.executemany(
+            "UPDATE jobs SET state = 'blocked', error = ? WHERE id = ?",
+            [*ids.items(), ("This site needs cookies", site)],
+        )
+        await jobs_schema.initialize(connection, on_disk=25)
+
+    for waits_for in WaitsFor:
+        expected = [ids[words] for words, one in said.items() if one is waits_for]
+        released = await job_queue.unblock(waiting_for=waits_for)
+        assert released == (expected or [site]), waits_for
+
+
 async def test_version_22_keeps_the_pause_and_reads_it_back(job_queue: JobQueue) -> None:
     async with job_queue._db.write() as connection:
         await connection.execute("DROP TABLE job_holds")

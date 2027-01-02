@@ -12,8 +12,8 @@ from sift.kernel.jobs import registry
 from sift.kernel.jobs.worker_pool import Handler
 
 _INSERT_JOB = """
-INSERT INTO jobs (id, parent_id, type, state, payload, error, created_at, updated_at, root_id)
-VALUES (?, ?, ?, ?, ?, ?, unixepoch(), unixepoch(),
+INSERT INTO jobs (id, parent_id, type, state, payload, error, waits_for, created_at, updated_at, root_id)
+VALUES (?, ?, ?, ?, ?, ?, ?, unixepoch(), unixepoch(),
         COALESCE((SELECT COALESCE(parent.root_id, parent.id) FROM jobs parent WHERE parent.id = ?), ?))
 """
 
@@ -48,12 +48,13 @@ def seed_job(
     error: str | None = None,
     payload: dict[str, object] | None = None,
     parent_id: str | None = None,
+    waits_for: str | None = None,
 ) -> None:
     body = json.dumps(payload if payload is not None else {})
     _write(
         db_path,
         _INSERT_JOB,
-        (job_id, parent_id, job_type, state, body, error, parent_id, job_id),
+        (job_id, parent_id, job_type, state, body, error, waits_for, parent_id, job_id),
     )
 
 

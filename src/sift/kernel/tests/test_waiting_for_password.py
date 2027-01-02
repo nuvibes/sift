@@ -17,9 +17,9 @@ from sift.kernel.jobs import (
     JobQueue,
     JobState,
     WaitingForPassword,
+    WaitsFor,
     WorkerPool,
     register_handler,
-    waits_for_password,
 )
 from sift.testing.eventually import EVENTUALLY_SECONDS
 
@@ -62,13 +62,6 @@ def test_the_sentence_names_what_is_sealed() -> None:
     assert isinstance(WaitingForPassword("the AcoustID key"), JobBlocked)
 
 
-def test_only_a_wait_for_the_password_reads_as_one() -> None:
-    assert waits_for_password("Waiting for your password to unlock the AcoustID key.")
-    assert not waits_for_password("The models are not on disk.")
-    assert not waits_for_password("waiting for your password to unlock it")
-    assert not waits_for_password(None)
-
-
 @pytest.mark.integration
 async def test_a_job_parked_for_the_password_is_counted_and_announced(
     job_queue: JobQueue, told: ChangeBus
@@ -77,7 +70,7 @@ async def test_a_job_parked_for_the_password_is_counted_and_announced(
         raise WaitingForPassword("the stash-box keys")
 
     async def no_models(context: JobContext) -> None:
-        raise JobBlocked("The models are not on disk.")
+        raise JobBlocked("The models are not on disk.", WaitsFor.FACE_MODELS)
 
     register_handler("starters", sealed, name="Test job")
     register_handler("scan", no_models, name="Test job")
@@ -92,7 +85,7 @@ async def test_a_job_parked_for_the_password_is_counted_and_announced(
     assert job.state is JobState.BLOCKED
     assert job.attempts == 0, "a wait for the password spent an attempt"
     assert job.error == "Waiting for your password to unlock the stash-box keys."
-    assert waits_for_password(job.error)
+    assert job.waits_for is WaitsFor.SIGN_IN
     assert await job_queue.waiting_for_password() == {"starters": 1}
     assert About.JOBS in window.take(as_admin=True).about, (
         "a job parked for the password told no window, so the unlock bar waits for a reload"

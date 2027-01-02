@@ -25,7 +25,6 @@ from sift.slices.faces import service as face_service
 from sift.slices.faces.folder_import import FACE_FOLDER_IMPORT, STAGED_PREFIX
 from sift.slices.faces.models import Depth, ScanStatus
 from sift.slices.faces.references import PersonReport
-from sift.slices.faces.service_weights import WAITS_FOR_THE_MODELS
 from sift.testing.logs import uncached_log
 
 pytestmark = pytest.mark.unit
@@ -766,7 +765,7 @@ async def test_a_release_that_found_nothing_parked_announces_nothing(
     context.queue.parked = []
     with capture_logs() as written:
         await face_jobs.fetch_weights(context, service=Recording())  # type: ignore[arg-type]
-    assert context.queue.unblocked == [*WAITS_FOR_THE_MODELS]
+    assert context.queue.unblocked == ["face_models"]
     assert [line for line in written if line["event"] == "faces.scans.released"] == []
 
 
@@ -778,7 +777,7 @@ async def test_the_models_arriving_releases_the_scans_that_were_waiting_for_them
 
     await face_jobs.fetch_weights(context, service=Recording())  # type: ignore[arg-type]
 
-    assert context.queue.unblocked == [*WAITS_FOR_THE_MODELS]
+    assert context.queue.unblocked == ["face_models"]
 
 
 async def test_a_download_that_installed_nothing_releases_nothing(

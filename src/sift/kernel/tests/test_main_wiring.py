@@ -815,7 +815,7 @@ async def test_work_waiting_for_the_models_goes_at_boot_only_once_they_are_here(
         _Tiles(),  # type: ignore[arg-type]
     )
 
-    assert queue.let_go == ([*faces.WAITS_FOR_THE_MODELS] if missing is None else [])
+    assert queue.let_go == (["face_models"] if missing is None else [])
 
 
 async def test_every_kind_of_catching_up_is_asked_for_when_it_is_owed(tmp_path: Path) -> None:

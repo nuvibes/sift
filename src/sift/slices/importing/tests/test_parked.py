@@ -12,10 +12,10 @@ from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore
 from sift.kernel.ids import new_id
 from sift.kernel.jobs import (
-    WAITS_FOR_A_SIGN_IN,
     JobContext,
     JobQueue,
     JobState,
+    WaitsFor,
     register_handler,
 )
 from sift.kernel.jobs.families import Family
@@ -81,7 +81,7 @@ class Library:
         worker = new_id()
         job = await self.queue.claim(worker)
         assert job is not None and job.id == job_id
-        assert await self.queue.block(job_id, worker, words)
+        assert await self.queue.block(job_id, worker, words, WaitsFor.FACE_MODELS)
         return job_id
 
     async def start(self, tmp_path: Path) -> None:
@@ -187,28 +187,12 @@ async def test_a_task_past_the_first_page_of_the_parked_is_reached(
     assert await library.state(wants) is JobState.QUEUED
 
 
-async def test_a_task_0_2_8_parked_for_the_models_starts_once_they_are_here(
+async def test_a_task_parked_for_the_models_starts_once_they_are_here(
     library: Library, tmp_path: Path
 ) -> None:
-    parked = await library.park(
-        {"products": list(KINDS)},
-        "The recognition models haven't been downloaded yet. This will run as soon as they are"
-        " downloaded.",
-    )
+    parked = await library.park({"products": list(KINDS)}, "In any words")
     await library.start(tmp_path)
     assert await library.state(parked) is JobState.BLOCKED
     library.here.add("faces")
     await library.start(tmp_path)
     assert await library.state(parked) is JobState.QUEUED
-
-
-@pytest.mark.parametrize(
-    "stored",
-    [
-        "Waiting for your password to unlock the stash-box keys.",
-        "Waiting for your password to unlock the saved cookies for example.org.",
-        "Waiting for someone to sign in",
-    ],
-)
-def test_a_task_0_2_8_parked_for_a_sign_in_is_known_by_its_words(stored: str) -> None:
-    assert stored.startswith(WAITS_FOR_A_SIGN_IN)

@@ -4995,13 +4995,6 @@
    },
    "why": "letting old selections go: a page or a row at a time"
   },
-  "select:jobs#9bc71fb1": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 80,
-    "80000": 80
-   }
-  },
   "select:jobs#a91e01d6": {
    "stage": "db.read",
    "steps": {
@@ -5112,6 +5105,14 @@
     "80000": 368
    },
    "why": "new to the record, or written again since: asked by admin GET /api/jobs"
+  },
+  "select:jobs#fcdabde3": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "the statement recorded before as select:jobs#9bc71fb1, which now keeps why a task waits and a person's pause"
   },
   "select:json_each#1ae3d3ed": {
    "stage": "db.read",
@@ -9087,6 +9088,13 @@
    }
   },
   "update:jobs#446ee1a4": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   }
+  },
+  "update:jobs#4c6635cf": {
    "stage": "db.write",
    "steps": {
     "20000": 16,

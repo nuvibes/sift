@@ -10,7 +10,6 @@ from typing import Any
 
 from sift.kernel.access.sites import site_for_key_on, site_names_for_keys_on
 from sift.kernel.db import Connection
-from sift.kernel.jobs import UNLOCK_WAIT
 from sift.kernel.ledger import Actor, Object, record_event
 from sift.kernel.sorting import sort_key
 from sift.kernel.vocabulary import VIA_DOWNLOAD, Subject
@@ -37,7 +36,7 @@ SELECT lower(CASE WHEN instr(d.url, '://') = 0 THEN ''
   JOIN downloads d ON d.job_id = j.id
  WHERE j.state = 'blocked'
    AND d.hidden_at IS NULL
-   AND (j.error IS NULL OR substr(j.error, 1, ?) <> ?)
+   AND j.waits_for = 'cookies'
  GROUP BY 1
 """
 
@@ -50,7 +49,7 @@ class SiteWaiting:
 
 
 async def sites_waiting_on(connection: Connection) -> list[SiteWaiting]:
-    rows = await connection.execute_fetchall(_HOSTS_WAITING, (len(UNLOCK_WAIT), UNLOCK_WAIT))
+    rows = await connection.execute_fetchall(_HOSTS_WAITING)
     held: dict[str, int] = {}
     known: dict[str, str] = {}
     for row in rows:

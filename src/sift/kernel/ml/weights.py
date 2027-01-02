@@ -7,7 +7,6 @@ import functools
 import shutil
 import zipfile
 import zlib
-from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -26,7 +25,7 @@ from sift.kernel.fetch import (
 from sift.kernel.log import get_logger
 
 if TYPE_CHECKING:
-    from sift.kernel.jobs import JobQueue
+    from sift.kernel.jobs import JobQueue, WaitsFor
 
 log = get_logger(__name__)
 
@@ -44,14 +43,12 @@ def refused_for_good() -> type[WeightError]:
     return type("WeightRefused", (WeightError, JobFailedPermanently), {"__module__": __name__})
 
 
-async def try_parked_again(queue: JobQueue, *, waiting_for: Sequence[str] = ()) -> list[str]:
+async def try_parked_again(queue: JobQueue, *, waiting_for: WaitsFor | None = None) -> list[str]:
     from sift.kernel.jobs import registered_product_carriers
 
+    if waiting_for is not None:
+        return await queue.unblock(waiting_for=waiting_for)
     released: list[str] = []
-    for words in waiting_for:
-        released += await queue.unblock(waiting_for=words)
-    if waiting_for:
-        return released
     for job_type in sorted(registered_product_carriers()):
         released += await queue.unblock(job_type=job_type)
     return released

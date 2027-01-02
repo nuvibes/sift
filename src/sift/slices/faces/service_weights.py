@@ -25,10 +25,6 @@ MODELS_NOT_INSTALLED = (
     "Sift hasn't downloaded the facial recognition models yet. This task runs after"
     " the download finishes."
 )
-WAITS_FOR_THE_MODELS = (
-    MODELS_NOT_INSTALLED,
-    "The recognition models haven't been downloaded yet.",
-)
 
 MODELS_MISSING_REFUSAL = (
     "You need to download the {family} facial recognition models first. Use Download"

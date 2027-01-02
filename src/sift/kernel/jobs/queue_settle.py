@@ -15,6 +15,7 @@ from sift.kernel.jobs.queue_rows import (
     Beat,
     Ending,
     JobState,
+    WaitsFor,
     _check_payload,
     _fetch,
     _for_the_record,
@@ -95,6 +96,7 @@ RETURNING id, parent_id, type, started_at, note, requested_by, error
 _BLOCK = """
 UPDATE jobs
    SET state = CASE WHEN stop_wanted = 'pause' THEN 'paused' ELSE 'blocked' END,
+       waits_for = CASE WHEN stop_wanted = 'pause' THEN NULL ELSE ? END,
        claimed_by = NULL,
        heartbeat_at = NULL,
        stop_wanted = NULL,
@@ -161,9 +163,9 @@ UPDATE jobs SET storage = ?
 """
 
 _PAUSE_WAITING = """
-UPDATE jobs SET state = 'paused', stop_wanted = :word, updated_at = :now
- WHERE id = :id
-   AND (state = 'queued' OR (state = 'paused' AND stop_wanted = 'benchmark' AND :word IS NULL))
+UPDATE jobs SET state = 'paused', stop_wanted = ?, updated_at = ?
+ WHERE id = ?
+   AND (state = 'queued' OR (state = 'paused' AND stop_wanted = 'benchmark' AND ? IS NULL))
 RETURNING id
 """
 
@@ -237,9 +239,9 @@ _UNASK_PAUSE = (
 )
 
 _UNBLOCK = (
-    "UPDATE jobs SET state = 'queued', error = NULL, updated_at = ? "
+    "UPDATE jobs SET state = 'queued', error = NULL, waits_for = NULL, updated_at = ? "
     "WHERE state = 'blocked' AND (? IS NULL OR type = ?)"
-    " AND (? IS NULL OR substr(error, 1, length(?)) = ?) RETURNING id"
+    " AND (? IS NULL OR waits_for = ?) RETURNING id"
 )
 
 _HEARTBEAT = (
@@ -479,11 +481,10 @@ class Settling(HandOffs):
         )
         return state
 
-    async def block(self, job_id: str, worker_id: str, reason: str) -> bool:
+    async def block(self, job_id: str, worker_id: str, reason: str, waits_for: WaitsFor) -> bool:
+        asked = (waits_for, _for_the_record(reason), self._now(), job_id, worker_id)
         async with self._writing() as connection:
-            rows = await _fetch(
-                connection, _BLOCK, (_for_the_record(reason), self._now(), job_id, worker_id)
-            )
+            rows = await _fetch(connection, _BLOCK, asked)
         if not rows:
             return False
 
@@ -543,11 +544,11 @@ class Settling(HandOffs):
             return cursor.rowcount
 
     async def unblock(
-        self, *, job_type: str | None = None, waiting_for: str | None = None
+        self, *, job_type: str | None = None, waiting_for: WaitsFor | None = None
     ) -> list[str]:
-        words = (waiting_for, waiting_for, waiting_for)
+        which = (job_type, job_type, waiting_for, waiting_for)
         async with self._writing() as connection:
-            rows = await _fetch(connection, _UNBLOCK, (self._now(), job_type, job_type, *words))
+            rows = await _fetch(connection, _UNBLOCK, (self._now(), *which))
 
         released = [row["id"] for row in rows]
         if released:
@@ -564,8 +565,8 @@ class Settling(HandOffs):
         now = self._now()
         word = PAUSED_FOR_BENCHMARK if for_benchmark else STOP_TO_PAUSE
         async with self._writing() as connection:
-            waiting = {"word": word if for_benchmark else None, "now": now, "id": job_id}
-            rows = await _fetch(connection, _PAUSE_WAITING, waiting)
+            held = word if for_benchmark else None
+            rows = await _fetch(connection, _PAUSE_WAITING, (held, now, job_id, held))
             asked = False
             if not rows:
                 rows = await _fetch(connection, _ASK_TO_PAUSE, (word, now, job_id, word))

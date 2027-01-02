@@ -19,7 +19,7 @@ from sift.kernel.jobs import (
     retrying,
     sweep,
 )
-from sift.kernel.jobs.queue_rows import UNLOCK_WAIT, WAITING_FOR_LOGIN, WAITS_FOR_A_SIGN_IN
+from sift.kernel.jobs.queue_rows import WaitsFor
 from sift.kernel.tests.jobs_helpers import (
     OTHER_WORKER,
     WORKER,
@@ -431,7 +431,7 @@ async def test_a_worker_cannot_finish_a_job_that_was_taken_from_it(job_queue: Jo
 
     assert await job_queue.complete(job_id, WORKER) is False
     assert await job_queue.fail(job_id, WORKER, "late") is None
-    assert await job_queue.block(job_id, WORKER, "late") is False
+    assert await job_queue.block(job_id, WORKER, "late", WaitsFor.COOKIES) is False
     assert await job_queue.beat(job_id, WORKER) is None
     assert await job_queue.set_progress(job_id, WORKER, 0.5) is False
 
@@ -524,7 +524,7 @@ async def test_a_job_that_needs_a_login_waits_instead_of_failing(job_queue: JobQ
     job_id = await job_queue.enqueue(noop_handler("download"), max_attempts=3)
     await job_queue.claim(WORKER)
 
-    assert await job_queue.block(job_id, WORKER, "nobody is logged in") is True
+    assert await job_queue.block(job_id, WORKER, "nobody is logged in", WaitsFor.COOKIES) is True
 
     job = await job_queue.get(job_id)
     assert job is not None
@@ -536,7 +536,7 @@ async def test_a_job_that_needs_a_login_waits_instead_of_failing(job_queue: JobQ
 async def test_a_blocked_job_is_not_claimable(job_queue: JobQueue) -> None:
     job_id = await job_queue.enqueue(noop_handler("download"))
     await job_queue.claim(WORKER)
-    await job_queue.block(job_id, WORKER, "nobody is logged in")
+    await job_queue.block(job_id, WORKER, "nobody is logged in", WaitsFor.COOKIES)
 
     assert await job_queue.claim(OTHER_WORKER) is None
 
@@ -545,7 +545,7 @@ async def test_a_blocked_job_is_not_claimable(job_queue: JobQueue) -> None:
 async def test_logging_in_returns_blocked_jobs_to_the_queue(job_queue: JobQueue) -> None:
     job_id = await job_queue.enqueue(noop_handler("download"))
     await job_queue.claim(WORKER)
-    await job_queue.block(job_id, WORKER, "nobody is logged in")
+    await job_queue.block(job_id, WORKER, "nobody is logged in", WaitsFor.COOKIES)
 
     assert await job_queue.unblock() == [job_id]
 
@@ -564,7 +564,7 @@ async def test_blocking_and_unblocking_forever_never_exhausts_the_attempts(
 
     for _ in range(10):
         await job_queue.claim(WORKER)
-        await job_queue.block(job_id, WORKER, "nobody is logged in")
+        await job_queue.block(job_id, WORKER, "nobody is logged in", WaitsFor.COOKIES)
         await job_queue.unblock()
 
     job = await job_queue.get(job_id)
@@ -579,7 +579,7 @@ async def test_unblocking_one_kind_of_work_leaves_the_rest_parked(job_queue: Job
     login = await job_queue.enqueue(noop_handler("download"))
     for job_id in (scan, login):
         await job_queue.claim(WORKER)
-        await job_queue.block(job_id, WORKER, "waiting")
+        await job_queue.block(job_id, WORKER, "waiting", WaitsFor.COOKIES)
 
     assert await job_queue.unblock(job_type="face_scan") == [scan]
 
@@ -593,21 +593,17 @@ async def test_unblocking_one_kind_of_work_leaves_the_rest_parked(job_queue: Job
 @pytest.mark.integration
 async def test_unblocking_by_what_is_waited_for_leaves_the_rest_parked(job_queue: JobQueue) -> None:
     waits = {
-        "models": "The models aren't downloaded yet.",
-        "lookup": f"{UNLOCK_WAIT}the AcoustID key.",
-        "older": WAITING_FOR_LOGIN,
+        "models": WaitsFor.FACE_MODELS,
+        "lookup": WaitsFor.SIGN_IN,
+        "site": WaitsFor.COOKIES,
     }
     ids = {kind: await job_queue.enqueue(noop_handler(kind)) for kind in waits}
     for _ in waits:
         job = await job_queue.claim(WORKER)
         assert job is not None
-        await job_queue.block(job.id, WORKER, waits[job.type])
+        await job_queue.block(job.id, WORKER, "In any words", waits[job.type])
 
-    released = [
-        one for words in WAITS_FOR_A_SIGN_IN for one in await job_queue.unblock(waiting_for=words)
-    ]
-
-    assert released == [ids["lookup"], ids["older"]]
+    assert await job_queue.unblock(waiting_for=WaitsFor.SIGN_IN) == [ids["lookup"]]
     parked = await job_queue.get(ids["models"])
     assert parked is not None and parked.state is JobState.BLOCKED
     assert await job_queue.unblock(waiting_for=waits["models"]) == [ids["models"]]
@@ -622,7 +618,7 @@ async def test_unblocking_with_nothing_blocked_does_nothing(job_queue: JobQueue)
 async def test_a_blocked_job_can_be_cancelled(job_queue: JobQueue) -> None:
     job_id = await job_queue.enqueue(noop_handler("download"))
     await job_queue.claim(WORKER)
-    await job_queue.block(job_id, WORKER, "nobody is logged in")
+    await job_queue.block(job_id, WORKER, "nobody is logged in", WaitsFor.COOKIES)
 
     assert await job_queue.cancel(job_id) == [job_id]
 
@@ -690,7 +686,7 @@ async def test_boot_recovery_leaves_finished_and_waiting_jobs_alone(job_queue: J
 
     blocked = await job_queue.enqueue(noop_handler("download"))
     await job_queue.claim(WORKER)
-    await job_queue.block(blocked, WORKER, "nobody is logged in")
+    await job_queue.block(blocked, WORKER, "nobody is logged in", WaitsFor.COOKIES)
 
     await recover(job_queue)
 
@@ -743,7 +739,7 @@ async def test_handing_back_leaves_finished_and_waiting_jobs_alone(job_queue: Jo
 
     blocked = await job_queue.enqueue(noop_handler("download"))
     await job_queue.claim(WORKER)
-    await job_queue.block(blocked, WORKER, "nobody is logged in")
+    await job_queue.block(blocked, WORKER, "nobody is logged in", WaitsFor.COOKIES)
 
     assert await job_queue.release_running() == []
     assert await job_queue.counts() == {"done": 1, "blocked": 1}

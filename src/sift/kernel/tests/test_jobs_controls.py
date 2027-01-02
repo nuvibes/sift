@@ -15,6 +15,7 @@ from sift.kernel.jobs import (
     JobQueue,
     JobState,
     SystemCapabilities,
+    WaitsFor,
     WorkerPool,
     Workspaces,
     folded_state,
@@ -294,7 +295,7 @@ async def test_stopping_everything_takes_running_work_as_well(job_queue: JobQueu
     await job_queue.claim(WORKER)
     blocked = await job_queue.enqueue(handler)
     await job_queue.claim(WORKER)
-    await job_queue.block(blocked, WORKER, "nobody is logged in")
+    await job_queue.block(blocked, WORKER, "nobody is logged in", WaitsFor.COOKIES)
 
     assert (await job_queue.cancel_everything()).rows == 3
 
@@ -1165,7 +1166,7 @@ async def test_a_pause_pressed_as_a_task_finds_it_must_wait_is_kept(job_queue: J
     job_id = await job_queue.enqueue("download")
     assert await job_queue.claim(WORKER) is not None
     assert await job_queue.pause(job_id)
-    assert await job_queue.block(job_id, WORKER, "This site needs cookies")
+    assert await job_queue.block(job_id, WORKER, "This site needs cookies", WaitsFor.COOKIES)
 
     assert await job_queue.unblock(job_type="download") == []
 

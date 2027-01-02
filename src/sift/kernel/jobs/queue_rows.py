@@ -57,24 +57,21 @@ STOP_TO_HAND_BACK = "hand back"
 PAUSE_WITHDRAWN = "resume"
 
 
+class WaitsFor(StrEnum):
+    SIGN_IN = "sign_in"
+    COOKIES = "cookies"
+    FACE_MODELS = "face_models"
+
+
 class JobBlocked(Exception):
-    pass
-
-
-UNLOCK_WAIT = "Waiting for your password to unlock "
+    def __init__(self, said: str, waits_for: WaitsFor) -> None:
+        super().__init__(said)
+        self.waits_for = waits_for
 
 
 class WaitingForPassword(JobBlocked):
     def __init__(self, what: str) -> None:
-        super().__init__(f"{UNLOCK_WAIT}{what}.")
-
-
-WAITING_FOR_LOGIN = "Waiting for someone to sign in"
-WAITS_FOR_A_SIGN_IN = (UNLOCK_WAIT, WAITING_FOR_LOGIN)
-
-
-def waits_for_password(error: str | None) -> bool:
-    return error is not None and error.startswith(UNLOCK_WAIT)
+        super().__init__(f"Waiting for your password to unlock {what}.", WaitsFor.SIGN_IN)
 
 
 class JobHeld(Exception):
@@ -135,6 +132,7 @@ class Job:
     requested_by: str | None = None
     timing: str | None = None
     ending: Ending | None = None
+    waits_for: WaitsFor | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -349,6 +347,7 @@ def _to_job(row: Row) -> Job:
         requested_by=row["requested_by"],
         timing=row["timing"],
         ending=None if row["ending"] is None else Ending(row["ending"]),
+        waits_for=None if row["waits_for"] is None else WaitsFor(row["waits_for"]),
     )
 
 
