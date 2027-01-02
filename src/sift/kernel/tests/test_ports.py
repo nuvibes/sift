@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 import os
 import signal
+import socket
+import sys
 from pathlib import Path
 
 import pytest
@@ -15,30 +17,19 @@ from sift.kernel.subprocess import SubprocessError
 pytestmark = pytest.mark.unit
 
 
-def test_the_windows_answer_is_read_as_id_name_and_command_line() -> None:
-    text = (
-        "\r\n28828\twireproxy.exe\t"
-        'C:\\Users\\ada\\AppData\\Local\\Programs\\Sift\\resources\\vendor\\bin\\wireproxy.exe -c "C:\\x\\tunnel.conf" '
-        "-i 127.0.0.1:47101 -s\r\n"
-    )
+def test_the_process_is_read_off_the_row_of_that_port() -> None:
+    def row(port: int, pid: int) -> bytes:
+        return ports._V4_ROW.pack(2, 0x0100007F, socket.htons(port), 0, 0, pid)
 
-    holder = ports.parse_windows(text)
+    table = (2).to_bytes(4, "little") + row(47100, 11) + row(47101, 4242)
 
-    assert holder is not None
-    assert holder.pid == 28828
-    assert holder.name == "wireproxy.exe"
-    assert holder.command_line.endswith("-i 127.0.0.1:47101 -s")
+    assert ports.process_listening(table, ports._V4_ROW, 47101) == 4242
+    assert ports.process_listening(table, ports._V4_ROW, 47102) is None
 
 
 def test_nothing_listening_reads_as_nobody() -> None:
-    assert ports.parse_windows("") is None
-    assert ports.parse_windows("\r\n") is None
+    assert ports.process_listening(bytes(4), ports._V6_ROW, 47101) is None
     assert ports.parse_ss("") is None
-
-
-def test_a_process_whose_command_line_cannot_be_read_still_has_a_name() -> None:
-    holder = ports.parse_windows("4\tSystem\t")
-    assert holder is not None and holder.name == "System" and holder.command_line == ""
 
 
 def test_the_linux_answer_is_read_as_name_and_id() -> None:
@@ -47,25 +38,38 @@ def test_the_linux_answer_is_read_as_name_and_id() -> None:
     assert ports.parse_ss(line) == ("wireproxy", 4242)
 
 
+@pytest.mark.parametrize("address", ["127.0.0.1", "::1"])
 async def test_the_process_behind_a_port_is_this_one_when_this_one_is_listening(
-    monkeypatch: pytest.MonkeyPatch,
+    address: str,
 ) -> None:
-    monkeypatch.setattr(ports, "_LOOKUP_TIMEOUT", 120.0)
-
     async def handle(_reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         writer.close()
 
-    server = await asyncio.start_server(handle, "127.0.0.1", 0)
+    server = await asyncio.start_server(handle, address, 0)
     try:
         port = server.sockets[0].getsockname()[1]
 
         holder = await ports.holder_of(port)
 
-        assert holder is not None, "the tool answered nobody for a port this process holds"
+        assert holder is not None, "the system names nobody for a port this process holds"
         assert holder.pid == os.getpid()
+        assert holder.name.startswith("python")
+        assert sys.orig_argv[1] in holder.command_line
     finally:
         server.close()
         await server.wait_closed()
+    assert await ports.holder_of(port) is None
+
+
+@pytest.mark.skipif(not ports._ON_WINDOWS, reason="reads Windows' own table")
+def test_a_process_windows_will_not_open_has_no_name_and_no_command_line() -> None:
+    assert ports._program_of(0) == ("", "")
+
+
+@pytest.mark.skipif(not ports._ON_WINDOWS, reason="reads Windows' own table")
+def test_a_table_windows_does_not_give_is_said_with_its_number() -> None:
+    with pytest.raises(OSError, match="GetExtendedTcpTable"):
+        ports._listeners(99)
 
 
 def test_a_port_that_is_not_a_port_is_refused() -> None:
@@ -102,26 +106,16 @@ async def test_the_linux_lookup_asks_ss_and_names_the_process(
     assert asked == [["ss", "-Hltnp", "sport = :47101"]]
 
 
-async def test_the_windows_lookup_asks_powershell_about_that_port_and_reads_its_answer(
+async def test_a_lookup_windows_refuses_is_nobody_rather_than_an_error(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    asked: list[tuple[list[str], object]] = []
-
-    async def answer(argv: list[str], **kwargs: object) -> _Answer:
-        asked.append((argv, kwargs.get("time_limit")))
-        return _Answer(b"\r\n4242\twireproxy.exe\twireproxy.exe -s\r\n")
+    def refuse(_family: int) -> bytes:
+        raise OSError(50, "GetExtendedTcpTable")
 
     monkeypatch.setattr(ports, "_ON_WINDOWS", True)
-    monkeypatch.setattr(ports, "run", answer)
+    monkeypatch.setattr(ports, "_listeners", refuse)
 
-    holder = await ports.holder_of(47101)
-
-    assert holder == ports.PortHolder(
-        pid=4242, name="wireproxy.exe", command_line="wireproxy.exe -s"
-    )
-    ((argv, limit),) = asked
-    assert argv[:4] == ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command"]
-    assert "-LocalPort 47101 " in argv[4] and limit == ports._LOOKUP_TIMEOUT
+    assert await ports.holder_of(47101) is None
 
 
 async def test_a_linux_port_nothing_is_listening_on_is_nobody(

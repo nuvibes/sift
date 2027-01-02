@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 import asyncio
+import ctypes
+import ntpath
 import os
 import re
 import signal
+import socket
+import struct
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -19,6 +23,14 @@ _LOOKUP_TIMEOUT = 15.0
 
 _ON_WINDOWS = sys.platform.startswith("win")
 
+_LISTENING_WITH_ITS_PROCESS = 3
+_TOO_SMALL = 122
+_V4_ROW, _V6_ROW = struct.Struct("<6I"), struct.Struct("<16s2I16s4I")
+_LISTENERS = ((socket.AF_INET, _V4_ROW), (socket.AF_INET6, _V6_ROW))
+_QUERY_LIMITED_INFORMATION = 0x1000
+_COMMAND_LINE = 60
+_LONGEST_COMMAND_LINE = 2 * 32768 + 16
+
 
 @dataclass(frozen=True, slots=True)
 class PortHolder:
@@ -27,27 +39,62 @@ class PortHolder:
     command_line: str
 
 
-def _windows_query(port: int) -> str:
-    return (
-        f"$c = Get-NetTCPConnection -LocalPort {port} -State Listen -ErrorAction SilentlyContinue "
-        "| Select-Object -First 1; "
-        "if ($c) { "
-        '$p = Get-CimInstance Win32_Process -Filter ("ProcessId = " + $c.OwningProcess); '
-        'if ($p) { Write-Output ("" + $p.ProcessId + "`t" + $p.Name + "`t" + $p.CommandLine) } '
-        "}"
+class _Text(ctypes.Structure):
+    _fields_ = (
+        ("length", ctypes.c_ushort),
+        ("room", ctypes.c_ushort),
+        ("letters", ctypes.c_void_p),
     )
 
 
-def parse_windows(text: str) -> PortHolder | None:
-    for line in text.splitlines():
-        parts = line.rstrip("\r\n").split("\t", 2)
-        if len(parts) < 2 or not parts[0].strip().isdecimal():
-            continue
-        return PortHolder(
-            pid=int(parts[0].strip()),
-            name=parts[1].strip(),
-            command_line=parts[2].strip() if len(parts) == 3 else "",
+def _listeners(family: int) -> bytes:
+    ask = ctypes.WinDLL("iphlpapi").GetExtendedTcpTable  # type: ignore[attr-defined, unused-ignore]
+    size, table = ctypes.c_ulong(0), ctypes.create_string_buffer(0)
+    while code := ask(
+        table, ctypes.byref(size), False, int(family), _LISTENING_WITH_ITS_PROCESS, 0
+    ):
+        if code != _TOO_SMALL:
+            raise OSError(code, "GetExtendedTcpTable")
+        table = ctypes.create_string_buffer(size.value)
+    return table.raw
+
+
+def process_listening(table: bytes, row: struct.Struct, port: int) -> int | None:
+    (count,) = struct.unpack_from("<I", table)
+    for at in range(count):
+        fields = row.unpack_from(table, 4 + at * row.size)
+        if socket.ntohs(fields[2] & 0xFFFF) == port:
+            return int(fields[-1])
+    return None
+
+
+def _program_of(pid: int) -> tuple[str, str]:
+    kernel32 = ctypes.WinDLL("kernel32")  # type: ignore[attr-defined, unused-ignore]
+    kernel32.OpenProcess.restype = ctypes.c_void_p
+    handle = ctypes.c_void_p(kernel32.OpenProcess(_QUERY_LIMITED_INFORMATION, False, pid))
+    if not handle:
+        return "", ""
+    try:
+        name = ctypes.create_unicode_buffer(1024)
+        kernel32.QueryFullProcessImageNameW(
+            handle, 0, name, ctypes.byref(ctypes.c_ulong(len(name)))
         )
+        line = ctypes.create_string_buffer(_LONGEST_COMMAND_LINE)
+        ctypes.WinDLL("ntdll").NtQueryInformationProcess(  # type: ignore[attr-defined, unused-ignore]
+            handle, _COMMAND_LINE, line, len(line), None
+        )
+        text = _Text.from_buffer(line)
+        said = ctypes.wstring_at(text.letters, text.length // 2) if text.letters else ""
+        return ntpath.basename(name.value), said
+    finally:
+        kernel32.CloseHandle(handle)
+
+
+def _windows_holder(port: int) -> PortHolder | None:
+    for family, row in _LISTENERS:
+        pid = process_listening(_listeners(family), row, port)
+        if pid is not None:
+            return PortHolder(pid, *_program_of(pid))
     return None
 
 
@@ -74,17 +121,7 @@ async def holder_of(port: int) -> PortHolder | None:
         raise ValueError(f"{port} is not a port")
     try:
         if _ON_WINDOWS:
-            result = await run(
-                [
-                    "powershell.exe",
-                    "-NoProfile",
-                    "-NonInteractive",
-                    "-Command",
-                    _windows_query(port),
-                ],
-                time_limit=_LOOKUP_TIMEOUT,
-            )
-            return parse_windows(result.stdout.decode("utf-8", "replace"))
+            return await asyncio.to_thread(_windows_holder, port)
         result = await run(["ss", "-Hltnp", f"sport = :{port}"], time_limit=_LOOKUP_TIMEOUT)
         found = parse_ss(result.stdout.decode("utf-8", "replace"))
         if found is None:
