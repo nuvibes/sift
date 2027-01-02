@@ -88,6 +88,7 @@ async def _held(database: Database, budget: int | None = None) -> kept_prints.Ke
 @pytest.fixture
 async def database(temp_db: Database) -> Database:
     await temp_db.initialize_schema()
+    await temp_db.after_boot_settled()
     return temp_db
 
 
