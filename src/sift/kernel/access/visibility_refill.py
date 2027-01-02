@@ -465,7 +465,9 @@ async def _a_page(database: Database, paced: Paced) -> bool:
 
 
 def _start(database: Database) -> None:
-    _RUNNING[database] = asyncio.get_running_loop().create_task(_run(database), name=PAGES_TASK)
+    task = asyncio.get_running_loop().create_task(_run(database), name=PAGES_TASK)
+    _RUNNING[database] = task
+    database.stop_on_close(task)
 
 
 async def _run(database: Database) -> None:

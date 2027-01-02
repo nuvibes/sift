@@ -8,6 +8,7 @@ from pathlib import Path
 import aiosqlite  # nosemgrep: sift-no-database-driver-outside-kernel
 import pytest
 
+from sift.kernel.access import visibility_refill
 from sift.kernel.db import DEFAULT_READERS, Database, DatabaseError
 
 
@@ -80,6 +81,34 @@ async def test_work_held_until_close_is_stopped_by_it(tmp_path: Path) -> None:
     await database.close()
 
     assert forever.cancelled()
+
+
+async def test_pages_that_fill_what_users_see_are_stopped_by_the_close(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    database = Database(tmp_path / "pages.sqlite3", readers=1)
+    await database.connect()
+    reading = asyncio.Event()
+
+    async def a_long_page(*_: object) -> bool:
+        reading.set()
+        await asyncio.Event().wait()
+        return False
+
+    async def nothing_measured(*_: object) -> bool:
+        return False
+
+    monkeypatch.setattr(visibility_refill, "next_page", a_long_page)
+    monkeypatch.setattr(visibility_refill.vd, "measure", nothing_measured)
+    visibility_refill._ASKED.add(database)
+    visibility_refill._start(database)
+    pages = visibility_refill._RUNNING[database]
+    try:
+        await reading.wait()
+        await database.close()
+        assert pages.cancelled()
+    finally:
+        pages.cancel()
 
 
 async def test_work_held_until_the_close_is_waited_for_with_what_it_started(tmp_path: Path) -> None:
