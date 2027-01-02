@@ -151,7 +151,7 @@
 		// quirk: Chromium matches :focus-visible on an element focused by script after a pointer press
 		if (!next && pointerDriven) {
 			pointerDriven = false;
-			trigger?.blur();
+			if (!keyed) trigger?.blur();
 		}
 		if (!next) {
 			typed = '';

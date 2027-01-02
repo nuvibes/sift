@@ -71,6 +71,33 @@ function row(label: string): HTMLElement {
 const list = () => document.querySelector<HTMLElement>('.ui-select-content');
 const head = () => document.querySelector<HTMLElement>('.menu-sheet-head');
 
+describe('the focus once the list is closed', () => {
+	const trigger = () => document.querySelector<HTMLElement>('.ui-select')!;
+
+	it('goes back to the control when Escape closed a list the mouse had opened', () => {
+		show({ label: 'Order' });
+		trigger().focus();
+		press();
+		expect(props.open).toBe(true);
+		trigger().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+		flushSync();
+
+		expect(props.open).toBe(false);
+		expect(document.activeElement).toBe(trigger());
+	});
+
+	it('leaves the control when the mouse did both, so that no ring stays on it', () => {
+		show({ label: 'Order' });
+		trigger().focus();
+		press();
+		pressWithMouse(row('Size'));
+		flushSync();
+
+		expect(props.open).toBe(false);
+		expect(document.activeElement).not.toBe(trigger());
+	});
+});
+
 describe('on a phone', () => {
 	beforeEach(() => {
 		phoneWidth.yes = true;
