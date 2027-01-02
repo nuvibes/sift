@@ -115,7 +115,7 @@ class OneStorage:
             log.exception("performance.benchmark.storage_raised", storage=storage)
             curve = selftest.StorageCurve(storage, storage, remote=False, failed=WENT_WRONG)
         finally:
-            await undrain(context.queue, drained)
+            await undrain(context.queue)
         runner.notes.extend(drained.said())
         await context.raise_if_canceled()
         if curve is None:

@@ -94,7 +94,7 @@ RETURNING id, parent_id, type, started_at, note, requested_by, error
 
 _BLOCK = """
 UPDATE jobs
-   SET state = 'blocked',
+   SET state = CASE WHEN stop_wanted = 'pause' THEN 'paused' ELSE 'blocked' END,
        claimed_by = NULL,
        heartbeat_at = NULL,
        stop_wanted = NULL,
@@ -102,7 +102,7 @@ UPDATE jobs
        attempts = MAX(attempts - 1, 0),
        updated_at = ?
  WHERE id = ? AND state = 'running' AND claimed_by = ?
-RETURNING id
+RETURNING state
 """
 
 _HOLD = """
@@ -160,10 +160,12 @@ UPDATE jobs SET storage = ?
  WHERE id IN (SELECT value FROM json_each(?)) AND state = 'queued'
 """
 
-_PAUSE_QUEUED = (
-    "UPDATE jobs SET state = 'paused', stop_wanted = ?, updated_at = ? "
-    "WHERE id = ? AND state = 'queued' RETURNING id"
-)
+_PAUSE_WAITING = """
+UPDATE jobs SET state = 'paused', stop_wanted = :word, updated_at = :now
+ WHERE id = :id
+   AND (state = 'queued' OR (state = 'paused' AND stop_wanted = 'benchmark' AND :word IS NULL))
+RETURNING id
+"""
 
 _ASK_TO_PAUSE = (
     "UPDATE jobs SET stop_wanted = ?, updated_at = ? "
@@ -222,6 +224,11 @@ _RESUME_AFTER_BENCHMARK = (
     "UPDATE jobs SET state = 'queued', error = NULL, stop_wanted = NULL, run_after = NULL, "
     "updated_at = ? WHERE id IN (SELECT id FROM jobs WHERE state = 'paused' "
     "AND stop_wanted = 'benchmark' LIMIT ?) RETURNING id, parent_id"
+)
+
+_UNASK_AFTER_BENCHMARK = (
+    "UPDATE jobs SET stop_wanted = 'resume', updated_at = ? "
+    "WHERE state = 'running' AND stop_wanted = 'benchmark' RETURNING id"
 )
 
 _UNASK_PAUSE = (
@@ -480,7 +487,7 @@ class Settling(HandOffs):
         if not rows:
             return False
 
-        log.info("job.blocked", job_id=job_id, worker_id=worker_id)
+        log.info(f"job.{rows[0]['state']}", job_id=job_id, worker_id=worker_id)
         return True
 
     async def hold(
@@ -557,9 +564,8 @@ class Settling(HandOffs):
         now = self._now()
         word = PAUSED_FOR_BENCHMARK if for_benchmark else STOP_TO_PAUSE
         async with self._writing() as connection:
-            rows = await _fetch(
-                connection, _PAUSE_QUEUED, (word if for_benchmark else None, now, job_id)
-            )
+            waiting = {"word": word if for_benchmark else None, "now": now, "id": job_id}
+            rows = await _fetch(connection, _PAUSE_WAITING, waiting)
             asked = False
             if not rows:
                 rows = await _fetch(connection, _ASK_TO_PAUSE, (word, now, job_id, word))
@@ -630,6 +636,10 @@ class Settling(HandOffs):
         return True
 
     async def resume_after_benchmark(self, *, chunk: int = PAUSE_CHUNK) -> list[str]:
+        async with self._writing() as connection:
+            unasked = await _fetch(connection, _UNASK_AFTER_BENCHMARK, (self._now(),))
+        if unasked:
+            self._stop_asked([str(row["id"]) for row in unasked])
         resumed: list[str] = []
         while True:
             async with self._writing() as connection:

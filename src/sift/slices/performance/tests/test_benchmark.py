@@ -1248,7 +1248,7 @@ async def test_a_run_pauses_what_is_running_and_starts_it_again_after(
         "1 task couldn't be paused and ran beside the benchmark: Ignoring a pause.",
     ]
 
-    await undrain(job_queue, drained)
+    await undrain(job_queue)
 
     started_again = await job_queue.get(listens)
     still = await job_queue.get(ignores)
@@ -1301,7 +1301,7 @@ async def test_a_run_pauses_the_waiting_work_it_holds_back_and_its_end_starts_it
     assert drained.holding() == "Paused 1 task until the benchmark is done."
     assert tasks_said(2779) == "2,779 tasks"
     assert await state(later) is JobState.QUEUED
-    await undrain(job_queue, drained)
+    await undrain(job_queue)
     assert await state(waiting) is JobState.QUEUED
     assert await state(theirs) is JobState.PAUSED, "a person's pause is theirs"
 

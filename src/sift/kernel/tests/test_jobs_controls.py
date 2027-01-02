@@ -1140,6 +1140,41 @@ async def test_a_boot_resumes_what_a_benchmark_paused_and_never_a_persons_pause(
 
 
 @pytest.mark.integration
+async def test_a_pause_pressed_while_the_benchmark_holds_a_task_outlasts_the_benchmark(
+    job_queue: JobQueue,
+) -> None:
+    noop_handler("download")
+    waiting, running = [await job_queue.enqueue("download", {"n": n}) for n in range(2)]
+    assert await job_queue.pause(waiting, for_benchmark=True)
+    assert await job_queue.claim(WORKER) is not None
+    assert await job_queue.pause(running, for_benchmark=True)
+
+    assert await job_queue.pause(waiting), "the press is taken"
+    assert await job_queue.pause(running)
+    assert await job_queue.resume_after_benchmark() == []
+    assert await job_queue.pause_running(running, WORKER, "stopped")
+
+    assert await job_queue.claim(WORKER) is None
+    states = [await job_queue.get(one) for one in (waiting, running)]
+    assert [one and one.state for one in states] == [JobState.PAUSED, JobState.PAUSED]
+
+
+@pytest.mark.integration
+async def test_a_pause_pressed_as_a_task_finds_it_must_wait_is_kept(job_queue: JobQueue) -> None:
+    noop_handler("download")
+    job_id = await job_queue.enqueue("download")
+    assert await job_queue.claim(WORKER) is not None
+    assert await job_queue.pause(job_id)
+    assert await job_queue.block(job_id, WORKER, "This site needs cookies")
+
+    assert await job_queue.unblock(job_type="download") == []
+
+    assert await job_queue.claim(WORKER) is None
+    assert await job_queue.resume(job_id)
+    assert await job_queue.claim(WORKER) is not None
+
+
+@pytest.mark.integration
 async def test_a_handler_hears_a_benchmarks_pause_as_a_pause(job_queue: JobQueue) -> None:
     noop_handler("download")
     job_id = await job_queue.enqueue("download")

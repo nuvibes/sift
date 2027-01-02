@@ -21,7 +21,7 @@ async def test_a_job_that_stops_for_the_benchmark_after_its_end_waits_its_turn_a
 
     drained = await drain(context, wait=0)
     assert drained.kept_running == ["Slow to stop"]
-    await undrain(job_queue, drained)
+    await undrain(job_queue)
     assert await job_queue.pause_running(slow, "worker-a", "asked")
 
     landed = await job_queue.get(slow)

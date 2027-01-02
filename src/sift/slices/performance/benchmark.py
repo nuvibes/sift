@@ -506,9 +506,7 @@ async def drain(context: JobContext, *, wait: float = DRAIN_SECONDS) -> Drain:
     return drained
 
 
-async def undrain(queue: JobQueue, drained: Drain) -> None:
-    for one in drained.asked:
-        await queue.resume(one)
+async def undrain(queue: JobQueue) -> None:
     await queue.resume_after_benchmark()
 
 
@@ -658,7 +656,7 @@ async def _measure(context: JobContext, runner: SelfTestRunner, note: str) -> Dr
     try:
         await runner.run(since=began)
     finally:
-        await undrain(context.queue, drained)
+        await undrain(context.queue)
     runner.notes.extend(drained.said())
     measured = runner.state.measurement
     if measured and not measured.failed:
