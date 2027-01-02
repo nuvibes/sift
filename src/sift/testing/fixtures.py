@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import importlib
 import logging
 import math
 import os
@@ -234,6 +235,17 @@ def job_registries_kept() -> Iterator[None]:
             table = getattr(registry, name)
             table.clear()
             table.update(before)
+
+
+def load_what_a_component_leans_on() -> None:
+    held = registered_components()
+    if any(name not in held for one in held.values() for name in one.depends_on):
+        importlib.import_module("sift.main")
+
+
+@pytest.fixture(scope="module", autouse=True)
+def every_component_stands_on_what_it_needs() -> None:
+    load_what_a_component_leans_on()
 
 
 @pytest.fixture(scope="module", autouse=True)

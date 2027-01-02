@@ -1194,13 +1194,13 @@ def test_nothing_of_the_first_folder_is_read_until_the_benchmark_settles(
     for index in range(3):
         (folder / f"still-{index}.png").write_bytes(png_bytes(bytes([0, index, 7, 9])))
 
-    before = set(_worked(client))
     added = client.post(ROOTS, json={"abs_path": str(folder)})
     assert added.status_code == 201, added.text
     assert _until(lambda: client.get("/api/performance/benchmark").json()["state"] == "running")
 
     held = client.get("/api/performance/benchmark").json()
     assert held["held"] == benchmark.HELD
+    before = set(_worked(client))
     time.sleep(2)
     assert _files(client) == 0, "nothing of the folder is read while the device is measured"
     beside = {key: one for key, one in _worked(client).items() if key not in before}

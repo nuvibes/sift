@@ -251,7 +251,7 @@ def test_a_run_in_flight_shows_its_rungs_apart_from_the_result_it_will_replace(
     deadline = time.monotonic() + EVENTUALLY_SECONDS
     while part_way is None and time.monotonic() < deadline:
         body = dict(signed_in.get("/api/performance/self-test").json())
-        if body["progress"] is not None:
+        if body["progress"] is not None and body["seconds_left"] is not None:
             part_way = body
     portal.call(release.set)
 
