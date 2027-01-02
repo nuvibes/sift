@@ -374,8 +374,6 @@ class GuestSession(_Receiving, _Live):
             await self.owner.store.set_two_way(self.id, only="send" if peer.receive else None)
         self.spawn(self.listen(conn), "listen")
         await self.became_connected(peer.device, conn)
-        if self.ended.is_set():
-            return
         self.code = joined.code
         await self._carry_files()
 

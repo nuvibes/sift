@@ -734,8 +734,6 @@ class _Live(AddedFacts, _Figures):
         if self.context is not None:  # pragma: no branch
             with contextlib.suppress(Exception):
                 await self.context.set_note(f"Swap with device {peer}")
-        if self.ended.is_set():
-            return
         self.watchdog.heard()
         self.armed = True
         self.spawn(self.watch(), "watch")

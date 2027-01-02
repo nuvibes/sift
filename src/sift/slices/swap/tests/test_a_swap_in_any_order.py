@@ -834,6 +834,40 @@ def test_a_swap_ended_while_it_still_connects_does_not_connect_after_all() -> No
 
 
 @pytest.mark.usefixtures("two_sifts_to_play")
+def test_an_end_in_the_moment_it_connects_starts_nothing() -> None:
+    two = TwoSifts()
+    two.start_a_swap(way="one", step="started")
+    guest = two.sides[GUEST]
+    move = guest.sessions.store.move
+
+    async def moved_as_it_ends(swap: str, state: str, **more: Any) -> bool:
+        done = await move(swap, state, **more)
+        await cast(_Live, guest.sessions.live(swap)).end(ENDED_BY_YOU)
+        return done
+
+    guest.sessions.store.move = moved_as_it_ends  # type: ignore[assignment,method-assign]
+    two.paste_the_code(GUEST, newest=False)
+    two.time_goes_by(seconds=12)
+
+    assert guest.live is None and two.do(guest.reason()) == ENDED_BY_YOU
+    assert _ends(two) == (ENDED_BY_THEM, ENDED_BY_YOU)
+
+
+@pytest.mark.usefixtures("two_sifts_to_play")
+@pytest.mark.parametrize(
+    ("who", "ends"),
+    [(HOST, (ENDED_BY_YOU, ENDED_BY_THEM)), (GUEST, (ENDED_BY_THEM, ENDED_BY_YOU))],
+)
+def test_an_end_while_a_file_moves_is_heard_by_the_other(who: str, ends: tuple[str, str]) -> None:
+    two = TwoSifts()
+    two.start_a_swap(way="one", step="taken", fault="late", on="a piece")
+    assert cast(_Live, two.sides[GUEST].live).moving
+    two.end_it(who=who)
+    two.time_goes_by(seconds=12)
+    assert _ends(two) == ends
+
+
+@pytest.mark.usefixtures("two_sifts_to_play")
 @pytest.mark.parametrize(
     ("step", "breaks", "ends"),
     [
