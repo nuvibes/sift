@@ -59,6 +59,9 @@ def check_after_update_progress() -> CheckProgress | None:
     return next((one.check_progress() for one in list(_CHECKING_AFTER_UPDATE)), None)
 
 
+AFTER_BOOT_TASK = "db.after_boot"
+
+
 def after_boot(
     work: Callable[[Database], Coroutine[Any, Any, None]],
     owed: Callable[[Database], Coroutine[Any, Any, bool]] | None = None,
@@ -298,7 +301,9 @@ class SchemaAtStart(LogUpkeep):
         if not self._after_boot and not self.damage.writing_stopped:
             database = cast("Database", self)
             due = [work for work in _AFTER_BOOT if await _owed(database, work)]
-            self._after_boot = [asyncio.create_task(work(database)) for work in due]
+            self._after_boot = [
+                asyncio.create_task(work(database), name=AFTER_BOOT_TASK) for work in due
+            ]
 
     async def _recorded_versions(self) -> dict[str, int]:
         async with self.write() as connection:

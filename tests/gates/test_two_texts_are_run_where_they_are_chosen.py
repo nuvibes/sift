@@ -28,7 +28,7 @@ OTHERS = {
     "slices/stash_migration/reader.py": (3, "another application's library"),
     "testing/prepared_steps.py": (1, "the library every test database is given, kept in memory"),
     "testing/statement_asks.py": (1, "the made library given a group and two saved searches"),
-    "testing/statement_ledger.py": (1, "the made library given its last rows"),
+    "testing/statement_named.py": (1, "the made library given its last rows"),
     "testing/statement_plans.py": (1, "a statement explained as it ran"),
     "testing/writes.py": (1, "how many values a statement binds, asked in memory"),
 }

@@ -17,6 +17,7 @@ from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore
 from sift.kernel.content.backlog import BUILD_TASK
 from sift.kernel.db import Database, StatementRun, statement_budget
+from sift.kernel.db_boot import AFTER_BOOT_TASK
 from sift.kernel.db_judged import statement_name
 from sift.kernel.db_writer import PagePacer
 from sift.kernel.jobs import queue_switchboard
@@ -275,6 +276,29 @@ async def test_work_that_never_ends_behind_an_answer_fails_the_walk_by_name(
     with pytest.raises(AssertionError, match=f"{left.get_name()} .*work"):
         await ledger._behind_done()
     await left
+
+
+@pytest.mark.parametrize("ready", [False, True])
+async def test_what_runs_behind_the_start_is_booked_apart_however_early_it_lands(
+    ready: bool,
+) -> None:
+    heard = ledger._Heard()
+    heard.ready = ready
+
+    async def asks(name: str) -> None:
+        heard.append(StatementRun("db.sweep", name, 1, "", ()))
+
+    token = ledger._DURING.set(ledger.BOOT)
+    try:
+        await asyncio.gather(
+            asyncio.create_task(asks("the start's")),
+            asyncio.create_task(asks("behind it"), name=AFTER_BOOT_TASK),
+        )
+    finally:
+        ledger._DURING.reset(token)
+    booked = {name: one.requests for name, one in ledger._tallied(heard.by_request).items()}
+    behind = {f"behind it{ledger.AT_THE_START}": {ledger.BEHIND_THE_START}}
+    assert booked == (behind if ready else {"the start's": {ledger.BOOT}, **behind})
 
 
 def test_a_running_steps_own_writes_are_priced(walked: ledger.Walk) -> None:

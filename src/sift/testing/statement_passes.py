@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import asyncio
 import os
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from contextlib import AbstractContextManager
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from sift.kernel.access import visibility_refill
 from sift.kernel.db_writer import PagePacer
 from sift.kernel.ids import new_id
 from sift.kernel.jobs.queue import JobState
@@ -138,13 +139,20 @@ async def run(
     lib: FixtureLibrary,
     folder: Path,
     during: Callable[[str], AbstractContextManager[None]],
+    behind_done: Callable[[], Awaitable[None]],
 ) -> None:
-    queue = part_of_app(app, QUEUE)
-    scanned = await _on_disk(part_of_app(app, DATABASE), lib, folder)
+    queue, database = part_of_app(app, QUEUE), part_of_app(app, DATABASE)
+    scanned = await _on_disk(database, lib, folder)
     for kind, asked in passes(lib, scanned):
         async with queue._writing() as connection:
             await connection.execute(_LEFT_WAITING)
+        await behind_done()
         with during(kind):
-            top = await queue.enqueue(kind, asked, priority=0)
-            await work(app, kind, top)
+            with pytest.MonkeyPatch.context() as patch:
+                patch.setattr(visibility_refill, "RUN_PAGES", False)
+                top = await queue.enqueue(kind, asked, priority=0)
+                await work(app, kind, top)
+            async with database.write():
+                pass
+        await behind_done()
         await ended_done(app, kind, top)

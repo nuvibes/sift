@@ -13,7 +13,6 @@ from contextvars import ContextVar
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote
 
 import pytest
 from fastapi.testclient import TestClient
@@ -25,6 +24,7 @@ from sift.kernel.content import ContentStore
 from sift.kernel.content.backlog import BUILD_TASK
 from sift.kernel.db import Database, StatementRun, statement_budget
 from sift.kernel.db_base import DATABASE_FILENAME
+from sift.kernel.db_boot import AFTER_BOOT_TASK
 from sift.kernel.db_writer import PagePacer
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.kernel.log import root_handed_back
@@ -36,7 +36,7 @@ from sift.testing import statement_asks, statement_passes, statement_selection, 
 from sift.testing.auth import TEST_PIN, establish_session, give_pin
 from sift.testing.authz import _conditions
 from sift.testing.fixture_library import FixtureLibrary, fixture_library, questions
-from sift.testing.library import seed_claim
+from sift.testing.statement_named import GROUPS, Named, named
 from sift.testing.statement_plans import walked_by
 from sift.wiring import lifespan
 
@@ -90,6 +90,12 @@ class Walk:
 
 
 BOOT = "boot"
+BEHIND_THE_START = "behind the start"
+
+
+def _runs_behind_the_start() -> bool:
+    task = asyncio.current_task()
+    return task is not None and task.get_name() == AFTER_BOOT_TASK
 
 
 class _Heard(list[StatementRun]):
@@ -100,6 +106,8 @@ class _Heard(list[StatementRun]):
 
     def append(self, run: StatementRun) -> None:
         during = _DURING.get()
+        if during == BOOT and _runs_behind_the_start():
+            during = BEHIND_THE_START
         if during is not None and not (during == BOOT and self.ready):
             self.by_request.append((during, run))
 
@@ -142,99 +150,6 @@ class Ask:
     method: str
     path: str
     body: dict[str, Any] | None = None
-
-
-@dataclass(frozen=True)
-class Named:
-    folder: str
-    person: str
-    tag: str
-    photo_set: str
-    unscanned: str
-    claim: str
-
-
-OWN_TAG_EVERY = 8
-_OWN_TAGGED = (
-    ("SELECT id FROM people ORDER BY id", "INSERT INTO person_tags VALUES (?, ?, 0)"),
-    ("SELECT id FROM sites ORDER BY id", "INSERT INTO site_tags VALUES (?, ?, 0)"),
-    ("SELECT id FROM collections ORDER BY id", "INSERT INTO collection_tags VALUES (?, ?, 0)"),
-    ("SELECT id FROM photo_sets ORDER BY id", "INSERT INTO photo_set_tags VALUES (?, ?, 0)"),
-)
-_ONE_FOLDER = """
-SELECT f.name FROM folders f
- WHERE NOT EXISTS (SELECT 1 FROM folders o WHERE o.id <> f.id AND instr(o.name, f.name) > 0)
- ORDER BY (SELECT COUNT(*) FROM asset_locations l WHERE l.folder_id = f.id) DESC, f.id
- LIMIT 1
-"""
-_NAME_OF = {
-    "person": "SELECT name FROM people WHERE id = ?",
-    "tag": "SELECT name FROM tags WHERE id = ?",
-    "photo_set": "SELECT name FROM photo_sets WHERE id = ?",
-}
-_UNSCANNED = (
-    "SELECT a.id FROM assets a WHERE NOT EXISTS"
-    " (SELECT 1 FROM face_scans f WHERE f.asset_id = a.id) ORDER BY a.id LIMIT 1"
-)
-
-
-CLAIM = "01HX0000000000000000000C01"
-_GROUPS = ("01HX0000000000000000000G01", "01HX0000000000000000000G02")
-_UNDER = (
-    "SELECT DISTINCT l.asset_id FROM folder_ancestry an"
-    " JOIN asset_locations l ON l.folder_id = an.folder_id"
-    " WHERE an.ancestor_id = ? ORDER BY l.asset_id LIMIT 3"
-)
-_A_GROUP = (
-    "INSERT INTO face_piles (id, status, centroid, size, created_at, updated_at)"
-    " VALUES (?, 'open', X'0000803F', ?, 0, 0)"
-)
-_A_SCAN = (
-    "INSERT INTO face_scans (asset_id, status, depth, coverage, frames_sampled, track_count,"
-    " identified_count, detector, recognizer, settings_digest, scanned_at)"
-    " VALUES (?, 'none_identified', 'fast', 1.0, 1, 1, 0, 'fixture', 'fixture', 'fixture', 0)"
-    " ON CONFLICT(asset_id) DO NOTHING"
-)
-_A_FACE = (
-    "INSERT INTO face_tracks (id, asset_id, started_ms, ended_ms, seen_in, quality, pile_id,"
-    " created_at) VALUES (?, ?, 0, 0, 1, 0.8, ?, 0)"
-)
-
-
-def _faces_under(connection: sqlite3.Connection, lib: FixtureLibrary) -> None:
-    files = [row[0] for row in connection.execute(_UNDER, (lib.folder,))]
-    assert len(files) == 3, "the walk's folder holds fewer than three files"
-    first, second = _GROUPS
-    connection.executemany(_A_GROUP, [(first, 2), (second, 1)])
-    connection.executemany(_A_SCAN, [(one,) for one in files])
-    connection.executemany(
-        _A_FACE,
-        [
-            (f"01HX0000000000000000000F0{n}", one, pile)
-            for n, (one, pile) in enumerate(zip(files, (first, first, second), strict=True))
-        ],
-    )
-
-
-def named(db_path: Path, lib: FixtureLibrary) -> Named:
-    connection = sqlite3.connect(db_path)
-    try:
-        with connection:
-            for listed, insert in _OWN_TAGGED:
-                ids = [row[0] for row in connection.execute(listed)]
-                connection.executemany(insert, [(one, lib.tag) for one in ids[::OWN_TAG_EVERY]])
-            _faces_under(connection, lib)
-        asked = {"person": lib.person, "tag": lib.tag, "photo_set": lib.photo_set}
-        names = {
-            kind: quote(str(connection.execute(sql, (asked[kind],)).fetchone()[0]))
-            for kind, sql in _NAME_OF.items()
-        }
-        folder = quote(str(connection.execute(_ONE_FOLDER).fetchone()[0]))
-        unscanned = str(connection.execute(_UNSCANNED).fetchone()[0])
-    finally:
-        connection.close()
-    seed_claim(db_path, CLAIM, folder_id=lib.folder)
-    return Named(folder=folder, unscanned=unscanned, claim=CLAIM, **names)
 
 
 def _everyones_reads(lib: FixtureLibrary, who: str, names: Named) -> dict[str, str]:
@@ -432,7 +347,7 @@ def _reads(reads: list[statement_asks.Read]) -> list[Ask]:
 
 
 def _typed(names: Named) -> dict[str, str]:
-    return {**asdict(names), "pile": _GROUPS[0]}
+    return {**asdict(names), "pile": GROUPS[0]}
 
 
 def presses(lib: FixtureLibrary) -> list[Ask]:
@@ -548,6 +463,7 @@ def walk(
         ):
             patch.setattr(lifespan, "log", _ReadySpy(lifespan.log, heard))
             patch.setattr(visibility_refill, "PACED", visibility_refill.Paced.largest)
+            patch.setattr(visibility_refill, "MEASURED_EVERY", 0.0)
             patch.setattr(PagePacer, "held", as_if_quick)
             app = create_app()
             with TestClient(_Labelled(app)) as client:
@@ -574,7 +490,12 @@ def walk(
 
                     statement_selection.run(client, app, lib, ask, _in_a_pass)
                     client.portal.call(
-                        statement_passes.run, app, lib, where / "library", _in_a_pass
+                        statement_passes.run,
+                        app,
+                        lib,
+                        where / "library",
+                        _in_a_pass,
+                        _behind_done,
                     )
                 client.portal.call(_behind_done)
         seen = _tallied(heard.by_request)
@@ -654,6 +575,7 @@ def _asked_for(label: str) -> Iterator[None]:
         _DURING.reset(token)
 
 
+AT_THE_START = "@start"
 IN_A_PASS = "@pass"
 _A_PASS = "pass "
 
@@ -696,11 +618,17 @@ def _sign_in(db_path: Path, lib: FixtureLibrary) -> dict[str, tuple[str, str]]:
     return sessions
 
 
+def _apart(during: str) -> str:
+    if during == BEHIND_THE_START:
+        return AT_THE_START
+    return IN_A_PASS if during.startswith(_A_PASS) else ""
+
+
 def _tallied(runs: list[tuple[str, StatementRun]]) -> dict[str, Seen]:
     seen: dict[str, Seen] = {}
     per_request: dict[tuple[str, str], int] = {}
     for during, run in runs:
-        name = run.name + IN_A_PASS if during.startswith(_A_PASS) else run.name
+        name = run.name + _apart(during)
         one = seen.setdefault(name, Seen(stage=run.stage))
         one.requests.add(during)
         if run.steps >= one.steps:
@@ -723,7 +651,11 @@ def read_record(path: Path = RECORD) -> dict[str, Any]:
 
 
 def priced() -> set[str]:
-    return {name.removesuffix(IN_A_PASS) for block in read_record().values() for name in block}
+    return {
+        name.removesuffix(IN_A_PASS).removesuffix(AT_THE_START)
+        for block in read_record().values()
+        for name in block
+    }
 
 
 def write_record(record: dict[str, Any], path: Path = RECORD) -> None:

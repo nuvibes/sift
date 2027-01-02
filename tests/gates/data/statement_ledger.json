@@ -3862,6 +3862,14 @@
    },
    "why": "the one question a write asks before it commits: whether a cover or a count waits, each answered from its first row"
   },
+  "select:default_cover_owed#0e50089b@start": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 256,
+    "80000": 256
+   },
+   "why": "behind the start, as its short write ends: whether anything the writes owe is left; flat with the library"
+  },
   "select:default_cover_owed#7d97c123": {
    "stage": "db.write",
    "steps": {
@@ -5533,12 +5541,28 @@
     "80000": 0
    }
   },
+  "select:ml_automatic#cb12a11c@start": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "why": "behind the start: what Sift found out about this PC and its models, a row for each model"
+  },
   "select:ml_tuned#21b30abd": {
    "stage": "db.read",
    "steps": {
     "20000": 0,
     "80000": 0
    }
+  },
+  "select:ml_tuned#21b30abd@start": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "why": "behind the start: what Sift found out about this PC and its models, a row for each model"
   },
   "select:music_lookup_key#457985f4": {
    "stage": "db.read",
@@ -7421,6 +7445,30 @@
    "why": "what a watermark count leaves out while Hidden is locked: by the files that User has hidden; it grows with the library: a debt, not a decision",
    "per": "library"
   },
+  "select:viewer_assets#2691ce3e@start": {
+   "stage": "db.sweep",
+   "steps": {
+    "20000": 6025088,
+    "80000": 23225248
+   },
+   "scans": [
+    "viewer_assets"
+   ],
+   "why": "behind the start and in the sweep lane, one read for each kind: the Filter panel's kept counts are counted anew and compared, so a count that went wrong is put right; nothing waits for it, and its steps are by the files each User may see: a debt, not a decision",
+   "per": "library"
+  },
+  "select:viewer_assets#60917cdc@start": {
+   "stage": "db.sweep",
+   "steps": {
+    "20000": 4601808,
+    "80000": 18669024
+   },
+   "scans": [
+    "viewer_assets"
+   ],
+   "why": "behind the start and in the sweep lane, one read for each kind: the Filter panel's kept counts are counted anew and compared, so a count that went wrong is put right; nothing waits for it, and its steps are by the files each User may see: a debt, not a decision",
+   "per": "library"
+  },
   "select:viewer_assets#6a78a694": {
    "stage": "db.read",
    "steps": {
@@ -7438,6 +7486,18 @@
    "why": "the files Smart Search counts out for the viewer who has Hidden locked: one index entry and one seek for each file that viewer hides, and no other file",
    "per": "viewer"
   },
+  "select:viewer_assets#736ea8dc@start": {
+   "stage": "db.sweep",
+   "steps": {
+    "20000": 4468128,
+    "80000": 17980880
+   },
+   "scans": [
+    "viewer_assets"
+   ],
+   "why": "behind the start and in the sweep lane, one read for each kind: the Filter panel's kept counts are counted anew and compared, so a count that went wrong is put right; nothing waits for it, and its steps are by the files each User may see: a debt, not a decision",
+   "per": "library"
+  },
   "select:viewer_assets#7acff6a1": {
    "stage": "db.read",
    "steps": {
@@ -7446,6 +7506,18 @@
    },
    "why": "the newest file under each folder of a page of questions that the viewer may see, off the one kept beside its count; the folder is walked only where the kept one went: first seen when the walk opened a folder question; flat with the library"
   },
+  "select:viewer_assets#7cbad2e1@start": {
+   "stage": "db.sweep",
+   "steps": {
+    "20000": 569088,
+    "80000": 1309952
+   },
+   "scans": [
+    "viewer_assets"
+   ],
+   "why": "behind the start and in the sweep lane, one read for each kind: the Filter panel's kept counts are counted anew and compared, so a count that went wrong is put right; nothing waits for it, and its steps are by the files each User may see: a debt, not a decision",
+   "per": "library"
+  },
   "select:viewer_assets#830e02da": {
    "stage": "db.write",
    "steps": {
@@ -7453,6 +7525,42 @@
     "80000": 47024
    },
    "why": "App History keeps how much of each press a User's hidden files hold back: one page of the files whose answer moved, 1,000 at most, whether Hidden holds each now"
+  },
+  "select:viewer_assets#86cf829e@start": {
+   "stage": "db.sweep",
+   "steps": {
+    "20000": 3842560,
+    "80000": 9036640
+   },
+   "scans": [
+    "viewer_assets"
+   ],
+   "why": "behind the start and in the sweep lane, one read for each kind: the Filter panel's kept counts are counted anew and compared, so a count that went wrong is put right; nothing waits for it, and its steps are by the files each User may see: a debt, not a decision",
+   "per": "library"
+  },
+  "select:viewer_assets#88c3f178@start": {
+   "stage": "db.sweep",
+   "steps": {
+    "20000": 578928,
+    "80000": 1721152
+   },
+   "scans": [
+    "viewer_assets"
+   ],
+   "why": "behind the start and in the sweep lane, one read for each kind: the Filter panel's kept counts are counted anew and compared, so a count that went wrong is put right; nothing waits for it, and its steps are by the files each User may see: a debt, not a decision",
+   "per": "library"
+  },
+  "select:viewer_assets#9d8a8b71@start": {
+   "stage": "db.sweep",
+   "steps": {
+    "20000": 1107360,
+    "80000": 4180704
+   },
+   "scans": [
+    "viewer_assets"
+   ],
+   "why": "behind the start and in the sweep lane, one read for each kind: the Filter panel's kept counts are counted anew and compared, so a count that went wrong is put right; nothing waits for it, and its steps are by the files each User may see: a debt, not a decision",
+   "per": "library"
   },
   "select:viewer_assets#c31f01de": {
    "stage": "db.read",
@@ -8098,19 +8206,19 @@
   "select:visibility_owed#6dddd0d4": {
    "stage": "db.read",
    "steps": {
-    "20000": 8240,
-    "80000": 131584
+    "20000": 21280,
+    "80000": 131600
    },
-   "why": "how many files a large share, hide or move still has to update, for its row on Activity: counted anew as its pages go, by the files left: a debt, not a decision; its dearest is by when its pages land, and two walks of one head have differed by a fifth",
+   "why": "how many files a large share, hide or move still has to update, for its row on Activity: counted anew as its pages go, by the files left: a debt, not a decision; the walk counts at every page, so its dearest is the count with all of them left",
    "per": "library"
   },
   "select:visibility_owed#6dddd0d4@pass": {
    "stage": "db.read",
    "steps": {
-    "20000": 9392,
-    "80000": 9936
+    "20000": 39504,
+    "80000": 161872
    },
-   "why": "how many files a large share, hide or move still has to update, for its row on Activity: by the files left",
+   "why": "how many files a large share, hide or move still has to update, for its row on Activity: by the files left; the walk holds the pages until the pass has ended, so all it left are counted",
    "per": "library"
   },
   "select:visibility_owed#8f89a5dc": {
