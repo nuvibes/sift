@@ -2680,9 +2680,7 @@
         "visibility_owing",
         "visibility_read",
         "visibility_step_fold_answers",
-        "visibility_step_fold_before_links",
-        "visibility_step_fold_before_things",
-        "visibility_step_fold_read",
+        "visibility_step_read",
         "visibility_step_was",
         "visibility_was_list"
       ]
@@ -2697,11 +2695,7 @@
         "visibility_step_fold_answers_1",
         "visibility_step_fold_answers_2",
         "visibility_step_fold_answers_3",
-        "visibility_step_fold_answers_4",
-        "visibility_step_fold_answers_5",
-        "visibility_step_fold_answers_6",
-        "visibility_step_fold_answers_7",
-        "visibility_step_fold_answers_8"
+        "visibility_step_fold_answers_4"
       ]
     }
   },
@@ -2733,88 +2727,10 @@
       ]
     }
   },
-  "visibility_step_fold_answers_5": {
-    "instead of insert": {
-      "vis_recompute_fold_answers_5": [
-        "viewer_entity_counts"
-      ]
-    }
-  },
-  "visibility_step_fold_answers_6": {
-    "instead of insert": {
-      "vis_recompute_fold_answers_6": [
-        "viewer_entity_counts"
-      ]
-    }
-  },
-  "visibility_step_fold_answers_7": {
-    "instead of insert": {
-      "vis_recompute_fold_answers_7": [
-        "viewer_entity_counts"
-      ]
-    }
-  },
-  "visibility_step_fold_answers_8": {
-    "instead of insert": {
-      "vis_recompute_fold_answers_8": [
-        "viewer_entity_counts"
-      ]
-    }
-  },
-  "visibility_step_fold_before_links": {
-    "instead of insert": {
-      "vis_recompute_fold_before_links": [
-        "visibility_members"
-      ]
-    }
-  },
-  "visibility_step_fold_before_things": {
-    "instead of insert": {
-      "vis_recompute_fold_before_things": [
-        "visibility_members"
-      ]
-    }
-  },
   "visibility_step_fold_page": {
     "instead of insert": {
       "vis_recompute_fold_page": [
-        "viewer_entity_counts",
-        "viewer_pair_counts",
-        "viewer_stats",
-        "visibility_members",
-        "visibility_moved",
-        "visibility_owed",
-        "visibility_owing",
-        "visibility_read",
-        "visibility_step_fold_answers",
-        "visibility_step_fold_before_links",
-        "visibility_step_fold_before_things",
-        "visibility_step_fold_read",
-        "visibility_step_was",
-        "visibility_was_list"
-      ]
-    }
-  },
-  "visibility_step_fold_read": {
-    "instead of insert": {
-      "vis_recompute_fold_read": [
-        "visibility_members",
-        "visibility_step_fold_read_links",
-        "visibility_step_fold_read_things"
-      ]
-    }
-  },
-  "visibility_step_fold_read_links": {
-    "instead of insert": {
-      "vis_recompute_fold_read_links": [
-        "visibility_members"
-      ]
-    }
-  },
-  "visibility_step_fold_read_things": {
-    "instead of insert": {
-      "vis_recompute_fold_read_things": [
-        "visibility_members"
+        "visibility_step_fold"
       ]
     }
   },
@@ -2830,8 +2746,9 @@
         "visibility_owed",
         "visibility_owing",
         "visibility_pending",
+        "visibility_read",
         "visibility_step_fold_answers",
-        "visibility_step_fold_read"
+        "visibility_step_read"
       ]
     }
   },
@@ -3010,6 +2927,132 @@
       ]
     }
   },
+  "visibility_step_read": {
+    "instead of insert": {
+      "vis_recompute_read": [
+        "visibility_step_read_1",
+        "visibility_step_read_10",
+        "visibility_step_read_11",
+        "visibility_step_read_12",
+        "visibility_step_read_13",
+        "visibility_step_read_14",
+        "visibility_step_read_2",
+        "visibility_step_read_3",
+        "visibility_step_read_4",
+        "visibility_step_read_5",
+        "visibility_step_read_6",
+        "visibility_step_read_7",
+        "visibility_step_read_8",
+        "visibility_step_read_9"
+      ]
+    }
+  },
+  "visibility_step_read_1": {
+    "instead of insert": {
+      "vis_recompute_read_1": [
+        "visibility_members"
+      ]
+    }
+  },
+  "visibility_step_read_10": {
+    "instead of insert": {
+      "vis_recompute_read_10": [
+        "visibility_members"
+      ]
+    }
+  },
+  "visibility_step_read_11": {
+    "instead of insert": {
+      "vis_recompute_read_11": [
+        "visibility_members"
+      ]
+    }
+  },
+  "visibility_step_read_12": {
+    "instead of insert": {
+      "vis_recompute_read_12": [
+        "visibility_members"
+      ]
+    }
+  },
+  "visibility_step_read_13": {
+    "instead of insert": {
+      "vis_recompute_read_13": [
+        "visibility_members"
+      ]
+    }
+  },
+  "visibility_step_read_14": {
+    "instead of insert": {
+      "vis_recompute_read_14": [
+        "visibility_members"
+      ]
+    }
+  },
+  "visibility_step_read_2": {
+    "instead of insert": {
+      "vis_recompute_read_2": [
+        "visibility_members"
+      ]
+    }
+  },
+  "visibility_step_read_3": {
+    "instead of insert": {
+      "vis_recompute_read_3": [
+        "visibility_members"
+      ]
+    }
+  },
+  "visibility_step_read_4": {
+    "instead of insert": {
+      "vis_recompute_read_4": [
+        "visibility_members"
+      ]
+    }
+  },
+  "visibility_step_read_5": {
+    "instead of insert": {
+      "vis_recompute_read_5": [
+        "visibility_members"
+      ]
+    }
+  },
+  "visibility_step_read_6": {
+    "instead of insert": {
+      "vis_recompute_read_6": [
+        "visibility_members"
+      ]
+    }
+  },
+  "visibility_step_read_7": {
+    "instead of insert": {
+      "vis_recompute_read_7": [
+        "visibility_members"
+      ]
+    }
+  },
+  "visibility_step_read_8": {
+    "instead of insert": {
+      "vis_recompute_read_8": [
+        "visibility_members"
+      ]
+    }
+  },
+  "visibility_step_read_9": {
+    "instead of insert": {
+      "vis_recompute_read_9": [
+        "visibility_members"
+      ]
+    }
+  },
+  "visibility_step_record": {
+    "instead of insert": {
+      "vis_recompute_record": [
+        "viewer_stats",
+        "visibility_owed"
+      ]
+    }
+  },
   "visibility_step_refill": {
     "instead of insert": {
       "vis_recompute_refill": [
@@ -3063,11 +3106,10 @@
   "visibility_step_touch": {
     "instead of insert": {
       "vis_recompute_touch": [
-        "viewer_stats",
         "visibility_members",
-        "visibility_owed",
-        "visibility_step_touch_links",
-        "visibility_step_touch_things",
+        "visibility_read",
+        "visibility_step_read",
+        "visibility_step_record",
         "visibility_step_was",
         "visibility_was_list"
       ]
@@ -3076,9 +3118,15 @@
   "visibility_step_touch_asset_people": {
     "instead of insert": {
       "vis_recompute_touch_asset_people": [
-        "viewer_stats",
         "visibility_members",
-        "visibility_owed",
+        "visibility_read",
+        "visibility_step_read_1",
+        "visibility_step_read_4",
+        "visibility_step_read_5",
+        "visibility_step_read_6",
+        "visibility_step_read_7",
+        "visibility_step_read_8",
+        "visibility_step_record",
         "visibility_step_was",
         "visibility_was_list"
       ]
@@ -3087,18 +3135,23 @@
   "visibility_step_touch_asset_stash_box_matches": {
     "instead of insert": {
       "vis_recompute_touch_asset_stash_box_matches": [
-        "viewer_stats",
         "visibility_members",
-        "visibility_owed"
+        "visibility_read",
+        "visibility_step_read_5",
+        "visibility_step_record"
       ]
     }
   },
   "visibility_step_touch_asset_tags": {
     "instead of insert": {
       "vis_recompute_touch_asset_tags": [
-        "viewer_stats",
         "visibility_members",
-        "visibility_owed",
+        "visibility_read",
+        "visibility_step_read_2",
+        "visibility_step_read_6",
+        "visibility_step_read_7",
+        "visibility_step_read_9",
+        "visibility_step_record",
         "visibility_step_was",
         "visibility_was_list"
       ]
@@ -3107,9 +3160,13 @@
   "visibility_step_touch_collection_items": {
     "instead of insert": {
       "vis_recompute_touch_collection_items": [
-        "viewer_stats",
         "visibility_members",
-        "visibility_owed",
+        "visibility_read",
+        "visibility_step_read_10",
+        "visibility_step_read_3",
+        "visibility_step_read_7",
+        "visibility_step_read_8",
+        "visibility_step_record",
         "visibility_step_was",
         "visibility_was_list"
       ]
@@ -3118,41 +3175,31 @@
   "visibility_step_touch_face_tracks": {
     "instead of insert": {
       "vis_recompute_touch_face_tracks": [
-        "viewer_stats",
         "visibility_members",
-        "visibility_owed"
-      ]
-    }
-  },
-  "visibility_step_touch_links": {
-    "instead of insert": {
-      "vis_recompute_touch_links": [
-        "visibility_members"
+        "visibility_read",
+        "visibility_step_read_11",
+        "visibility_step_read_5",
+        "visibility_step_record"
       ]
     }
   },
   "visibility_step_touch_loops": {
     "instead of insert": {
       "vis_recompute_touch_loops": [
-        "viewer_stats",
         "visibility_members",
-        "visibility_owed"
+        "visibility_read",
+        "visibility_step_read_7",
+        "visibility_step_record"
       ]
     }
   },
   "visibility_step_touch_music_waiting": {
     "instead of insert": {
       "vis_recompute_touch_music_waiting": [
-        "viewer_stats",
         "visibility_members",
-        "visibility_owed"
-      ]
-    }
-  },
-  "visibility_step_touch_things": {
-    "instead of insert": {
-      "vis_recompute_touch_things": [
-        "visibility_members"
+        "visibility_read",
+        "visibility_step_read_12",
+        "visibility_step_record"
       ]
     }
   },
@@ -3203,22 +3250,49 @@
         "visibility_move_ancestry",
         "visibility_move_files",
         "visibility_owed",
-        "visibility_step_was_links",
-        "visibility_step_was_things",
+        "visibility_read",
+        "visibility_step_read_10",
+        "visibility_step_read_11",
+        "visibility_step_read_12",
+        "visibility_step_read_14",
+        "visibility_step_read_4",
+        "visibility_step_read_5",
+        "visibility_step_read_6",
+        "visibility_step_read_7",
+        "visibility_step_read_8",
+        "visibility_step_read_9",
+        "visibility_step_was_1",
+        "visibility_step_was_13",
+        "visibility_step_was_2",
+        "visibility_step_was_3",
         "visibility_was_list"
       ]
     }
   },
-  "visibility_step_was_links": {
+  "visibility_step_was_1": {
     "instead of insert": {
-      "vis_recompute_was_links": [
+      "vis_recompute_was_1": [
         "visibility_members"
       ]
     }
   },
-  "visibility_step_was_things": {
+  "visibility_step_was_13": {
     "instead of insert": {
-      "vis_recompute_was_things": [
+      "vis_recompute_was_13": [
+        "visibility_members"
+      ]
+    }
+  },
+  "visibility_step_was_2": {
+    "instead of insert": {
+      "vis_recompute_was_2": [
+        "visibility_members"
+      ]
+    }
+  },
+  "visibility_step_was_3": {
+    "instead of insert": {
+      "vis_recompute_was_3": [
         "visibility_members"
       ]
     }
