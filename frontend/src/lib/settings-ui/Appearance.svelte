@@ -200,7 +200,7 @@
 
 		<LabelledRow
 			label="Movement"
-			help={motion.reduced ? 'Panels and menus slide and fade.' : 'Panels and menus only fade.'}
+			help={motion.reduced ? 'Panels and menus only fade.' : 'Panels and menus slide and fade.'}
 		>
 			<Select
 				label="Movement"

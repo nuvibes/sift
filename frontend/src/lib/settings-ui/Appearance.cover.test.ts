@@ -152,8 +152,9 @@ describe('the rows', () => {
 		});
 	});
 
-	it('reduce the motion at once, and then offer the way back to it', async () => {
-		expect(host.textContent).toContain('Panels and menus only fade');
+	it('say how Sift moves now, and reduce the motion immediately', async () => {
+		expect(host.textContent).toContain('Panels and menus slide and fade.');
+		expect(host.textContent).not.toContain('Panels and menus only fade.');
 
 		await pick(
 			[...host.querySelectorAll('.ui-select')].find((one) =>
@@ -163,7 +164,8 @@ describe('the rows', () => {
 		);
 
 		expect(motion.reduced).toBe(true);
-		expect(host.textContent).toContain('Panels and menus slide and fade');
+		expect(host.textContent).toContain('Panels and menus only fade.');
+		expect(host.textContent).not.toContain('Panels and menus slide and fade.');
 	});
 });
 
