@@ -16,6 +16,7 @@ from pathlib import Path
 
 from sift.kernel.log import get_logger
 from sift.kernel.subprocess import SubprocessError, run
+from sift.kernel.threads import in_turn
 
 log = get_logger(__name__)
 
@@ -121,7 +122,7 @@ async def holder_of(port: int) -> PortHolder | None:
         raise ValueError(f"{port} is not a port")
     try:
         if _ON_WINDOWS:
-            return await asyncio.to_thread(_windows_holder, port)
+            return await in_turn(_windows_holder, port)
         result = await run(["ss", "-Hltnp", f"sport = :{port}"], time_limit=_LOOKUP_TIMEOUT)
         found = parse_ss(result.stdout.decode("utf-8", "replace"))
         if found is None:
