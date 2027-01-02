@@ -744,11 +744,11 @@ class SwapSessions(GuestTunnelMixin):
                 "swap.session_failed", swap=live.short_id, error=type(error).__name__, detail=said
             )
             unjoined = said is not None and live.role == "guest" and live.peer is None
-            await live.end(TUNNEL_DOWN if unjoined else LOST, tell=False)
+            await live.end(TUNNEL_DOWN if unjoined else LOST)
         finally:
             live.device = None
         if live.reason is None:
-            await live.end(LOST, tell=False)
+            await live.end(LOST)
         await live.finished.wait()
         return live.reason
 

@@ -479,10 +479,8 @@ class _Live(AddedFacts, _Figures):
             if self.words.finishing:
                 reason = REASON_DONE
             self.reason = reason
-        control = self.control
-        if tell and control is not None and reason in _TELL:
-            with contextlib.suppress(Exception):
-                await asyncio.wait_for(control.send({"end": _TELL[reason]}), 2.0)
+        if tell and self.control is not None:
+            await self.say_the_end(self.control)
         parting = reason in PARTING_REASONS and self.words.can_part()
         self.ended.set()
         try:
@@ -498,6 +496,11 @@ class _Live(AddedFacts, _Figures):
         finally:
             self.words.over.set()
         await self.write_the_end(reason)
+
+    async def say_the_end(self, conn: Conn) -> None:
+        if self.reason in _TELL:
+            with contextlib.suppress(Exception):
+                await asyncio.wait_for(conn.send({"end": _TELL[self.reason]}), 2.0)
 
     async def add_the_rest(self) -> None:
         receiving = self.receiving_half()
@@ -600,7 +603,7 @@ class _Live(AddedFacts, _Figures):
                 continue
             if self.waiting_on_them() and self.watchdog.idle(self.owner.idle_seconds):
                 log.info("swap.idle", swap=self.short_id)
-                await self.end(LOST, tell=False)
+                await self.end(LOST)
                 return
 
     def landing_now(self) -> bool:
@@ -660,7 +663,7 @@ class _Live(AddedFacts, _Figures):
                 if not self.words.hear(frame):
                     await self.on_message(frame)
         except ProtocolError:
-            await self.end(LOST, tell=False)
+            await self.end(LOST)
         except (asyncio.IncompleteReadError, ConnectionError, OSError, TimeoutError) as error:
             if not self.ended.is_set() and not self.closing_is_expected() and conn is self.control:
                 await self.cut(CUT_CONTROL_CLOSED, error)
@@ -712,6 +715,8 @@ class _Live(AddedFacts, _Figures):
         if self.context is not None:  # pragma: no branch
             with contextlib.suppress(Exception):
                 await self.context.set_note(f"Swap with device {peer}")
+        if self.ended.is_set():
+            return
         self.watchdog.heard()
         self.armed = True
         self.spawn(self.watch(), "watch")

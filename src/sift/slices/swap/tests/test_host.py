@@ -824,26 +824,25 @@ async def test_the_token_opens_the_joining_once_and_never_a_stream_or_a_join_aga
     tmp_path: Path,
 ) -> None:
     async with _host_rig(tmp_path, {"a": b"a file"}) as rig:
-        control = await rig.join()
+        await rig.join()
         secret = rig.started.token.secret
         with pytest.raises(lock.LockFailed):
             await rig.dial_joining()
         with pytest.raises(lock.LockFailed):
             await rig.dial(secret)
 
-        early = await rig.dial()
-        await early.send({"control": rig.session})
-        assert await early.read(WITHIN) == {"refused": "unmatched"}, "neither has said it"
+        code = rig.live.code
+        back = await rig.dial()
+        await back.send({"control": rig.session})
+        assert await back.read(WITHIN) == {"joined": rig.id}, "the same device, before the code"
+        assert rig.live.code == code and not rig.live.peer_matched.done()
         await rig.sessions.answer_code(rig.id, True)
-        early = await rig.dial()
-        await early.send({"control": rig.session})
-        assert await early.read(WITHIN) == {"refused": "unmatched"}, "the guest has not said it"
 
         stream = await rig.dial()
         await stream.send({"stream": 0, "session": rig.session})
         await _dropped(stream)
 
-        await control.send({"matched": 1})
+        await back.send({"matched": 1})
         await _until(lambda: rig.live.peer_matched.done())
         again = await rig.dial()
         await again.send({"control": rig.session})

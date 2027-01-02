@@ -186,7 +186,7 @@ FAILED_WORDS = {
     ),
 }
 
-_TELL = {ENDED_BY_YOU: "ended", REFUSED: "refused", DISK_FULL: "ended"}
+_TELL = {ENDED_BY_YOU: "ended", REFUSED: "refused", DISK_FULL: "ended", LOST: "ended"}
 _HEARD = {"ended": ENDED_BY_THEM, "refused": REFUSED}
 
 PROTOCOL = 2

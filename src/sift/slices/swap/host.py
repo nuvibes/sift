@@ -261,11 +261,6 @@ class HostSession(_Sending, _Live):
             await self.owner.store.tell_asker(self.id)
             await self.listen(conn)
             return
-        if not (self.code_matched.done() and self.peer_matched.done()):
-            with contextlib.suppress(Exception):
-                await conn.send({"refused": "unmatched"})
-            log.info("swap.rejoin_refused", swap=self.short_id, why="unmatched")
-            return
         await self._rejoin(conn)
 
     async def _rejoin(self, conn: Conn) -> None:

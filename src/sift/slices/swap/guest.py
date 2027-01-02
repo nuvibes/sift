@@ -310,6 +310,41 @@ class GuestSession(_Receiving, _Live):
             return None
         return joining.finish(final)
 
+    async def _ask_for_control(self, within: float) -> Conn | None:
+        conn = await self._dial()
+        try:
+            await conn.send({"control": self.host_session})
+            frame = await conn.read(within)
+            if isinstance(frame, Chunk) or "joined" not in frame:
+                raise ProtocolError("a control not answered")
+        except BaseException:
+            conn.close()
+            raise
+        if frame["joined"] != self.host_session:
+            conn.close()
+            return None
+        return conn
+
+    async def _first_control(self) -> Conn | None:
+        clock = asyncio.get_running_loop().time
+        deadline = clock() + self.owner.hello_wait
+        failures = 0
+        while not self.ended.is_set() and (left := deadline - clock()) > 0:
+            try:
+                return await self._ask_for_control(min(left, lock.HANDSHAKE_SECONDS))
+            except (
+                asyncio.IncompleteReadError,
+                ConnectionError,
+                OSError,
+                ProtocolError,
+                TimeoutError,
+                lock.LockFailed,
+            ) as error:
+                failures += 1
+                log.info("swap.control_failed", swap=self.short_id, error=type(error).__name__)
+            await self.owner.sleep(redial_pause(failures))
+        return None
+
     async def _drive(self) -> None:
         joined = await self._join()
         if joined is None:
@@ -318,21 +353,13 @@ class GuestSession(_Receiving, _Live):
         self.host_session = peer.session
         self.session_key = joined.key
         self._session_tls = lock.client_context(joined.key, lock.SESSION)
-        try:
-            conn = await self._dial()
-            await conn.send({"control": self.host_session})
-            frame = await conn.read(self.owner.hello_wait)
-            if isinstance(frame, Chunk) or frame.get("joined") != self.host_session:
-                raise ProtocolError("a control not taken")
-        except (
-            asyncio.IncompleteReadError,
-            ConnectionError,
-            OSError,
-            ProtocolError,
-            TimeoutError,
-            lock.LockFailed,
-        ):
+        conn = await self._first_control()
+        if conn is None:
             await self.end(LOST, tell=False)
+            return
+        if self.ended.is_set():
+            await self.say_the_end(conn)
+            conn.close()
             return
         self.control = conn
         if peer.both or peer.receive:
@@ -347,6 +374,8 @@ class GuestSession(_Receiving, _Live):
             await self.owner.store.set_two_way(self.id, only="send" if peer.receive else None)
         self.spawn(self.listen(conn), "listen")
         await self.became_connected(peer.device, conn)
+        if self.ended.is_set():
+            return
         self.code = joined.code
         await self._carry_files()
 
