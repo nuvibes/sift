@@ -585,6 +585,9 @@ async def columns_whole(database: Database) -> bool:
 
 async def _sets_to_check(database: Database) -> list[Fill]:
     # nosemgrep: sift-no-string-built-sql
+    if not await database.fetch_all(_COLUMN_HOLDS):
+        return []
+    # nosemgrep: sift-no-string-built-sql
     once = {str(row["marker"]) for row in await database.fetch_all(_ANY_TO_CHECK)}
     always = [BY_COLUMN] if await columns_whole(database) else []
     return always + [fill for fill in CHECKED_ONCE if fill.marker in once]
