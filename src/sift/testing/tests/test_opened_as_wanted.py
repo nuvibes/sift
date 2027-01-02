@@ -113,6 +113,29 @@ async def test_a_sweep_under_way_or_waited_for_keeps_its_connection(opened: Open
     assert seen[0] not in readers
 
 
+async def test_a_sweep_leaves_the_only_reader_to_who_waits_for_it(tmp_path: Path) -> None:
+    database = Database(tmp_path / "one_reader.sqlite3", readers=1)
+    await database.connect()
+
+    async def reads() -> int:
+        async with database.read() as reader:
+            return len(list(await reader.execute_fetchall("SELECT 1")))
+
+    try:
+        async with database.read():
+            waiting = asyncio.create_task(reads())
+            for _ in range(3):
+                await asyncio.sleep(0)
+        async with database.sweep() as sweeper:
+            await sweeper.execute_fetchall("SELECT 1")
+        try:
+            assert await asyncio.wait_for(waiting, 5) == 1
+        finally:
+            waiting.cancel()
+    finally:
+        await database.close()
+
+
 async def test_the_next_one_opened_beside_a_library_takes_the_last_ones_connections(
     opened: Opened, tmp_path: Path
 ) -> None:

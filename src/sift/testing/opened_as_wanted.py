@@ -34,6 +34,9 @@ class _State:
         default_factory=weakref.WeakKeyDictionary
     )
     kept: dict[Path, _Kept] = field(default_factory=dict)
+    borrowing: weakref.WeakKeyDictionary[Database, int] = field(
+        default_factory=weakref.WeakKeyDictionary
+    )
     read_seconds: float | None = None
 
 
@@ -137,7 +140,7 @@ def _from_the_sweeper(database: Database) -> Connection | None:
 
 
 def _from_the_readers(database: Database) -> Connection | None:
-    if database._read_pool.empty():
+    if database._read_pool.empty() or STATE.borrowing.get(database):
         return None
     database._opened -= 1
     return database._read_pool.get_nowait()
@@ -149,6 +152,14 @@ async def _borrowed(self: Database) -> Connection:
         swept = _from_the_sweeper(self)
         if swept is not None:
             return swept
+    STATE.borrowing[self] = STATE.borrowing.get(self, 0) + 1
+    try:
+        return await _borrowed_from_the_pool(self)
+    finally:
+        STATE.borrowing[self] -= 1
+
+
+async def _borrowed_from_the_pool(self: Database) -> Connection:
     at_home = STATE.open.get(self) is asyncio.get_running_loop()
     if at_home and self._read_pool.empty() and 0 < self._opened < self._readers:
         with contextlib.suppress(TimeoutError):
