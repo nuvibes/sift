@@ -163,7 +163,6 @@ NOT_ASKED: dict[str, str] = {
     "_create_trigger": "a trigger: every one is compiled by the write that fires it",
     "_filled": "fills a template its module holds the filled text of",
     "splice": "fills a template its caller holds or `assets_count_query` takes",
-    "_windows_query": "not the database's",
     "plan_query": "an address, not a statement",
     "rung_query": "an address, not a statement",
     "_typed_query": "an address, not a statement",
