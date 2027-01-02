@@ -113,7 +113,7 @@
 				{#if phoneWidth.yes}
 					<!-- DRESSED BY: .menu-sheet, .pushed (ContextMenu styles the sheet every menu is at a phone width) -->
 					<ContextMenu.SubContentStatic class="ui-menu menu-sheet pushed">
-						<SheetHead title={label} live={subOpen} onclose={menu.close} onback={stepBack} />
+						<SheetHead title={label} live={subOpen} inMenu onclose={menu.close} onback={stepBack} />
 						<Scroller arrows>
 							{@render children()}
 						</Scroller>

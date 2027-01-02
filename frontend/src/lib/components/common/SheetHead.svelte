@@ -25,6 +25,7 @@
 		live?: boolean;
 		held?: boolean;
 		half?: boolean;
+		inMenu?: boolean;
 		heading?: Snippet;
 	}
 
@@ -35,8 +36,11 @@
 		live = true,
 		held = false,
 		half = false,
+		inMenu = false,
 		heading
 	}: Props = $props();
+
+	const role = $derived(inMenu ? 'menuitem' : undefined);
 </script>
 
 <div
@@ -47,7 +51,14 @@
 	<PressSize size={undefined}>
 		{#if onback}
 			<Tooltip label="Back">
-				<Button tone="ghost" icon="arrow_back" aria-label="Back" tabindex={-1} onclick={onback} />
+				<Button
+					tone="ghost"
+					icon="arrow_back"
+					aria-label="Back"
+					{role}
+					tabindex={-1}
+					onclick={onback}
+				/>
 			</Tooltip>
 		{/if}
 		<div class="whose">
@@ -55,7 +66,14 @@
 		</div>
 		{#if !held}
 			<Tooltip label="Close">
-				<Button tone="ghost" icon="close" aria-label="Close" tabindex={-1} onclick={onclose} />
+				<Button
+					tone="ghost"
+					icon="close"
+					aria-label="Close"
+					{role}
+					tabindex={-1}
+					onclick={onclose}
+				/>
 			</Tooltip>
 		{/if}
 	</PressSize>

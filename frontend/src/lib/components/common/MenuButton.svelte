@@ -158,7 +158,7 @@
 				onpointerupcapture={sheet.up}
 				onclickcapture={sheet.click}
 			>
-				<SheetHead title={label} live={open} onclose={putAway} />
+				<SheetHead title={label} live={open} inMenu onclose={putAway} />
 				{#if scrolls}
 					<Scroller arrows>
 						{@render children()}

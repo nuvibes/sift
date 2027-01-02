@@ -128,7 +128,7 @@ async function fromTheFoot(
 	expect(box.y + box.height, 'the sheet stands off the foot').toBeCloseTo(size.height, 0);
 	expect(box.y, 'the sheet covers the whole window').toBeGreaterThan(0);
 	await expect(sheet.locator('.menu-sheet-head .handle')).toBeVisible();
-	const close = (await sheet.getByRole('button', { name: 'Close', exact: true }).boundingBox())!;
+	const close = (await sheet.getByLabel('Close', { exact: true }).boundingBox())!;
 	expect(close.height, 'Close is lower than a finger').toBeGreaterThanOrEqual(FINGER);
 	expect(close.width, 'Close is narrower than a finger').toBeGreaterThanOrEqual(FINGER);
 }
@@ -672,7 +672,7 @@ test('a sheet is dragged between half and full, scrolls once it is up, and is dr
 	await expect(doings).toBeVisible();
 	await settled(doings);
 	await shot(page, 'info-face');
-	await doings.getByRole('button', { name: 'Close' }).tap();
+	await doings.getByLabel('Close', { exact: true }).tap();
 	await expect(doings).toHaveCount(0);
 
 	await drag(page, head, 260);

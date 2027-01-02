@@ -163,6 +163,26 @@ describe('a row that holds rows', () => {
 		expect(onselect).not.toHaveBeenCalled();
 	});
 
+	it('holds nothing on a phone but what a menu may hold, its Close and Back too', async () => {
+		phoneWidth.yes = true;
+		await open(holder);
+		find('Add to').click();
+		await until(() => expect(menus()).toHaveLength(2));
+		const named = menus().map((menu) =>
+			[...menu.querySelectorAll('button')].map((one) => [
+				one.getAttribute('aria-label'),
+				one.getAttribute('role')
+			])
+		);
+		expect(named).toEqual([
+			[['Close', 'menuitem']],
+			[
+				['Back', 'menuitem'],
+				['Close', 'menuitem']
+			]
+		]);
+	});
+
 	it('shuts once a mouse has come to rest on another row, and not before', async () => {
 		await open(holder, { label: 'Open', onselect: vi.fn() });
 		find('Add to').click();

@@ -793,7 +793,7 @@ describe('on a phone', () => {
 			new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' })
 		);
 		flushSync();
-		return [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+		return [...document.querySelectorAll<HTMLElement>('.item[role="menuitem"]')];
 	}
 
 	const row = (rows: HTMLElement[], word: string) =>

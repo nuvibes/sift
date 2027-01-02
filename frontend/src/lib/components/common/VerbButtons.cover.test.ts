@@ -93,7 +93,7 @@ describe('a group on a phone', () => {
 		door.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
 		const sheet = await until(() => document.querySelector<HTMLElement>('.menu-sheet'));
 		expect(words(sheet.querySelector('.menu-sheet-head'))).toBe('Add to');
-		const row = sheet.querySelector<HTMLElement>('[role="menuitem"]')!;
+		const row = sheet.querySelector<HTMLElement>('.item[role="menuitem"]')!;
 		expect(words(row)).toBe('marram');
 		row.click();
 		expect(run).toHaveBeenCalledExactlyOnceWith(PICKED);

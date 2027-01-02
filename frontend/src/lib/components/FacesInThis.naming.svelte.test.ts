@@ -271,7 +271,9 @@ describe('discarding and deleting, refused', () => {
 
 describe('the faces on a phone', () => {
 	const rows = () => [...host.querySelectorAll<HTMLElement>('.listed > li > *')];
-	const items = () => [...document.querySelectorAll<HTMLElement>('.menu-sheet [role="menuitem"]')];
+	const items = () => [
+		...document.querySelectorAll<HTMLElement>('.menu-sheet .item[role="menuitem"]')
+	];
 	const first = (one: HTMLElement) => words(one.querySelector('.said span') ?? one);
 
 	async function open(row: HTMLElement) {

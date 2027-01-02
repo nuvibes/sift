@@ -231,7 +231,7 @@ describe('the saved colors', () => {
 			flushSync();
 			let rows: HTMLElement[] = [];
 			await vi.waitFor(() => {
-				rows = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+				rows = [...document.querySelectorAll<HTMLElement>('.item[role="menuitem"]')];
 				expect(rows.length, 'the menu never opened').toBeGreaterThan(0);
 			});
 			expect(rows.map(named)).toEqual(['Move left', 'Move right', 'Remove']);

@@ -51,6 +51,15 @@ describe('SheetHead', () => {
 		expect(onclose).not.toHaveBeenCalled();
 	});
 
+	it('is buttons over a dialog, and rows over a menu', () => {
+		draw({ onback: vi.fn() });
+		expect(press('Close')!.getAttribute('role')).toBeNull();
+		void unmount(drawn!);
+		draw({ onback: vi.fn(), inMenu: true });
+		for (const name of ['Back', 'Close'])
+			expect(press(name)!.getAttribute('role')).toBe('menuitem');
+	});
+
 	it('leaves the focus to what the sheet holds', () => {
 		draw({ onback: vi.fn() });
 		expect(press('Back')!.tabIndex).toBe(-1);
