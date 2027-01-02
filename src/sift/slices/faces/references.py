@@ -14,7 +14,6 @@ from sift.kernel.config import Settings
 from sift.kernel.ingress import ALLOWED_MEDIA, Kind
 from sift.kernel.log import get_logger
 from sift.kernel.long_paths import is_file, is_folder, listed, read_bytes
-from sift.kernel.text import clean_stored_text
 from sift.kernel.threads import waits_on_storage
 from sift.slices.faces import crop as cropping
 from sift.slices.faces import frames, tuning
@@ -265,14 +264,6 @@ def mark_odd_ones_out(report: PersonReport) -> None:
     for position, (index, _) in enumerate(described):
         if float(averages[position]) < tuning.ODD_ONE_OUT:
             report.candidates[index] = _with(report.candidates[index], Finding.ODD_ONE_OUT)
-
-
-def _split(row: dict[str, str | None], headings: dict[str, str], column: str) -> tuple[str, ...]:
-    field_name = headings.get(column)
-    if field_name is None:
-        return ()
-    raw = clean_stored_text(str(row.get(field_name) or ""))
-    return tuple(part.strip() for part in raw.split(",") if part.strip())
 
 
 def _with(candidate: Candidate, finding: Finding) -> Candidate:

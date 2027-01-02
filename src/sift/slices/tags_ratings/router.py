@@ -116,13 +116,6 @@ class TagNameTaken(Answered):
         return f'You already have a Tag called "{self}"'
 
 
-def _loop() -> HTTPException:
-    return HTTPException(
-        status.HTTP_422_UNPROCESSABLE_CONTENT,
-        "A Tag can't belong to itself, or to a Tag that belongs to it. Choose a different Tag.",
-    )
-
-
 def _view(tag: Tag, *, asset_count: int = 0, mark: GrantMark | None = None) -> TagView:
     return TagView(
         id=tag.id,
