@@ -4,6 +4,7 @@ from __future__ import annotations
 import ast
 import importlib
 import re
+import sys
 import textwrap
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field, replace
@@ -36,6 +37,14 @@ HANDED_ON = SETTLES | {"follow_on"}
 ONE_FILE = "asset_id"
 
 UNREAD = "a job type held in a variable"
+
+ONLY_ON_WINDOWS = frozenset({"sift.slices.library_roots.native_watch"})
+
+
+def _held_by(module: str) -> dict[str, Any]:
+    if module in ONLY_ON_WINDOWS and sys.platform != "win32":
+        return {}
+    return dict(vars(importlib.import_module(module)))
 
 
 class Decided(NamedTuple):
@@ -394,11 +403,9 @@ class Module:
         found: dict[str, Any] = {}
         for node in self.nodes:
             if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("sift."):
-                module = importlib.import_module(str(node.module))
-                found |= {
-                    one.asname or one.name: getattr(module, one.name, None) for one in node.names
-                }
-        return found | (dict(vars(importlib.import_module(self.name))) if self.name else {})
+                held = _held_by(str(node.module))
+                found |= {one.asname or one.name: held.get(one.name) for one in node.names}
+        return found | (_held_by(self.name) if self.name else {})
 
     @cached_property
     def imported(self) -> dict[str, Pointer]:
@@ -889,3 +896,15 @@ def test_a_press_and_the_work_of_one_file_pass() -> None:
             for asset_id in files:
                 await context.enqueue_child(faces.FACE_SCAN, {"asset_id": asset_id})
     """)
+
+
+def test_what_only_windows_can_load_is_passed_over_elsewhere(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    (only,) = ONLY_ON_WINDOWS
+    monkeypatch.setitem(sys.modules, only, None)
+    monkeypatch.setattr(sys, "platform", "linux")
+    assert _held_by(only) == {}
+    monkeypatch.setattr(sys, "platform", "win32")
+    with pytest.raises(ImportError):
+        _held_by(only)
