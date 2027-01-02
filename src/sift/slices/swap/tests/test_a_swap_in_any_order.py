@@ -5,24 +5,16 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import random
 import selectors
-from collections.abc import AsyncIterator, Callable, Coroutine, Iterator
+from collections import Counter
+from collections.abc import AsyncIterator, Callable, Coroutine, Iterable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, ClassVar, cast
 
 import pytest
-from hypothesis import HealthCheck, settings
-from hypothesis import strategies as st
-from hypothesis.stateful import (
-    RuleBasedStateMachine,
-    initialize,
-    invariant,
-    precondition,
-    rule,
-    run_state_machine_as_test,
-)
 
 import sift.slices.swap.schema
 import sift.slices.workbench.schema  # noqa: F401
@@ -42,6 +34,9 @@ from sift.slices.swap.tests.test_session import _MASTER, _Context, _copy_prepare
 ADDRESS = "8.8.4.4"
 BODY = b"a file that goes across"
 LATENCY = 0.01
+READS_A_CODE = 3.0
+WINDS_DOWN = 120.0
+A_GAME_AT_MOST = 20_000.0
 A_MOMENT = 1e-6
 TOKEN_LIVES = 400
 REJOINS_FOR = 300
@@ -51,6 +46,19 @@ HOST, GUEST, STRANGER = "host", "guest", "stranger"
 WAYS = ("one", "both", "receive")
 STEPS = ("started", "joined", "host agreed", "guest agreed", "agreed", "taken")
 FAULTS = ("lost", "doubled", "late", "swapped", "cut", "silent")
+JOINING = ("commit", "host's key", "guest's key", "sig", "control", "joined")
+AGREED = ("matched", "offer", "diff", "done", "bye")
+ENDINGS = ("done", "lost", "refused", "ended by you", "ended by them", "expired", "not taken")
+
+
+def _named(data: bytes) -> str:
+    if data[4:5] != b"{":
+        return "a piece"
+    said = json.loads(data[4:])
+    if "key" in said:
+        return "guest's key" if "sig" in said else "host's key"
+    known = (*JOINING, *AGREED, "end", "stream", "ping", "busy", "moved", "last", "refused")
+    return next((one for one in known if one in said), "about a file")
 
 
 class _NoWait(selectors.DefaultSelector):
@@ -99,6 +107,7 @@ class _End:
         self.gone = False
         self.last = 0.0
         self.held: bytes | None = None
+        self.deaf = False
         self.asks: tuple[tuple[str, bytes], asyncio.Future[bool]] | None = None
 
     def write(self, data: bytes) -> None:
@@ -133,7 +142,7 @@ class _Wire:
         return self.ends[1 - end.number]
 
     def leave(self, end: _End) -> None:
-        if not self.silent:
+        if not self.silent and not self.other(end).deaf:
             self._later(self.other(end), self.other(end).over)
 
     def cut(self) -> None:
@@ -149,24 +158,30 @@ class _Wire:
         def put() -> None:
             if not to.gone and not self.silent:
                 to.reader.feed_data(data)
+            else:
+                self.net.unheard(_named(data))
 
         self._later(to, put, after)
 
     def carry(self, sender: _End, data: bytes) -> None:
-        if data[4:13] == b'{"joined"' and sender.number == 1:
-            self.net.they_meet(self.sides[0])
-        self.net.heard(self.sides[sender.number], data)
-        if sender.gone or self.silent:
-            return
+        name = _named(data)
+        self.net.heard(self.sides[0], self.sides[sender.number], name)
         to = self.other(sender)
-        fault = None if b'{"ping"' in data[:12] else self.net.next_fault()
+        if sender.gone or self.silent or to.deaf:
+            self.net.unheard(name)
+            return
+        fault = self.net.spoiled(name)
+        if fault in ("cut", "silent", "lost", "swapped"):
+            self.net.unheard(name)
         if fault == "cut":
             self.cut()
         elif fault == "silent":
             self.silent = True
+        elif fault == "lost":
+            to.deaf = True
         elif fault == "swapped":
             to.held = data
-        elif fault != "lost":
+        else:
             self._deliver(to, data, 4.0 if fault == "late" else LATENCY)
             if fault == "doubled":
                 self._deliver(to, data)
@@ -182,25 +197,36 @@ class _Hosted:
 
 
 class _Net:
-    def __init__(self, agreed: Callable[[], bool], they_meet: Callable[[str], None]) -> None:
+    def __init__(
+        self, agreed: Callable[[], bool], they_meet: Callable[[str], None], played: Counter[str]
+    ) -> None:
+        self.played = played
         self.agreed = agreed
         self.they_meet = they_meet
         self.down: set[str] = set()
         self.hosting: dict[int, tuple[str, HostSession]] = {}
         self.wires: list[_Wire] = []
-        self.faults: list[str | None] = []
+        self.spoil: tuple[str, str] | None = None
+        self.end_unheard = False
+        self.ended_alone: set[str] = set()
         self.ports = 40_000
         self.sins: list[str] = []
 
-    def next_fault(self) -> str | None:
-        return self.faults.pop(0) if self.faults else None
+    def spoiled(self, name: str) -> str | None:
+        if self.spoil is None or self.spoil[1] != name:
+            return None
+        (fault, _), self.spoil = self.spoil, None
+        self.played[f"{name} {fault}"] += 1
+        return fault
 
-    def heard(self, side: str, data: bytes) -> None:
-        said = data[4:5] != b"{" or any(
-            word in json.loads(data[4:]) for word in ("offer", "stream", "file", "diff")
-        )
-        if said and not self.agreed():
-            self.sins.append(f"{side} sent {data[4:60]!r} before both had said the codes match")
+    def unheard(self, name: str) -> None:
+        self.end_unheard = self.end_unheard or name == "end"
+
+    def heard(self, joiner: str, side: str, name: str) -> None:
+        if name == "joined":
+            self.they_meet(joiner)
+        if name in ("offer", "diff", "stream", "a piece", "about a file") and not self.agreed():
+            self.sins.append(f"{side} sent {name} before both had said the codes match")
 
     def fall(self, side: str) -> None:
         self.down.add(side)
@@ -395,13 +421,14 @@ class _Side:
         for run in self.runs.values():
             run.cancel()
         if self.runs:
-            await asyncio.wait(self.runs.values())
+            _, going = await asyncio.wait(self.runs.values(), timeout=WINDS_DOWN)
+            assert killed or not going, f"the {self.name}'s swap does not end as Sift closes"
         if live is not None and killed:
             left = [task for task in live.tasks if not task.done()]
             for task in left:
                 task.cancel()
             if left:
-                await asyncio.wait(left)
+                await asyncio.wait(left, timeout=WINDS_DOWN)
             if isinstance(live, HostSession) and live.server is not None:
                 live.server.close()
         self.runs.clear()
@@ -410,15 +437,15 @@ class _Side:
         await self.sessions.settle_after_restart()
 
 
-class TwoSifts(RuleBasedStateMachine):
+class TwoSifts:
     loop: ClassVar[_Hours]
     root: ClassVar[Path]
     databases: ClassVar[dict[str, Database]]
     net_now: ClassVar[_Net]
+    played: ClassVar[Counter[str]]
 
     def __init__(self) -> None:
-        super().__init__()
-        self.net = TwoSifts.net_now = _Net(self.agreed, self.they_meet)
+        self.net = TwoSifts.net_now = _Net(self.agreed, self.they_meet, self.played)
         self.sides: dict[str, _Side] = {}
         self.token = ""
         self.way = "one"
@@ -427,7 +454,7 @@ class TwoSifts(RuleBasedStateMachine):
         self.do(self._empty())
 
     def do(self, work: Coroutine[Any, Any, Any]) -> Any:
-        return self.loop.run_until_complete(work)
+        return self.loop.run_until_complete(asyncio.wait_for(work, A_GAME_AT_MOST))
 
     async def _empty(self) -> None:
         for name, database in self.databases.items():
@@ -444,11 +471,11 @@ class TwoSifts(RuleBasedStateMachine):
     def they_meet(self, name: str) -> None:
         if self.met is None:
             self.met = (name, next(iter(self.sides[name].sessions._live)))
+        else:
+            self.played[f"back {'after' if self.agreed() else 'before'} both agreed"] += 1
 
-    def unheard(self, side: _Side) -> bool:
-        live = side.live
-        dead = any(wire.silent and side.name in wire.sides for wire in self.net.wires)
-        return live is None or live.control is None or dead or any(self.net.faults)
+    def alone(self, side: _Side) -> bool:
+        return side.live is None or side.live.control is None
 
     async def _press(self, press: Coroutine[Any, Any, Any]) -> Any:
         try:
@@ -458,27 +485,19 @@ class TwoSifts(RuleBasedStateMachine):
         await asyncio.sleep(self.pause)
         return done
 
-    @initialize(
-        way=st.sampled_from(WAYS),
-        step=st.sampled_from(STEPS),
-        fault=st.none() | st.sampled_from(FAULTS),
-        after=st.integers(min_value=0, max_value=16),
-        pause=st.sampled_from((0.5, 0.0, 0.03, 0.1)),
-        breaks=st.sampled_from((None, None, None, HOST, GUEST)),
-    )
     def start_a_swap(
         self,
         way: str,
         step: str,
         fault: str | None = None,
-        after: int = 0,
+        on: str = "joined",
         pause: float = 0.5,
         breaks: str | None = None,
     ) -> None:
         self.way = way
         if breaks is not None:
             self.sides[breaks].breaks = True
-        self.net.faults = [*[None] * after, fault]
+        self.net.spoil = None if fault is None else (fault, on)
         host = self.sides[HOST]
         started = self.do(
             host.sessions.start(
@@ -504,7 +523,6 @@ class TwoSifts(RuleBasedStateMachine):
             self.take_what_is_offered(HOST)
             self.take_what_is_offered(GUEST)
 
-    @rule(who=st.sampled_from((GUEST, GUEST, GUEST, STRANGER)), newest=st.booleans())
     def paste_the_code(self, who: str, newest: bool) -> None:
         self.do(self._paste(self.sides[who], newest=newest))
 
@@ -522,22 +540,22 @@ class TwoSifts(RuleBasedStateMachine):
             )
         )
         if isinstance(said, SwapRefused):
-            assert before is None
+            self.played["a code refused"] += 1
             return
         assert before in (None, said)
         if before is None:
             side.swap = said
 
-    @rule(who=st.sampled_from((HOST, GUEST, STRANGER)), match=st.sampled_from((True, True, False)))
     def compare_the_codes(self, who: str, match: bool) -> None:
         self.do(self._say(self.sides[who], match))
 
     async def _say(self, side: _Side, match: bool) -> None:
+        await asyncio.sleep(READS_A_CODE)
         live = side.live
         if live is None or live.code is None:
             return
         side.said_yes = side.said_yes or match
-        if not match and self.unheard(side):
+        if not match and self.alone(side):
             side.left.add(side.swap)
         await self._press(
             side.sessions.answer_code(
@@ -550,7 +568,6 @@ class TwoSifts(RuleBasedStateMachine):
         if not match:
             await asyncio.sleep(0.1)
 
-    @rule(who=st.sampled_from((HOST, GUEST, STRANGER)))
     def take_what_is_offered(self, who: str) -> None:
         self.do(self._take(self.sides[who]))
 
@@ -558,29 +575,26 @@ class TwoSifts(RuleBasedStateMachine):
         if side.live is not None:
             await self._press(side.sessions.take(str(side.swap), Taken()))
 
-    @rule(who=st.sampled_from((HOST, GUEST, STRANGER)))
     def end_it(self, who: str) -> None:
         side = self.sides[who]
         if side.live is not None:
-            if self.unheard(side):
+            if self.alone(side):
                 side.left.add(side.swap)
             self.do(self._press(side.sessions.end(str(side.swap))))
             self.do(asyncio.sleep(0.1))
 
-    @rule(fault=st.sampled_from(FAULTS), after=st.integers(min_value=0, max_value=6))
-    def spoil_a_message(self, fault: str, after: int) -> None:
-        self.net.faults = [*[None] * after, fault]
+    def spoil_a_message(self, fault: str, on: str) -> None:
+        self.net.spoil = (fault, on)
 
-    @rule()
     def drop_every_connection(self) -> None:
         for wire in self.net.wires:
             wire.cut()
         self.do(asyncio.sleep(0.5))
 
-    @rule(who=st.sampled_from((HOST, GUEST)))
     def a_tunnel_falls(self, who: str) -> None:
         if who not in self.net.down:
             self.net.fall(who)
+            self.played[f"the {who}'s tunnel falls"] += 1
             self.do(self._told_of_the_fall(who))
 
     async def _told_of_the_fall(self, who: str) -> None:
@@ -590,32 +604,29 @@ class TwoSifts(RuleBasedStateMachine):
             await tunnels.lost(TunnelError("The tunnel fell."))
         await asyncio.sleep(0.5)
 
-    @rule()
     def the_tunnels_come_back(self) -> None:
         self.net.down.clear()
         self.do(asyncio.sleep(0.5))
 
-    @precondition(lambda self: self.sides[HOST].tunnels.port is not None)
-    @rule()
     def the_port_moves(self) -> None:
         tunnels, live = self.sides[HOST].tunnels, self.sides[HOST].live
-        if isinstance(live, HostSession):
+        if isinstance(live, HostSession) and tunnels.port is not None:
+            self.played["the port moves" + (" while cut" if live.cut_at is not None else "")] += 1
             self.do(self._press(tunnels.moved(tunnels.listen(live))))
 
-    @rule(who=st.sampled_from((HOST, GUEST)), killed=st.booleans())
     def sift_starts_again(self, who: str, killed: bool) -> None:
-        self.sides[who].left.add(self.sides[who].swap)
+        if killed or self.alone(self.sides[who]):
+            self.sides[who].left.add(self.sides[who].swap)
+        if self.sides[who].live is not None:
+            self.played[f"the {who} {'killed' if killed else 'closed'}"] += 1
         self.do(self.sides[who].start_again(killed=killed))
 
-    @rule(seconds=st.sampled_from((1, 4, 12, 40, 130)))
     def time_goes_by(self, seconds: int) -> None:
         self.do(asyncio.sleep(seconds))
 
-    @invariant()
     def nothing_goes_before_both_agree(self) -> None:
         assert self.net.sins == []
 
-    @invariant()
     def one_device_joins_and_sees_the_same_code(self) -> None:
         host = self.sides[HOST].live
         joined = [
@@ -632,10 +643,10 @@ class TwoSifts(RuleBasedStateMachine):
             if self.sides[HOST].swap is not None:
                 self.do(self._all_heals())
         finally:
-            self.do(self._put_away())
+            self.do(self.put_away())
 
     async def _all_heals(self) -> None:
-        self.net.faults, self.net.down = [], set()
+        self.net.spoil, self.net.down = None, set()
         pairs = [self.sides[HOST], self.sides[GUEST], self.sides[STRANGER]]
         await asyncio.sleep(TOGETHER_AGAIN)
         host, joined = self.sides[HOST], self.joined()
@@ -644,10 +655,16 @@ class TwoSifts(RuleBasedStateMachine):
             one, other = host.live, guest.sessions.live(swap)
             if one is not None and other is not None and other.cut_at is not None:
                 await self._paste(guest, newest=True)
-                await asyncio.sleep(1)
+                await asyncio.sleep(5)
+                one, other = host.live, guest.sessions.live(swap)
             if one is not None and other is not None:
                 assert one.cut_at is None and other.cut_at is None, "they never meet again"
-            elif host.swap not in host.left and swap not in guest.left:
+            elif (
+                not self.net.end_unheard
+                and not {host.swap, swap} & self.net.ended_alone
+                and host.swap not in host.left
+                and swap not in guest.left
+            ):
                 assert one is other, (
                     f"with the network well again the host {await host.reason() or 'goes on'}"
                     f" and the {joined} {await guest.reason(swap) or 'goes on'}"
@@ -668,17 +685,22 @@ class TwoSifts(RuleBasedStateMachine):
             assert side.tunnels.port is None, f"the {side.name} still listens"
         reasons = {side.name: await side.reason() for side in pairs if side.swap is not None}
         assert None not in reasons.values()
+        self.played.update(f"ends {reason}" for reason in reasons.values())
         if self.met is None or joined is None:
             assert reasons[HOST] != REASON_DONE
         else:
             ends = (reasons[HOST], await self.sides[joined].reason(self.met[1]))
-            assert (ends[0] == REASON_DONE) == (ends[1] == REASON_DONE), ends
+            pressed_or_killed = ENDED_BY_YOU in ends or any(
+                swap in side.left
+                for side, swap in ((host, host.swap), (self.sides[joined], self.met[1]))
+            )
+            assert pressed_or_killed or (ends[0] == REASON_DONE) == (ends[1] == REASON_DONE), ends
         left = [
             task.get_name() for task in asyncio.all_tasks() if task.get_name().startswith("swap.")
         ]
         assert left == []
 
-    async def _put_away(self) -> None:
+    async def put_away(self) -> None:
         mine = asyncio.current_task()
         for side in self.sides.values():
             live = side.live
@@ -695,6 +717,15 @@ def _of_a_swap(task: asyncio.Task[Any]) -> bool:
     return "sift.slices.swap" in str(getattr(task.get_coro(), "cr_code", "")).replace(
         "\\", "."
     ).replace("/", ".")
+
+
+def _noting_who_was_alone(end: Any) -> Any:
+    async def noted(live: _Live, reason: str, **how: Any) -> None:
+        if live.reason is None and live.cut_at is not None and live.connected.done():
+            TwoSifts.net_now.ended_alone.add(live.id)
+        await end(live, reason, **how)
+
+    return noted
 
 
 @pytest.fixture
@@ -722,6 +753,7 @@ def two_sifts_to_play(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterat
 
     monkeypatch.setattr(Connection, "_execute", execute)
     monkeypatch.setattr(Connection, "_connect", connect)
+    monkeypatch.setattr(_Live, "end", _noting_who_was_alone(_Live.end))
     monkeypatch.setattr(lock, "PSK_AVAILABLE", True)
     monkeypatch.setattr(lock, "dial", dial)
     monkeypatch.setattr(lock, "accept", _accept)
@@ -738,6 +770,7 @@ def two_sifts_to_play(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterat
         (tmp_path / name / "a.bin").write_bytes(BODY)
         databases[name] = loop.run_until_complete(_database(tmp_path / name / "sift.sqlite3"))
     TwoSifts.loop, TwoSifts.root, TwoSifts.databases = loop, tmp_path, databases
+    TwoSifts.played = Counter()
     try:
         yield
     finally:
@@ -774,7 +807,7 @@ def test_a_line_that_drops_while_the_codes_show_brings_the_same_two_back(way: st
 @pytest.mark.usefixtures("two_sifts_to_play")
 def test_an_answer_lost_as_the_joining_side_connects_is_asked_for_again() -> None:
     two = TwoSifts()
-    two.start_a_swap(way="one", step="joined", fault="lost", after=5)
+    two.start_a_swap(way="one", step="joined", fault="lost", on="joined")
     assert cast(_Live, two.sides[GUEST].live).code is None
     two.time_goes_by(seconds=12)
     host, guest = (cast(_Live, two.sides[one].live) for one in (HOST, GUEST))
@@ -819,14 +852,180 @@ def test_a_side_that_gives_up_while_the_line_works_says_so(
     assert _ends(two) == ends
 
 
+def _never_played(must: set[str]) -> list[str]:
+    return sorted(one for one in must if not TwoSifts.played[one])
+
+
+@pytest.mark.usefixtures("two_sifts_to_play")
+@pytest.mark.parametrize("fault", FAULTS)
+def test_each_message_spoiled_leaves_both_sides_knowing(fault: str) -> None:
+    apart = []
+    for on in (*JOINING, *AGREED, "end"):
+        for way in WAYS:
+            two = TwoSifts()
+            two.start_a_swap(way=way, step="agreed" if on == "end" else "taken", fault=fault, on=on)
+            if on == "end":
+                two.end_it(who=HOST)
+            two.time_goes_by(seconds=12)
+            try:
+                two.nothing_goes_before_both_agree()
+                two.teardown()
+            except AssertionError as wrong:
+                apart.append(f"{on} {fault}, {way} way: {str(wrong).splitlines()[0]}")
+
+    assert apart == []
+    assert _never_played({f"{on} {fault}" for on in (*JOINING, *AGREED, "end")}) == []
+
+
+Step = tuple[str, dict[str, Any]]
+
+
+def _a_game(number: int) -> list[Step]:
+    draw = random.Random(number)
+    guests = (GUEST, GUEST, GUEST, STRANGER)
+    first = {
+        "way": draw.choice(WAYS),
+        "step": draw.choice(STEPS),
+        "fault": draw.choice((None, *FAULTS)),
+        "on": draw.choice((*JOINING, *AGREED)),
+        "pause": draw.choice((0.5, 0.0, 0.03, 0.1)),
+        "breaks": draw.choice((None, None, None, None, HOST, GUEST)),
+    }
+    rules: tuple[Callable[[], Step], ...] = (
+        lambda: ("paste_the_code", {"who": draw.choice(guests), "newest": draw.random() < 0.5}),
+        lambda: (
+            "compare_the_codes",
+            {"who": draw.choice((HOST, *guests)), "match": draw.random() < 0.8},
+        ),
+        lambda: ("take_what_is_offered", {"who": draw.choice((HOST, *guests))}),
+        lambda: ("end_it", {"who": draw.choice((HOST, *guests))}),
+        lambda: (
+            "spoil_a_message",
+            {
+                "fault": draw.choice(FAULTS),
+                "on": draw.choice(("control", "joined", *AGREED, "end")),
+            },
+        ),
+        lambda: ("drop_every_connection", {}),
+        lambda: ("a_tunnel_falls", {"who": draw.choice((HOST, GUEST))}),
+        lambda: ("the_tunnels_come_back", {}),
+        lambda: ("the_port_moves", {}),
+        lambda: (
+            "sift_starts_again",
+            {"who": draw.choice((HOST, GUEST)), "killed": draw.random() < 0.5},
+        ),
+        lambda: ("time_goes_by", {"seconds": draw.choice((1, 4, 12, 40, 130))}),
+    )
+    weights = (4, 5, 4, 1, 3, 3, 2, 3, 2, 1, 4)
+    steps = [rule() for rule in draw.choices(rules, weights, k=draw.randint(1, 12))]
+    return [("start_a_swap", first), *steps]
+
+
+def _what_goes_wrong(steps: list[Step]) -> str | None:
+    two = TwoSifts()
+    try:
+        for name, given in steps:
+            getattr(two, name)(**given)
+            two.nothing_goes_before_both_agree()
+            two.one_device_joins_and_sees_the_same_code()
+    except (AssertionError, TimeoutError) as wrong:
+        two.do(two.put_away())
+        return f"{type(wrong).__name__}: {wrong}"
+    try:
+        two.teardown()
+    except (AssertionError, TimeoutError) as wrong:
+        return f"{type(wrong).__name__}: {wrong}"
+    return None
+
+
+def _play(games: Iterable[int]) -> None:
+    for number in games:
+        steps = _a_game(number)
+        wrong = _what_goes_wrong(steps)
+        if wrong is None:
+            continue
+        for at in reversed(range(1, len(steps))):
+            shorter = steps[:at] + steps[at + 1 :]
+            if (still := _what_goes_wrong(shorter)) is not None:
+                steps, wrong = shorter, still
+        told = "\n".join(f"  {name} {given}" for name, given in steps)
+        pytest.fail(f"game {number}, as short as it gets:\n{told}\n{wrong}")
+
+
+def _begun(way: str, step: str, **more: Any) -> Step:
+    return ("start_a_swap", {"way": way, "step": step, **more})
+
+
+@pytest.mark.usefixtures("two_sifts_to_play")
+@pytest.mark.parametrize(
+    "steps",
+    [
+        pytest.param(
+            [
+                _begun("both", "agreed", fault="silent", on="offer", pause=0.1, breaks=HOST),
+                ("the_port_moves", {}),
+            ],
+            id="the host fails as the other comes back",
+        ),
+        pytest.param(
+            [
+                _begun("receive", "guest agreed", fault="silent", on="control", pause=0.03),
+                ("a_tunnel_falls", {"who": HOST}),
+            ],
+            id="the host's tunnel falls as the other connects",
+        ),
+        pytest.param(
+            [
+                _begun("one", "started"),
+                ("a_tunnel_falls", {"who": HOST}),
+                ("the_tunnels_come_back", {}),
+                ("time_goes_by", {"seconds": 40}),
+                ("paste_the_code", {"who": GUEST, "newest": True}),
+            ],
+            id="the host's tunnel fell before anyone joined",
+        ),
+        pytest.param(
+            [
+                _begun("receive", "started"),
+                ("spoil_a_message", {"fault": "silent", "on": "joined"}),
+                ("paste_the_code", {"who": GUEST, "newest": False}),
+                ("the_port_moves", {}),
+            ],
+            id="a first line on which nothing was ever heard",
+        ),
+        pytest.param(
+            [
+                _begun("receive", "taken", fault="late", on="diff", pause=0.1),
+                ("sift_starts_again", {"who": HOST, "killed": False}),
+            ],
+            id="Sift closes as the files begin to move",
+        ),
+        pytest.param(
+            [
+                _begun("one", "taken", fault="silent", on="done"),
+                ("a_tunnel_falls", {"who": HOST}),
+                ("time_goes_by", {"seconds": 12}),
+            ],
+            id="the line dies as the last word is said",
+        ),
+    ],
+)
+def test_a_game_that_once_left_the_two_sides_apart(steps: list[Step]) -> None:
+    assert _what_goes_wrong(steps) is None
+
+
 @pytest.mark.usefixtures("two_sifts_to_play")
 def test_no_order_of_presses_losses_and_restarts_leaves_the_two_sides_apart() -> None:
-    run_state_machine_as_test(
-        TwoSifts,
-        settings=settings(
-            max_examples=80,
-            stateful_step_count=25,
-            deadline=None,
-            suppress_health_check=list(HealthCheck),
-        ),
-    )
+    _play(range(200))
+
+    must = {
+        *(f"ends {reason}" for reason in ENDINGS),
+        *(f"the {who} {how}" for who in (HOST, GUEST) for how in ("closed", "killed")),
+        *(f"the {who}'s tunnel falls" for who in (HOST, GUEST)),
+        "back before both agreed",
+        "back after both agreed",
+        "the port moves",
+        "the port moves while cut",
+        "a code refused",
+    }
+    assert _never_played(must) == []

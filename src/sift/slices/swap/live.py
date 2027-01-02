@@ -15,7 +15,7 @@ from blake3 import blake3
 
 from sift.kernel.jobs import JobContext
 from sift.kernel.log import get_logger
-from sift.slices.swap import receipt, transfer
+from sift.slices.swap import last_words, receipt, transfer
 from sift.slices.swap.added import AddedFacts
 from sift.slices.swap.device import (
     Device,
@@ -261,6 +261,8 @@ class _Live(AddedFacts, _Figures):
         self.reason: str | None = None
         self.watchdog = Watchdog(owner.watchdog_seconds, owner.clock)
         self.armed = False
+        self.heard_them = False
+        self.torn_down = False
         self.other_way: _BackSending | _BackReceiving | None = None
         self.step = "waiting"
         self._measuring = False
@@ -286,6 +288,8 @@ class _Live(AddedFacts, _Figures):
         task.set_name(f"swap.{name}.{self.short_id}")
         self.tasks.add(task)
         task.add_done_callback(self.tasks.discard)
+        if self.torn_down:
+            task.cancel()
         return task
 
     async def until(self, future: asyncio.Future[Any]) -> bool:
@@ -409,17 +413,30 @@ class _Live(AddedFacts, _Figures):
             await asyncio.sleep(
                 max(0.0, min(self.owner.retry_seconds, self.waits_until - self.owner.now()))
             )
-            if self.cut_at is not None and self.owner.now() >= self.waits_until:
+            if self.cut_at is not None and self.all_across():
+                if self.owner.clock() - self.cut_clock >= last_words.DONE_HEARD_SECONDS:
+                    await self.end(REASON_DONE, tell=False)
+                    return
+            elif self.cut_at is not None and self.owner.now() >= self.waits_until:
                 log.info("swap.token_ran_out", swap=self.short_id)
                 await self.end(LOST, tell=False)
                 return
 
-    async def resume(self, control: Conn) -> None:
+    def all_across(self) -> bool:
+        sending, receiving = self.sending_half(), self.receiving_half()
+        return (sending is None or (sending.answered and sending.resolved)) and (
+            receiving is None or receiving.said_done
+        )
+
+    async def no_longer_cut(self) -> None:
         await self.owner.store.rejoined(self.id)
-        if self.cut_at is not None:
-            self.cut_spans.append((self.cut_at, self.owner.now()))
         self.cut_at = None
         self.retry_at = None
+
+    async def resume(self, control: Conn) -> None:
+        if self.cut_at is not None:
+            self.cut_spans.append((self.cut_at, self.owner.now()))
+        await self.no_longer_cut()
         self.control = control
         self.conns.discard(control)
         self.watchdog.heard()
@@ -573,6 +590,7 @@ class _Live(AddedFacts, _Figures):
             log.warning("swap.sent_not_kept", swap=self.short_id, error=type(error).__name__)
 
     async def teardown(self) -> None:
+        self.torn_down = True
         if self.control is not None:
             self.control.close()
         await self._stop()
@@ -618,9 +636,9 @@ class _Live(AddedFacts, _Figures):
 
     async def ping(self, control: Conn) -> None:
         while True:
-            await asyncio.sleep(self.owner.ping_seconds)
             with contextlib.suppress(Exception):
                 await control.send(self.ping_frame())
+            await asyncio.sleep(self.owner.ping_seconds)
 
     async def measure(self) -> None:
         while True:
@@ -649,6 +667,7 @@ class _Live(AddedFacts, _Figures):
                 frame = await conn.read()
                 if isinstance(frame, Chunk):
                     raise ProtocolError("a chunk on the control connection")
+                self.heard_them = True
                 if "ping" in frame or "busy" in frame:
                     self._heard_ping(frame)
                     continue

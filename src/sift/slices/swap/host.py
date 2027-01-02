@@ -250,23 +250,25 @@ class HostSession(_Sending, _Live):
         joined = self.joined
         if joined is None or first.get("control") != self.id:
             return
-        if first.get("matched") == 1:
-            self.settle(self.peer_matched, None)
         if not self.connected.done():
             await conn.send({"joined": self.id})
             self.control = conn
             self.conns.discard(conn)
+            if self.cut_at is not None:
+                await self.no_longer_cut()
             await self.became_connected(joined.peer.device, conn)
             self.code = joined.code
             await self.owner.store.tell_asker(self.id)
             await self.listen(conn)
             return
-        await self._rejoin(conn)
+        await self._rejoin(conn, matched=first.get("matched") == 1)
 
-    async def _rejoin(self, conn: Conn) -> None:
+    async def _rejoin(self, conn: Conn, *, matched: bool) -> None:
         await conn.send({"joined": self.id})
         old = self.control
         await self.resume(conn)
+        if matched:
+            self.settle(self.peer_matched, None)
         if old is not None and old is not conn:
             old.close()
         await self.say_again(conn)
@@ -382,6 +384,8 @@ class HostSession(_Sending, _Live):
         if self.ended.is_set():
             return
         self.hosted_anew = False
+        if self.connected.done() and not self.heard_them and self.cut_at is not None:
+            self.spawn(self.unless_heard(self.cut_at), "unheard")
         if not self.hosting:
             self.spawn(self.host_again(), "rehost")
         if self.cut_at is not None and self._rehosted_for != self.cut_at:
@@ -393,6 +397,11 @@ class HostSession(_Sending, _Live):
         await super().resume(control)
         if shown:
             await self.owner.store.tell_asker(self.id)
+
+    async def unless_heard(self, cut_at: int) -> None:
+        await asyncio.sleep(self.owner.hello_wait)
+        if self.cut_at == cut_at:
+            await self.end(LOST, tell=False)
 
     async def unless_joined_again(self, cut_at: int) -> None:
         waited = self.owner.clock() - self.cut_clock
