@@ -155,6 +155,20 @@ def test_the_last_run_of_a_task_is_said_once_it_is_over() -> None:
     )
 
 
+def test_a_task_canceled_before_it_began_says_when_and_not_how_long() -> None:
+    never_begun = TaskRun(
+        id="r",
+        started_at=None,
+        finished_at=30,
+        state=JobState.CANCELED,
+        note=None,
+        runs_total=1,
+    )
+    assert last_run_of(never_begun) == LastRun(
+        ended_at=30, seconds=None, outcome=Outcome.CANCELED, said=None
+    )
+
+
 def test_the_last_run_of_a_pass_is_its_own_part_of_a_shared_one() -> None:
     run = RunRecord(
         id="r",

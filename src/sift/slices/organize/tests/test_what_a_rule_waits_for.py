@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import time
 from typing import Any
 
 import pytest
@@ -257,3 +258,15 @@ async def test_a_file_whose_task_waits_for_a_person_is_moved(
     await mover.run(_Task({"rule_id": rule.id}))  # type: ignore[arg-type]
 
     assert _files(second_managed.path) == ["one.mp4"]
+
+
+async def test_a_task_that_ends_while_no_rule_waits_brings_no_look_forward(
+    mover: Mover,  # noqa: F811
+) -> None:
+    until_then = time.monotonic() + 0.05
+    mover._heard.set()
+
+    await mover._until_heard(asyncio.Event(), until_then)
+
+    assert time.monotonic() >= until_then
+    assert not mover._heard.is_set()
