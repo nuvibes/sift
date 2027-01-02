@@ -99,7 +99,7 @@ async def test_pages_that_fill_what_users_see_are_stopped_by_the_close(
         return False
 
     monkeypatch.setattr(visibility_refill, "next_page", a_long_page)
-    monkeypatch.setattr(visibility_refill.vd, "measure", nothing_measured)
+    monkeypatch.setattr("sift.kernel.access.visibility_refill.vd.measure", nothing_measured)
     visibility_refill._ASKED.add(database)
     visibility_refill._start(database)
     pages = visibility_refill._RUNNING[database]

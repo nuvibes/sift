@@ -247,7 +247,7 @@ async def test_a_press_held_behind_the_benchmark_is_one_line_the_pressers_with_i
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(ledger_module, "RUN_GAP_SECONDS", 0.0)
-    monkeypatch.setattr(registry_module, "_FAMILIES", {})
+    monkeypatch.setattr(registry_module, "_TYPES", {})
     wanted = {
         await a_probed_file(library_root, content_store, settings, f"{n}.mp4") for n in "abcd"
     }

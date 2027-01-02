@@ -45,7 +45,7 @@ async def test_a_pool_with_a_ledger_tells_it_what_each_job_was_about(
     library_store: LibraryStore,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(registry, "_FAMILIES", {})
+    monkeypatch.setattr(registry, "_TYPES", {})
     units_seen: list[int] = []
 
     async def handler(context: JobContext) -> None:
@@ -95,7 +95,7 @@ async def test_a_video_is_priced_by_the_frames_read_of_it(
     library_store: LibraryStore,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(registry, "_FAMILIES", {})
+    monkeypatch.setattr(registry, "_TYPES", {})
     for job_type, family in (("face_scan", Family.IDENTIFY), ("thumbnail", Family.GENERATE)):
         register_handler(job_type, _nothing, name=job_type, family=family)
     asset_id = new_id()
@@ -127,7 +127,7 @@ async def test_a_video_is_priced_by_the_frames_read_of_it(
 async def test_a_task_of_a_page_of_files_is_priced_a_file(
     job_queue: JobQueue, temp_db: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(registry, "_FAMILIES", {})
+    monkeypatch.setattr(registry, "_TYPES", {})
 
     async def page(context: JobContext) -> None:
         await context.set_units(50, frames=200)
@@ -156,7 +156,7 @@ async def test_the_ledger_is_told_what_a_job_ended_with_only_once_it_will_not_be
     library_root: LibraryRoot,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(registry, "_FAMILIES", {})
+    monkeypatch.setattr(registry, "_TYPES", {})
     clip, _new = await content_store.upsert_asset(digest="c", media=ALLOWED_MEDIA[0], size_bytes=1)
     await content_store.add_location(
         asset_id=clip.id, root_id=library_root.id, rel_path="clip.mp4", size_bytes=1, mtime=1
@@ -196,7 +196,7 @@ async def test_the_ledger_is_told_what_a_job_ended_with_only_once_it_will_not_be
 async def test_a_done_jobs_note_reaches_the_report_and_a_failed_ones_does_not(
     job_queue: JobQueue, temp_db: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(registry, "_FAMILIES", {})
+    monkeypatch.setattr(registry, "_TYPES", {})
     unread = (
         "1 folder stopped answering partway through, so nothing in it was marked missing or"
         " unreadable."
@@ -243,7 +243,7 @@ async def test_the_run_is_requested_by_the_user_on_the_job_and_children_carry_no
     library_store: LibraryStore,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(registry, "_FAMILIES", {})
+    monkeypatch.setattr(registry, "_TYPES", {})
     children: list[str] = []
 
     async def walk(context: JobContext) -> None:
@@ -288,7 +288,7 @@ async def test_the_run_records_the_products_its_jobs_were_for(
     library_store: LibraryStore,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(registry, "_FAMILIES", {})
+    monkeypatch.setattr(registry, "_TYPES", {})
 
     async def nothing(context: JobContext) -> None:
         return None
@@ -334,7 +334,7 @@ async def test_a_run_knows_what_its_jobs_and_its_press_are_for_while_they_run(
     library_store: LibraryStore,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(registry, "_FAMILIES", {})
+    monkeypatch.setattr(registry, "_TYPES", {})
     told: list[tuple[set[str], set[str]]] = []
 
     async def looks(context: JobContext) -> None:
@@ -374,7 +374,7 @@ async def test_work_handed_to_another_job_of_the_same_family_is_not_work_done(
     library_store: LibraryStore,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(registry, "_FAMILIES", {})
+    monkeypatch.setattr(registry, "_TYPES", {})
 
     async def walk(context: JobContext) -> None:
         await context.set_units(5)
@@ -417,7 +417,7 @@ async def test_a_file_the_store_cannot_say_anything_about_is_counted_with_no_kin
     library_store: LibraryStore,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(registry, "_FAMILIES", {})
+    monkeypatch.setattr(registry, "_TYPES", {})
     register_handler("probe", Recorder().handler, name="Test job", family=Family.SCAN)
     ledger = Ledger(temp_db, families_of=worker_pool.registered_families())
     pool = WorkerPool(

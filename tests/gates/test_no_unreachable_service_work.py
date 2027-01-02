@@ -75,7 +75,6 @@ A_TESTS_OWN: dict[str, str] = {
     "kernel/device_load.py:DeviceLoad.tick": "one reading of the device's load, without a loop",
     "kernel/foreground.py:statements_answering": "how many statements hold the background back",
     "kernel/forgetting.py:registered_forgettings": _WHAT_IS_REGISTERED,
-    "kernel/jobs/registry.py:registered_follows": _WHAT_IS_REGISTERED,
     "kernel/jobs/switchboard.py:Switchboard.switch_of": "the setting that switches a task off",
     "kernel/jobs/waking.py:Waking.idle_workers": "how many workers wait for a job",
     "kernel/landing.py:registered_landings": _WHAT_IS_REGISTERED,

@@ -3846,6 +3846,22 @@
    },
    "why": "the pending pairs' count kept by triggers: one row"
   },
+  "select:default_cover_owed#0e50089b": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 272,
+    "80000": 272
+   },
+   "why": "the one question a write asks before it commits: whether a cover or a count waits, each answered from its first row"
+  },
+  "select:default_cover_owed#0e50089b@pass": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 272,
+    "80000": 272
+   },
+   "why": "the one question a write asks before it commits: whether a cover or a count waits, each answered from its first row"
+  },
   "select:default_cover_owed#7d97c123": {
    "stage": "db.write",
    "steps": {
