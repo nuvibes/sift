@@ -5,6 +5,7 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    rebase-strategy: disabled
     commit-message:
       prefix: build
       include: scope
@@ -22,6 +23,7 @@ updates:
     directory: /frontend
     schedule:
       interval: monthly
+    rebase-strategy: disabled
     commit-message:
       prefix: build
       include: scope
@@ -39,6 +41,7 @@ updates:
     directory: /desktop
     schedule:
       interval: monthly
+    rebase-strategy: disabled
     commit-message:
       prefix: build
       include: scope
@@ -57,6 +60,7 @@ updates:
     directory: /docs-site
     schedule:
       interval: monthly
+    rebase-strategy: disabled
     commit-message:
       prefix: build
       include: scope
@@ -74,6 +78,7 @@ updates:
     directories: ["/", "/.github/actions/*"]
     schedule:
       interval: monthly
+    rebase-strategy: disabled
     commit-message:
       prefix: ci
       include: scope
