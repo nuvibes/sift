@@ -139,7 +139,9 @@
 		</RecordGrid>
 	{:else if which === 'media'}
 		{#if mediaCount === 0}
-			<Empty scope="block" icon="info">Sift hasn't processed this file yet.</Empty>
+			{#if fields.loaded}
+				<Empty scope="block" icon="info">Sift hasn't processed this file yet.</Empty>
+			{/if}
 		{:else}
 			<RecordGrid
 				subject="asset"

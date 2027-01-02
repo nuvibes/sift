@@ -359,10 +359,10 @@
 		trailingLabel={COPY.pack.choose}
 		ontrailing={() => void chooser?.choose()}
 	>
-		{#if !enabled}
+		{#if consentEntry && !enabled}
 			<p class="status">
 				{COPY.pack.exportNeedsSwitch[0]}<SettingLink section="faces" setting={ENABLED_KEY}>
-					{consentEntry?.label ?? ENABLED_KEY}
+					{consentEntry.label ?? ENABLED_KEY}
 				</SettingLink>{COPY.pack.exportNeedsSwitch[1]}
 			</p>
 		{:else if knownList.failed || waitingFailed}

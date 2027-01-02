@@ -169,6 +169,20 @@ describe('where the file is', () => {
 	});
 });
 
+describe('a file with nothing under Media', () => {
+	afterEach(() => (fields.loaded = false));
+
+	it.each([
+		[false, false],
+		[true, true]
+	])('is not processed yet only once its fields are known (%s)', async (known, said) => {
+		fields.loaded = known;
+		await draw('media');
+
+		expect(words(host).includes("hasn't processed this file yet")).toBe(said);
+	});
+});
+
 describe('a song name another file shared', () => {
 	const shared = { music_source: 'shared', music_from: null };
 

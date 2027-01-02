@@ -63,7 +63,7 @@
 	<LabelledRow
 		id="swaps.device_id"
 		label={COPY.label}
-		help={shown ? undefined : device?.locked ? COPY.locked : COPY.notYet}
+		help={shown || !device ? undefined : device.locked ? COPY.locked : COPY.notYet}
 		foot={shown ? idLine : undefined}
 	>
 		{#if shown}

@@ -28,7 +28,7 @@ export const COPY = {
 	},
 	measuring: 'measuring',
 	fileHolds: (parts: string) =>
-		`Save your whole library as one file, including the database ${parts ? `, plus ${parts}` : ''}.`,
+		`Save your whole library as one file, including the database${parts ? `, plus ${parts}` : ''}.`,
 	fileMore:
 		"Sift saves the file in your backup folder and never deletes it automatically. On another device, you can download a copy when it's done.",
 	automatic: 'Automatic backups',

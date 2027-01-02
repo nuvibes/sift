@@ -122,6 +122,7 @@
 	}
 
 	let users = $state<User[]>([]);
+	let loaded = $state(false);
 	let loadFailed = $state(false);
 	let failure = $state<unknown>(null);
 
@@ -279,7 +280,7 @@
 	async function load() {
 		try {
 			users = await api.get('/auth/users');
-			loadFailed = false;
+			[loaded, loadFailed] = [true, false];
 		} catch (error) {
 			[loadFailed, failure] = [true, error];
 		}
@@ -473,7 +474,7 @@
 		<SettingGroup id="users.guests" heading={GUESTS.name}>
 			<div id="users.grants">
 				{#if guests.length === 0}
-					<p class="note">No guests yet.</p>
+					{#if loaded}<p class="note">No guests yet.</p>{/if}
 				{:else}
 					<DataRows items={guests} key={(user: User) => user.id} label="Guests" edges>
 						{#snippet row(user: User)}

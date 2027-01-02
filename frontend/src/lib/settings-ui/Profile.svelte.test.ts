@@ -29,6 +29,7 @@ afterEach(() => {
 	drawn = null;
 	host.remove();
 	session.viewer = undefined;
+	vault.loaded = false;
 	vi.restoreAllMocks();
 });
 
@@ -127,6 +128,7 @@ describe('a guest whose admin looks after the sign-in', () => {
 			role: 'guest',
 			may_change_sign_in: false
 		} as never;
+		vault.loaded = true;
 		flushSync();
 		expect(host.textContent).toContain('Ask them to change your username or password.');
 		expect(submit().textContent).toContain('Create PIN');

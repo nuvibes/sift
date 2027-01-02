@@ -170,19 +170,21 @@
 	/>
 </LabelledRow>
 
-<Fold summary={COPY.tokensFold(offered.length)}>
-	<p class="tokens-help">{site ? COPY.tokensFor(site) : COPY.tokens}</p>
-	<dl class="tokens">
-		{#each offered as token (token)}
-			<dt>
-				<Chip size="sm" shape="square" tone="neutral" onselect={() => insert(token)}>
-					<span class="token">{'{' + token + '}'}</span>
-				</Chip>
-			</dt>
-			<dd>{tokens[token]}</dd>
-		{/each}
-	</dl>
-</Fold>
+{#if offered.length > 0}
+	<Fold summary={COPY.tokensFold(offered.length)}>
+		<p class="tokens-help">{site ? COPY.tokensFor(site) : COPY.tokens}</p>
+		<dl class="tokens">
+			{#each offered as token (token)}
+				<dt>
+					<Chip size="sm" shape="square" tone="neutral" onselect={() => insert(token)}>
+						<span class="token">{'{' + token + '}'}</span>
+					</Chip>
+				</dt>
+				<dd>{tokens[token]}</dd>
+			{/each}
+		</dl>
+	</Fold>
+{/if}
 
 {#if problem}
 	<p class="example" role="alert">{problem}</p>

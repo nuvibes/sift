@@ -55,6 +55,7 @@
 	let savingPin = $state(false);
 
 	onMount(() => void vault.load());
+	const noPin = $derived(vault.loaded && !vault.pinSet);
 
 	async function savePin(event: SubmitEvent) {
 		event.preventDefault();
@@ -222,7 +223,11 @@
 	</SettingGroup>
 {/if}
 
-<SettingGroup id="profile.pin" heading={PIN.name} help={vault.pinSet ? PIN.ledeSet : PIN.ledeUnset}>
+<SettingGroup
+	id="profile.pin"
+	heading={PIN.name}
+	help={noPin ? PIN.ledeUnset : vault.loaded ? PIN.ledeSet : undefined}
+>
 	<FormCard onsubmit={savePin}>
 		<FieldRow
 			label="Your password"
@@ -246,7 +251,7 @@
 			{#snippet press()}
 				<Hint
 					onlyWhy
-					heading={vault.pinSet ? 'Save PIN' : 'Create PIN'}
+					heading={noPin ? 'Create PIN' : 'Save PIN'}
 					sentence={pinPassword === ''
 						? GREYED.noPassword
 						: newPin.length === PIN_DIGITS
@@ -256,10 +261,10 @@
 					<Button
 						type="submit"
 						tone="primary"
-						icon={vault.pinSet ? 'save' : 'add'}
+						icon={noPin ? 'add' : 'save'}
 						disabled={savingPin || !pinPassword || newPin.length !== PIN_DIGITS}
 					>
-						{savingPin ? 'Saving\u2026' : vault.pinSet ? 'Save PIN' : 'Create PIN'}
+						{savingPin ? 'Saving\u2026' : noPin ? 'Create PIN' : 'Save PIN'}
 					</Button>
 				</Hint>
 			{/snippet}

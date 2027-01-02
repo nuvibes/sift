@@ -57,7 +57,7 @@ export function watermarksStatusLine(
 	enabled: boolean,
 	device: string
 ): string | null {
-	if (status === null) return enabled ? null : COPY.status.off;
+	if (status === null) return null;
 	if (!enabled) return status.read_files > 0 ? COPY.status.offKept : COPY.status.off;
 	if (!status.ready) return status.problem ?? COPY.status.notReady;
 	const unread = status.unread_files;
