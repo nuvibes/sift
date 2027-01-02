@@ -20,6 +20,7 @@ from sift.slices.delete import unwritable
 from sift.slices.delete.refusals import NOT_ALLOWED_TO, NOT_ALLOWED_TO_MANY, DeleteRefused
 from sift.slices.delete.service import Deleter
 from sift.slices.delete.unwritable import kept_in_their_folder
+from sift.testing.process_rights import held_by_permissions
 
 from .conftest import Library
 
@@ -43,7 +44,8 @@ def deny() -> Iterator[Callable[[Path, str], None]]:
         _permission(target, "/deny", f"{EVERYONE}:({rights})")
         denied.append(target)
 
-    yield take
+    with held_by_permissions():
+        yield take
     for target in reversed(denied):
         if target.exists():
             _permission(target, "/remove:d", EVERYONE)

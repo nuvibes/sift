@@ -29,6 +29,7 @@ from sift.kernel.paths import (
     same_filesystem,
 )
 from sift.testing.kept_folders import READS_PAST_A_DENY, listing_is_refused
+from sift.testing.process_rights import ProcessRights
 
 
 def test_a_file_inside_the_root_comes_back_resolved(tmp_path: Path) -> None:
@@ -150,84 +151,14 @@ def refused_folder(tmp_path: Path) -> Iterator[Path]:
         permission(folder, "/remove:d", EVERYONE)
 
 
-class _Privilege(ctypes.Structure):
-    _fields_ = [
-        ("Count", ctypes.c_uint32),
-        ("Luid", ctypes.c_uint32 * 2),
-        ("Attributes", ctypes.c_uint32),
-    ]
-
-
-class _Token:
-    BACKUP, RESTORE = "SeBackupPrivilege", "SeRestorePrivilege"
-    ENABLED = 0x2
-
-    def __init__(self) -> None:
-        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)  # type: ignore[attr-defined, unused-ignore]
-        self.api = ctypes.WinDLL("advapi32", use_last_error=True)  # type: ignore[attr-defined, unused-ignore]
-        self.close = kernel32.CloseHandle
-        kernel32.GetCurrentProcess.restype = ctypes.c_void_p
-        self.handle = ctypes.c_void_p()
-        ADJUST_AND_QUERY = 0x28
-        process = ctypes.c_void_p(kernel32.GetCurrentProcess())
-        assert self.api.OpenProcessToken(process, ADJUST_AND_QUERY, ctypes.byref(self.handle))
-
-    def __enter__(self) -> _Token:
-        return self
-
-    def __exit__(self, *_exc: object) -> None:
-        self.close(self.handle)
-
-    def _asked(self, kind: int) -> bytes:
-        size = ctypes.c_uint32()
-        self.api.GetTokenInformation(self.handle, kind, None, 0, ctypes.byref(size))
-        found = ctypes.create_string_buffer(size.value)
-        assert self.api.GetTokenInformation(self.handle, kind, found, size, ctypes.byref(size))
-        return found.raw
-
-    def elevated(self) -> bool:
-        ELEVATION = 20
-        return any(self._asked(ELEVATION))
-
-    def _luid(self, name: str) -> bytes:
-        luid = (ctypes.c_uint32 * 2)()
-        assert self.api.LookupPrivilegeValueW(None, name, ctypes.byref(luid))
-        return bytes(luid)
-
-    def attributes(self, name: str) -> int | None:
-        PRIVILEGES = 3
-        luid, held = self._luid(name), self._asked(PRIVILEGES)
-        for at in range(4, 4 + 12 * int.from_bytes(held[:4], "little"), 12):
-            if held[at : at + 8] == luid:
-                return int.from_bytes(held[at + 8 : at + 12], "little")
-        return None
-
-    def turn(self, name: str, *, on: bool) -> None:
-        luid = (ctypes.c_uint32 * 2).from_buffer_copy(self._luid(name))
-        asked = _Privilege(1, luid, self.ENABLED if on else 0)
-        assert self.api.AdjustTokenPrivileges(
-            self.handle, False, ctypes.byref(asked), 0, None, None
-        )
-
-    def facts(self) -> str:
-        def said(name: str) -> str:
-            found = self.attributes(name)
-            if found is None:
-                return f"{name} absent"
-            return f"{name} {'enabled' if found & self.ENABLED else 'present, not enabled'}"
-
-        elevated = "elevated" if self.elevated() else "not elevated"
-        return f"this process is {elevated}; {said(self.BACKUP)}; {said(self.RESTORE)}"
-
-
 def token_facts() -> str:
-    with _Token() as token:
+    with ProcessRights() as token:
         return token.facts()
 
 
 @pytest.fixture
 def past_permissions() -> Iterator[None]:
-    with _Token() as token:
+    with ProcessRights() as token:
         before = {name: token.attributes(name) for name in (token.BACKUP, token.RESTORE)}
         if None in before.values():
             pytest.skip(
