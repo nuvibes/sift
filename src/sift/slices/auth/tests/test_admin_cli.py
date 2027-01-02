@@ -108,6 +108,24 @@ async def test_reset_discards_old_secrets_but_keeps_everything_else(
     assert tag is not None and tag["name"] == "holiday"
 
 
+async def test_reset_forgets_the_sign_in_codes_sealed_under_the_lost_password(
+    service: AuthService, auth_db: Database
+) -> None:
+    kate = (await service.create_first_admin("kate", PASSWORD)).user_id
+    await auth_db.execute(
+        "INSERT INTO sign_in_codes (user_id, secret, nonce, salt, confirmed_at)"
+        " VALUES (?, x'01', x'02', x'03', 1700000000)",
+        (kate,),
+    )
+    await auth_db.execute("INSERT INTO backup_codes (user_id, code_hash) VALUES (?, 'h')", (kate,))
+    assert (await service.codes.state(kate)).on
+
+    await reset_password(auth_db, "kate", PASSWORD_TWO)
+
+    assert not (await service.codes.state(kate)).on
+    assert await auth_db.fetch_all("SELECT 1 FROM backup_codes") == []
+
+
 async def test_reset_revokes_existing_sessions(service: AuthService, auth_db: Database) -> None:
     result = await service.create_first_admin("kate", PASSWORD)
     assert await user_of_session(service, result.session_token) is not None
