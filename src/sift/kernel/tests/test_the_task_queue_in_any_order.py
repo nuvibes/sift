@@ -12,7 +12,7 @@ from typing import Any, ClassVar
 import pytest
 
 from sift.kernel.db import Database
-from sift.kernel.jobs import JobQueue, WaitsFor, register_handler
+from sift.kernel.jobs import Job, JobQueue, WaitsFor, register_handler
 from sift.kernel.jobs.holding import Pause
 from sift.kernel.jobs.recovery import recover
 from sift.kernel.jobs.registry import watched_job_types
@@ -174,7 +174,7 @@ class TheQueue:
             if (self.tasks[one].not_before or 0) <= self.now
             and not self.pause.holds(self.tasks[one].kind)
         ]
-        job = self.ran(
+        job: Job | None = self.ran(
             self.queue.claim(
                 worker,
                 limits=dict.fromkeys(self.pause.types, 0),

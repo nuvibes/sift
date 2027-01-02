@@ -23,7 +23,7 @@ def test_sift_is_loaded_when_a_neighbor_loaded_half_of_what_a_component_needs(
     held = {name: SchemaComponent(name, 1, _nothing, on[name], None, False) for name in there}
     asked: list[str] = []
     monkeypatch.setattr(fixtures, "registered_components", lambda: held)
-    monkeypatch.setattr(fixtures.importlib, "import_module", asked.append)
+    monkeypatch.setattr("sift.testing.fixtures.importlib.import_module", asked.append)
 
     fixtures.load_what_a_component_leans_on()
 

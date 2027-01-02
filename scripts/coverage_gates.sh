@@ -172,7 +172,7 @@ cov_measured() {  # cov_measured <percent the run is held to> <test-path>... <--
 
 _cov_ingress() { _cov src/sift/kernel/tests/test_long_ingress.py src/sift/kernel/tests/test_ingress.py src/sift/kernel/tests/test_diagnostic_levels.py src/sift/kernel/tests/test_warnings_worth_looking_at.py --cov=sift.kernel.ingress; }
 _cov_jobs() {
-  _cov src/sift/kernel/tests/test_every_cancel_tells_the_same.py src/sift/kernel/tests/test_frames_read.py src/sift/kernel/tests/test_ledger_presses.py src/sift/kernel/tests/test_a_full_database_disk.py src/sift/kernel/tests/test_a_press_goes_first.py src/sift/kernel/tests/test_jobs_pressed_plan.py src/sift/kernel/tests/test_ledger_stage_cost.py src/sift/kernel/tests/test_settle_outlasts_a_busy_database.py src/sift/kernel/tests/test_jobs.py src/sift/kernel/tests/test_jobs_settle.py src/sift/kernel/tests/test_job_tallies.py \
+  _cov src/sift/kernel/tests/test_the_task_queue_in_any_order.py src/sift/kernel/tests/test_every_cancel_tells_the_same.py src/sift/kernel/tests/test_frames_read.py src/sift/kernel/tests/test_ledger_presses.py src/sift/kernel/tests/test_a_full_database_disk.py src/sift/kernel/tests/test_a_press_goes_first.py src/sift/kernel/tests/test_jobs_pressed_plan.py src/sift/kernel/tests/test_ledger_stage_cost.py src/sift/kernel/tests/test_settle_outlasts_a_busy_database.py src/sift/kernel/tests/test_jobs.py src/sift/kernel/tests/test_jobs_settle.py src/sift/kernel/tests/test_job_tallies.py \
     src/sift/kernel/tests/test_job_plans.py src/sift/kernel/tests/test_foreground.py \
     src/sift/kernel/tests/test_jobs_workers.py src/sift/kernel/tests/test_jobs_reads.py \
     src/sift/kernel/tests/test_jobs_demand.py src/sift/kernel/tests/test_jobs_pace.py \

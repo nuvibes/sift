@@ -10,7 +10,7 @@ import pytest
 
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
-from sift.kernel.jobs import JobBlocked, JobContext, JobQueue, register_handler
+from sift.kernel.jobs import JobBlocked, JobContext, JobQueue, WaitsFor, register_handler
 from sift.kernel.jobs.families import Family
 from sift.kernel.log import JobCost, costing
 from sift.slices import faces, semantic, watermarks
@@ -30,7 +30,7 @@ class _Results:
 
     async def _write(self, product: str) -> None:
         if product == self._refusing:
-            raise JobBlocked(f"{product} waits")
+            raise JobBlocked(f"{product} waits", WaitsFor.FACE_MODELS)
         async with self._database.write() as connection:
             await connection.execute("SELECT 1")
         self.made.append(product)
