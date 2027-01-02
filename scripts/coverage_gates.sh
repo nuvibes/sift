@@ -269,7 +269,7 @@ access_part() {  # access_part <k>
     src/sift/slices/photo_sets/tests/test_one_press_one_line.py \
     src/sift/slices/photo_sets/tests/test_created_by_hand.py \
     src/sift/slices/photo_sets/tests/test_old_rows_still_read.py \
-    src/sift/slices/backup/tests/test_restore_keeps_never_hidden.py \
+    src/sift/slices/backup/tests/test_restore_keeps_what_is_held_back.py \
     src/sift/slices/delete/tests/test_activity_line.py \
     src/sift/slices/browse/tests/test_facets.py \
     src/sift/slices/player/tests/test_stream.py \

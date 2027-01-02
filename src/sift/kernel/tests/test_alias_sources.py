@@ -118,7 +118,7 @@ async def test_a_line_that_does_not_say_what_came_over_leaves_nothing_there_by_t
     assert await _step(library) == {"Before": ["g1"], "Undated": ["g1"], "Since": None}
 
 
-async def test_what_a_merge_before_all_this_left_is_held_until_it_is_said_it_was_never_hidden(
+async def test_what_a_merge_before_all_this_left_is_held_from_whoever_may_not_know(
     library: Database,
 ) -> None:
     pinned = await _admin(library)
@@ -143,9 +143,6 @@ async def test_what_a_merge_before_all_this_left_is_held_until_it_is_said_it_was
     opened = Viewer(id=pinned.id, role=Role.ADMIN, show_hidden=True)
     assert await named(opened) == ["p"]
     assert await people_named(library, "nadia vance") == ["p"]
-
-    await gone_from_hidden.say_never_hidden(library)
-    assert [await named(one) for one in (pinned, without, guest)] == [["p"]] * 3
 
 
 async def test_an_alias_is_held_while_any_thing_it_came_from_is(library: Database) -> None:

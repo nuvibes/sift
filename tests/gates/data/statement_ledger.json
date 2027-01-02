@@ -4591,13 +4591,6 @@
    ],
    "why": "costs this before the ledger: a debt on the record, not a decision"
   },
-  "select:gone_never_hidden#7dd89b85": {
-   "stage": "db.write",
-   "steps": {
-    "20000": 0,
-    "80000": 0
-   }
-  },
   "select:held_carried#44b5d561": {
    "stage": "db.write",
    "steps": {

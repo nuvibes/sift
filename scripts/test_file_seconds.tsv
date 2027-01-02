@@ -223,7 +223,7 @@
 11.8	src/sift/kernel/tests/test_forgetting.py
 17.0	src/sift/kernel/tests/test_front_door.py
 0.1	src/sift/kernel/tests/test_gather.py
-58.5	src/sift/kernel/tests/test_gone_never_hidden.py
+58.5	src/sift/kernel/tests/test_gone_not_known.py
 29.0	src/sift/kernel/tests/test_granted_to_a_user.py
 102.6	src/sift/kernel/tests/test_guest_groups.py
 15.9	src/sift/kernel/tests/test_guest_groups_outside.py
@@ -517,7 +517,7 @@
 37.7	src/sift/slices/backup/tests/test_pruning.py
 9.7	src/sift/slices/backup/tests/test_rebuildable_cache.py
 155.7	src/sift/slices/backup/tests/test_restore.py
-47.0	src/sift/slices/backup/tests/test_restore_keeps_never_hidden.py
+47.0	src/sift/slices/backup/tests/test_restore_keeps_what_is_held_back.py
 2.8	src/sift/slices/backup/tests/test_retention.py
 18.3	src/sift/slices/backup/tests/test_save_now.py
 17.4	src/sift/slices/backup/tests/test_save_task.py

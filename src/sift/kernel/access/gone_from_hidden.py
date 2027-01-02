@@ -6,18 +6,13 @@ import json
 import time
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Final
 
 from sift.kernel.access.held_places import ANY_HELD, FOLDER_HELD, STILL_HELD
 from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts
 from sift.kernel.access.visibility_verdict import _FILE_SITES
-from sift.kernel.audience import EVERY_VIEW
-from sift.kernel.changes import About, announce
 from sift.kernel.db import (
     Connection,
-    Database,
-    execute_blocking,
     register_schema_initializer,
     register_schema_invariant,
 )
@@ -631,35 +626,6 @@ async def _keep_what_went_before(connection: Connection) -> None:
         await connection.execute(_NAMED_AND_GONE)
 
 
-_SAID = "SELECT said_at FROM gone_never_hidden"
-_SAY = "INSERT OR IGNORE INTO gone_never_hidden (one, said_at) VALUES (1, ?)"
-_TELL = "DELETE FROM gone_from_hidden WHERE known = 0"
-_SAY_IN_A_COPY = """
-INSERT OR IGNORE INTO gone_never_hidden (one, said_at)
-SELECT 1, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?)
-"""
-
-
-async def say_never_hidden(database: Database) -> NotKnown:
-    async with database.write() as connection:
-        before = await not_known(connection)
-        await connection.execute(_SAY, (int(time.time()),))
-        await connection.execute(_TELL)
-        announce(EVERY_VIEW, About.LIBRARY)
-    log.info("gone_from_hidden.never_hidden", rows=before.rows)
-    return before
-
-
-async def said_never_hidden(database: Database) -> int | None:
-    said = await database.fetch_one(_SAID)
-    return None if said is None else int(said["said_at"])
-
-
-def say_in_a_copy(database: Path, said_at: int, user_id: str) -> None:
-    execute_blocking(database, CREATE_ANSWER)
-    execute_blocking(database, _SAY_IN_A_COPY, (said_at, user_id))
-
-
 COMPONENT: Final = "gone_from_hidden"
 VERSION: Final = 4
 
@@ -693,10 +659,6 @@ async def keep_true(connection: Connection) -> None:
     await make_first(connection, TRIGGERS, behind)
     if behind:
         log.info("gone_from_hidden.first_again", triggers=len(behind))
-    if await connection.execute_fetchall(_SAID):
-        told = await connection.execute(_TELL)
-        if told.rowcount:
-            log.info("gone_from_hidden.told", rows=told.rowcount)
 
 
 async def initialize(connection: Connection, on_disk: int) -> None:

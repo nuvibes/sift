@@ -8,7 +8,7 @@ import pytest
 from structlog.testing import capture_logs
 
 import sift.main  # noqa: F401
-from sift.kernel.access import Role, gone_from_hidden
+from sift.kernel.access import Role
 from sift.kernel.content import LibraryStore
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
@@ -42,28 +42,9 @@ async def _rows(db: Database) -> list[tuple[str, str, int]]:
     return [(str(r[0]), str(r[1]), int(r[2])) for r in await db.fetch_all(ROWS)]
 
 
-async def test_the_answer_tells_of_what_is_not_known_and_of_nothing_known(
+async def test_what_an_update_writes_as_not_known_stays_at_every_later_start(
     library: Database,
 ) -> None:
-    assert await gone_from_hidden.said_never_hidden(library) is None
-    told = await gone_from_hidden.say_never_hidden(library)
-    assert (told.rows, told.things) == (1, 1)
-    assert await _rows(library) == [("tag", "t-known", 1)]
-
-    said = await gone_from_hidden.said_never_hidden(library)
-    assert said is not None and said > 0
-    await library.execute("UPDATE gone_never_hidden SET said_at = 5")
-    again = await gone_from_hidden.say_never_hidden(library)
-    assert again.rows == 0
-    assert await gone_from_hidden.said_never_hidden(library) == 5, "given once"
-
-
-@pytest.mark.parametrize("answered", [True, False])
-async def test_what_an_update_writes_as_not_known_goes_by_the_answer_in_the_same_start(
-    library: Database, answered: bool
-) -> None:
-    if answered:
-        await gone_from_hidden.say_never_hidden(library)
     await library.execute(
         "INSERT INTO file_departures (asset_id, ended_at, viewers_known) VALUES ('a-gone', 0, 0)"
     )
@@ -74,13 +55,11 @@ async def test_what_an_update_writes_as_not_known_goes_by_the_answer_in_the_same
 
     written = {one["event"]: one["rows"] for one in said if "rows" in one}
     assert written["gone_from_hidden.not_known"] == 1 and written["insights.gone_not_known"] == 2
-    assert written.get("gone_from_hidden.told") == (2 if answered else None)
     left = [("asset", "a-gone", 0), ("skipped_before", "removed_from_sift", 0)]
-    assert await _rows(library) == ([] if answered else left)
+    assert await _rows(library) == left
 
-    with capture_logs() as said:
-        await library.initialize_schema()
-    assert not [one for one in said if one["event"] == "gone_from_hidden.told"], "nothing to tell"
+    await library.initialize_schema()
+    assert await _rows(library) == left
 
 
 async def test_no_trigger_writes_a_row_as_not_known(library: Database) -> None:
@@ -99,9 +78,8 @@ async def test_no_trigger_writes_a_row_as_not_known(library: Database) -> None:
 
 
 @pytest.mark.parametrize("way", ["file", "location", "library folder", "own hide, no place"])
-@pytest.mark.parametrize("answered_first", [True, False])
-async def test_a_file_once_not_known_and_then_hidden_is_held_whatever_is_answered(
-    temp_db: Database, library_store: LibraryStore, way: str, answered_first: bool
+async def test_a_file_once_not_known_and_then_hidden_is_known(
+    temp_db: Database, library_store: LibraryStore, way: str
 ) -> None:
     db, admin, root, folder, file = temp_db, await create_user(temp_db, Role.ADMIN), *_ids()
     await db.execute("UPDATE users SET pin_hash = 'x' WHERE id = ?", (admin.id,))
@@ -111,8 +89,6 @@ async def test_a_file_once_not_known_and_then_hidden_is_held_whatever_is_answere
         " VALUES (?, 'asset', ?, 0, 0)",
         (admin.id, file),
     )
-    if answered_first:
-        await gone_from_hidden.say_never_hidden(db)
     await hide(db, "asset", file, admin.id)
     if way == "own hide, no place":
         await db.execute("DROP TRIGGER gone_location_departs")
@@ -126,7 +102,6 @@ async def test_a_file_once_not_known_and_then_hidden_is_held_whatever_is_answere
         await db.execute("DELETE FROM asset_user_state")
     await db.execute("DELETE FROM assets WHERE id = ?", (file,))
 
-    await gone_from_hidden.say_never_hidden(db)
     await db.initialize_schema()
     held = await db.fetch_all("SELECT thing_id, known, held FROM gone_from_hidden")
     assert [tuple(one) for one in held] == [(file, 1, 1)]

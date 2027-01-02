@@ -51,9 +51,6 @@ _COUNTED_AFRESH = "what is kept is held against the same counted afresh"
 _WHAT_IS_REGISTERED = "what a registry holds, read where it stands"
 
 A_TESTS_OWN: dict[str, str] = {
-    "kernel/access/gone_from_hidden.py:say_never_hidden": (
-        "says that nothing held was ever in Hidden: a backup carries the answer, no screen asks"
-    ),
     "kernel/access/history_events.py:events_of_entity": "a thing's History as the ledger has it",
     "kernel/access/history_events.py:events_recent": "the whole ledger, newest first",
     "kernel/access/history_held_differences.py:held_differences": _COUNTED_AFRESH,

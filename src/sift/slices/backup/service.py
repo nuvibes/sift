@@ -17,7 +17,7 @@ from urllib.parse import quote
 
 import aiosqlite
 
-from sift.kernel.access import Viewer, gone_from_hidden
+from sift.kernel.access import Viewer
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce, announce_now
 from sift.kernel.config import Settings
@@ -721,7 +721,6 @@ class BackupService:
             await asyncio.to_thread(_extract_database, source, incoming)
         else:
             await asyncio.to_thread(shutil.copyfile, system_path(source), system_path(incoming))
-        await self._say_never_hidden_in(incoming, by)
         folders: list[tuple[Path, Path]] = []
         for one in self.carried():
             if one.name not in manifest["carried"]:
@@ -763,11 +762,6 @@ class BackupService:
             "backup.restored", from_app_version=manifest["app_version"], carried=manifest["carried"]
         )
         return manifest
-
-    async def _say_never_hidden_in(self, incoming: Path, by: Viewer | None) -> None:
-        said_at = await gone_from_hidden.said_never_hidden(self._db)
-        if said_at is not None and by is not None:
-            await asyncio.to_thread(gone_from_hidden.say_in_a_copy, incoming, said_at, by.id)
 
     async def _settle(
         self,
