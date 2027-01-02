@@ -22,7 +22,7 @@ from sift.kernel.connections import BoundedProtocol
 from sift.kernel.db import DatabaseError, readers_for
 from sift.kernel.db_damage import DamageWatch
 from sift.kernel.hardware import HardwareReport
-from sift.kernel.jobs import BACKGROUND_PRIORITY, worker_pool
+from sift.kernel.jobs import BACKGROUND_PRIORITY, registry
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.holding import Pause
 from sift.kernel.jobs.rollup import Minute
@@ -209,7 +209,7 @@ def _capture_import_handlers(
     )
     monkeypatch.setattr(imports, "_archive_grouper", lambda *a: None)
 
-    saved = dict(worker_pool._HANDLERS)
+    saved = dict(registry._TYPES)
     try:
         imports.build_imports(
             None,  # type: ignore[arg-type]
@@ -232,8 +232,8 @@ def _capture_import_handlers(
             ),
         )
     finally:
-        worker_pool._HANDLERS.clear()
-        worker_pool._HANDLERS.update(saved)
+        registry._TYPES.clear()
+        registry._TYPES.update(saved)
     return caught
 
 

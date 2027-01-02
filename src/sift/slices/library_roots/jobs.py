@@ -32,7 +32,6 @@ from sift.kernel.jobs import (
 )
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.quiet_hours import AT_NOW
-from sift.kernel.jobs.registry import hands_out_walks, keep_a_worker_for
 from sift.kernel.jobs.tuning import CATCH_UP_PRIORITY
 from sift.kernel.log import get_logger, timing_hook
 from sift.kernel.seams import ReindexSeam, SettingsSeam
@@ -593,15 +592,15 @@ def register_handlers(
         name="Counting folder",
         family=Family.SCAN,
         alone=True,
+        has_its_worker=True,
     )
-    keep_a_worker_for(SCAN_COUNT)
     register_handler(
         LIBRARY_SCAN,
         scan_everything,
         name="Scanning every folder",
         family=Family.SCAN,
+        hands_out_walks=True,
     )
-    hands_out_walks(LIBRARY_SCAN)
     register_handler(
         RECONCILE,
         partial(reconcile, service=service),

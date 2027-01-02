@@ -52,25 +52,6 @@ from sift.kernel.jobs.queue import (
 from sift.kernel.jobs.queue_core import ASKED_AT, StoragesOf
 from sift.kernel.jobs.recovery import forget_in_hand, unless_refused, write_down_in_hand
 from sift.kernel.jobs.registry import (
-    _ALONE,
-    _BY_ITSELF,
-    _CARRIERS,
-    _COUNTS,
-    _EXCLUSIVE,
-    _FAMILIES,
-    _FOLLOWS,
-    _HANDLERS,
-    _HANDS_OUT_WALKS,
-    _HOLDS,
-    _KEEPS_URGENCY,
-    _KEPT_FOR,
-    _NAMES,
-    _NOT_GATED,
-    _OUTLIVES_ITS_FILE,
-    _TRAILS,
-    _UNLISTED,
-    _URGENCY,
-    _WATCHED,
     TRAILING_RANK,
     UNDECLARED_RANK,
     by_itself_job_types,
@@ -79,6 +60,7 @@ from sift.kernel.jobs.registry import (
     exclusive_job_types,
     family_of,
     gated_by_readiness,
+    handler_of,
     held_for,
     hold_on,
     in_claim_order,
@@ -128,26 +110,7 @@ log = get_logger(__name__)
 __all__ = [
     "TRAILING_RANK",
     "UNDECLARED_RANK",
-    "_ALONE",
-    "_BY_ITSELF",
-    "_CARRIERS",
-    "_COUNTS",
-    "_EXCLUSIVE",
-    "_FAMILIES",
-    "_FOLLOWS",
-    "_HANDLERS",
-    "_HANDS_OUT_WALKS",
-    "_HOLDS",
-    "_KEEPS_URGENCY",
-    "_KEPT_FOR",
-    "_NAMES",
-    "_NOT_GATED",
     "_NO_HANDLER",
-    "_OUTLIVES_ITS_FILE",
-    "_TRAILS",
-    "_UNLISTED",
-    "_URGENCY",
-    "_WATCHED",
     "Handler",
     "JobContext",
     "SystemCapabilities",
@@ -595,7 +558,7 @@ class WorkerPool:
             await self._queue.cancel(job.id)
             return None
 
-        handler = _HANDLERS.get(job.type)
+        handler = handler_of(job.type)
         if handler is None:
             await self._queue.fail(job.id, worker_id, _NO_HANDLER, permanent=True)
             return None

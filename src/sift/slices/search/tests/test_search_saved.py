@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from sift.kernel.config import get_settings
 from sift.kernel.ids import new_id
-from sift.kernel.jobs import worker_pool
+from sift.kernel.jobs import registry
 from sift.main import create_app
 from sift.slices.search.tests.conftest import (
     EPOCH,
@@ -86,7 +86,7 @@ def test_a_booted_application_indexes_the_library_it_finds(
     finally:
         get_settings.cache_clear()
 
-    worker_pool._HANDLERS.clear()
+    registry._TYPES.clear()
     monkeypatch.setenv("SIFT_DATA_DIR", str(tmp_path / "data"))
     get_settings.cache_clear()
     try:

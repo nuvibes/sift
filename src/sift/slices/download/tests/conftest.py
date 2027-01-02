@@ -17,7 +17,7 @@ from sift.kernel.content import ContentStore
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.ingress import IngressResult, Origin, verify_ingress
-from sift.kernel.jobs import JobContext, JobQueue, SystemCapabilities, worker_pool
+from sift.kernel.jobs import JobContext, JobQueue, SystemCapabilities
 from sift.kernel.jobs.workspaces import Workspaces
 from sift.main import create_app
 from sift.slices.auth.crypto import generate_master_key
@@ -27,6 +27,7 @@ from sift.slices.download.sources import cookie_health
 from sift.slices.download.sources.progress import Report, nowhere
 from sift.slices.download.sources.resolved import Fetched
 from sift.testing.fixtures import LibraryRoot, png_bytes
+from sift.testing.jobs import handled_by
 
 
 @pytest.fixture
@@ -45,7 +46,7 @@ def client(app: FastAPI) -> Iterator[TestClient]:
         async def noop(_ctx: object) -> None:
             return None
 
-        worker_pool._HANDLERS["download"] = noop
+        handled_by("download", noop)
         yield started
 
 

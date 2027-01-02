@@ -53,6 +53,7 @@ from sift.kernel.tests.jobs_helpers import (
 )
 from sift.testing.eventually import EVENTUALLY_SECONDS, HELD_SECONDS, until
 from sift.testing.fixtures import FakeClock
+from sift.testing.jobs import handled_by
 
 pytestmark = pytest.mark.usefixtures("clean_handlers")
 
@@ -84,7 +85,7 @@ async def wait_until(
 
 
 def _swap_handler(job_type: str, handler: Handler) -> None:
-    worker_pool._HANDLERS[job_type] = handler
+    handled_by(job_type, handler)
 
 
 @pytest.mark.integration
@@ -1105,7 +1106,7 @@ def test_what_the_registry_says_of_a_type_follows_its_latest_registration() -> N
     assert "pruning" in worker_pool.unlisted_job_types()
     assert "pruning" in worker_pool.exclusive_job_types()
 
-    del worker_pool._HANDLERS["pruning"]
+    del registry._TYPES["pruning"]
     register_handler("pruning", nothing, name="Pruning")
     assert "pruning" not in worker_pool.unlisted_job_types()
     assert "pruning" not in worker_pool.exclusive_job_types()

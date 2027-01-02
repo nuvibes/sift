@@ -369,7 +369,7 @@ async def test_the_shape_stored_on_performance_is_the_shape_each_queued_preview_
             return self.values[key]
 
     stored = Stored()
-    monkeypatch.setattr(registry, "_HANDLERS", {})
+    monkeypatch.setattr(registry, "_TYPES", {})
     wiring_imports._register_media(
         stored,  # type: ignore[arg-type]
         settings,

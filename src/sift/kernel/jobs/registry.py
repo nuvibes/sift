@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Mapping, Sequence
-from typing import TYPE_CHECKING, Any
+from dataclasses import KW_ONLY, dataclass
+from typing import TYPE_CHECKING, Any, Concatenate
 
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.queue import JobHeld
@@ -14,302 +15,173 @@ if TYPE_CHECKING:
 
 log = get_logger(__name__)
 
-_HANDLERS: dict[str, Handler] = {}
+
+@dataclass(frozen=True, slots=True)
+class JobType:
+    handler: Handler
+    _: KW_ONLY
+    name: str
+    family: Family = Family.OTHER
+    alone: bool = False
+    follows: str | None = None
+    trails: bool = False
+    counts: str | None = None
+    urgency: int | None = None
+    keeps_urgency: bool = False
+    needs_ready: bool = True
+    carries_products: bool = False
+    unlisted: bool = False
+    by_itself: bool = False
+    exclusive: bool = False
+    watched: bool = False
+    has_its_worker: bool = False
+    hands_out_walks: bool = False
+    outlives_its_file: bool = False
+    goes_with_its_folder: bool = False
+    unnamed_make: Callable[[], Awaitable[Sequence[str]]] | None = None
 
 
-_NAMES: dict[str, str] = {}
-
-_FAMILIES: dict[str, Family] = {}
-
-_FOLLOWS: dict[str, str] = {}
-
-_URGENCY: dict[str, int] = {}
-
-_KEEPS_URGENCY: set[str] = set()
-
-_NOT_GATED: set[str] = set()
-
-_CARRIERS: set[str] = set()
-
-_ALONE: set[str] = set()
-
-_EXCLUSIVE: set[str] = set()
-
-_WATCHED: set[str] = set()
-
-_KEPT_FOR: set[str] = set()
-
-_HANDS_OUT_WALKS: set[str] = set()
-
-_TRAILS: set[str] = set()
-
-_COUNTS: dict[str, str] = {}
-
-_UNLISTED: set[str] = set()
-
-_BY_ITSELF: set[str] = set()
-
-_OUTLIVES_ITS_FILE: set[str] = set()
+_TYPES: dict[str, JobType] = {}
 
 
-_GOES_WITH_ITS_FOLDER: set[str] = set()
+def _registering[**P](record: Callable[P, JobType]) -> Callable[Concatenate[str, P], None]:
+    def register(job_type: str, /, *args: P.args, **kwargs: P.kwargs) -> None:
+        one = record(*args, **kwargs)
+        _refuse_registration(job_type, one)
+        _TYPES[job_type] = one
+
+    return register
 
 
-_UNNAMED_MAKE: dict[str, Callable[[], Awaitable[Sequence[str]]]] = {}
+register_handler = _registering(JobType)
 
 
-def register_handler(
-    job_type: str,
-    handler: Handler,
-    *,
-    name: str,
-    family: Family = Family.OTHER,
-    alone: bool = False,
-    follows: str | None = None,
-    trails: bool = False,
-    counts: str | None = None,
-    urgency: int | None = None,
-    keeps_urgency: bool = False,
-    needs_ready: bool = True,
-    carries_products: bool = False,
-    unlisted: bool = False,
-    by_itself: bool = False,
-    exclusive: bool = False,
-    watched: bool = False,
-    outlives_its_file: bool = False,
-    goes_with_its_folder: bool = False,
-    unnamed_make: Callable[[], Awaitable[Sequence[str]]] | None = None,
-) -> None:
-    _refuse_registration(
-        job_type, name=name, follows=follows, unlisted=unlisted, by_itself=by_itself, trails=trails
-    )
-    _HANDLERS[job_type] = handler
-    _NAMES[job_type] = name
-    _FAMILIES[job_type] = family
-    _declare_claiming(
-        job_type,
-        follows=follows,
-        urgency=urgency,
-        keeps_urgency=keeps_urgency,
-        needs_ready=needs_ready,
-        carries_products=carries_products,
-        alone=alone,
-        watched=watched,
-        outlives_its_file=outlives_its_file,
-    )
-    _UNNAMED_MAKE.pop(job_type, None)
-    if unnamed_make is not None:
-        _UNNAMED_MAKE[job_type] = unnamed_make
-    _GOES_WITH_ITS_FOLDER.discard(job_type)
-    if goes_with_its_folder:
-        _GOES_WITH_ITS_FOLDER.add(job_type)
-    _declare_listing(
-        job_type,
-        trails=trails,
-        counts=counts,
-        unlisted=unlisted,
-        by_itself=by_itself,
-        exclusive=exclusive,
-    )
-
-
-def _refuse_registration(
-    job_type: str, *, name: str, follows: str | None, unlisted: bool, by_itself: bool, trails: bool
-) -> None:
-    if job_type in _HANDLERS:
+def _refuse_registration(job_type: str, one: JobType) -> None:
+    if job_type in _TYPES:
         raise ValueError(f"a handler for job type {job_type!r} is already registered")
-    if not name.strip():
+    if not one.name.strip():
         raise ValueError(f"job type {job_type!r} needs a name to show on screen")
-    if follows == job_type:
+    if one.follows == job_type:
         raise ValueError(f"job type {job_type!r} cannot follow itself")
-    if unlisted and by_itself:
+    if one.unlisted and one.by_itself:
         raise ValueError(
             f"job type {job_type!r} is either upkeep that is never listed or work that runs by"
             " itself, not both"
         )
-    if trails and follows is not None:
+    if one.trails and one.follows is not None:
         raise ValueError(
             f"job type {job_type!r} trails everything, so it follows nothing in particular"
         )
 
 
-def _declare_claiming(
-    job_type: str,
-    *,
-    follows: str | None,
-    urgency: int | None,
-    keeps_urgency: bool,
-    needs_ready: bool,
-    carries_products: bool,
-    alone: bool,
-    watched: bool,
-    outlives_its_file: bool,
-) -> None:
-    if follows is not None:
-        _FOLLOWS[job_type] = follows
-    else:
-        _FOLLOWS.pop(job_type, None)
-    if urgency is not None:
-        _URGENCY[job_type] = urgency
-    else:
-        _URGENCY.pop(job_type, None)
-    if keeps_urgency:
-        _KEEPS_URGENCY.add(job_type)
-    else:
-        _KEEPS_URGENCY.discard(job_type)
-    if needs_ready:
-        _NOT_GATED.discard(job_type)
-    else:
-        _NOT_GATED.add(job_type)
-    if carries_products:
-        _CARRIERS.add(job_type)
-    else:
-        _CARRIERS.discard(job_type)
-    if alone:
-        _ALONE.add(job_type)
-    else:
-        _ALONE.discard(job_type)
-    if watched:
-        _WATCHED.add(job_type)
-    else:
-        _WATCHED.discard(job_type)
-    if outlives_its_file:
-        _OUTLIVES_ITS_FILE.add(job_type)
-    else:
-        _OUTLIVES_ITS_FILE.discard(job_type)
+def _those(claim: Callable[[JobType], bool]) -> frozenset[str]:
+    return frozenset(job_type for job_type, one in _TYPES.items() if claim(one))
 
 
-def _declare_listing(
-    job_type: str,
-    *,
-    trails: bool,
-    counts: str | None,
-    unlisted: bool,
-    by_itself: bool,
-    exclusive: bool,
-) -> None:
-    if trails:
-        _TRAILS.add(job_type)
-    else:
-        _TRAILS.discard(job_type)
-    if counts is not None:
-        _COUNTS[job_type] = counts
-    else:
-        _COUNTS.pop(job_type, None)
-    if unlisted:
-        _UNLISTED.add(job_type)
-    else:
-        _UNLISTED.discard(job_type)
-    if by_itself:
-        _BY_ITSELF.add(job_type)
-    else:
-        _BY_ITSELF.discard(job_type)
-    if exclusive:
-        _EXCLUSIVE.add(job_type)
-    else:
-        _EXCLUSIVE.discard(job_type)
+def handler_of(job_type: str) -> Handler | None:
+    one = _TYPES.get(job_type)
+    return None if one is None else one.handler
 
 
 def registered_handlers() -> dict[str, Handler]:
-    return dict(_HANDLERS)
+    return {job_type: one.handler for job_type, one in _TYPES.items()}
 
 
 def registered_families() -> dict[str, Family]:
-    return dict(_FAMILIES)
+    return {job_type: one.family for job_type, one in _TYPES.items()}
 
 
 def counted_as(job_type: str) -> str:
-    return _COUNTS.get(job_type) or _NAMES.get(job_type, job_type)
+    one = _TYPES.get(job_type)
+    return job_type if one is None else one.counts or one.name
 
 
-def counted_alike(job_type: str) -> set[str]:
-    words = _COUNTS.get(job_type)
-    return {one for one, said in _COUNTS.items() if said == words and one != job_type}
+def counted_alike(job_type: str) -> frozenset[str]:
+    one = _TYPES.get(job_type)
+    if one is None or one.counts is None:
+        return frozenset()
+    return _those(lambda other: other.counts == one.counts) - {job_type}
 
 
-def registered_alone() -> set[str]:
-    return set(_ALONE)
+def registered_alone() -> frozenset[str]:
+    return _those(lambda one: one.alone)
 
 
 def gated_by_readiness(job_type: str) -> bool:
-    return job_type not in _NOT_GATED
+    one = _TYPES.get(job_type)
+    return one is None or one.needs_ready
 
 
 def unlisted_job_types() -> frozenset[str]:
-    return frozenset(_UNLISTED)
+    return _those(lambda one: one.unlisted)
 
 
 def by_itself_job_types() -> frozenset[str]:
-    return frozenset(_BY_ITSELF)
+    return _those(lambda one: one.by_itself)
 
 
 def exclusive_job_types() -> frozenset[str]:
-    return frozenset(_EXCLUSIVE)
+    return _those(lambda one: one.exclusive)
 
 
 def watched_job_types() -> frozenset[str]:
-    return frozenset(_WATCHED)
-
-
-def keep_a_worker_for(job_type: str) -> None:
-    _KEPT_FOR.add(job_type)
+    return _those(lambda one: one.watched)
 
 
 def kept_for_job_types() -> frozenset[str]:
-    return frozenset(_KEPT_FOR)
-
-
-def hands_out_walks(job_type: str) -> None:
-    _HANDS_OUT_WALKS.add(job_type)
+    return _those(lambda one: one.has_its_worker)
 
 
 def walk_giving_job_types() -> frozenset[str]:
-    return frozenset(_HANDS_OUT_WALKS)
+    return _those(lambda one: one.hands_out_walks)
 
 
 def outliving_job_types() -> frozenset[str]:
-    return frozenset(_OUTLIVES_ITS_FILE)
+    return _those(lambda one: one.outlives_its_file)
 
 
 def folder_job_types() -> frozenset[str]:
-    return frozenset(_GOES_WITH_ITS_FOLDER)
+    return _those(lambda one: one.goes_with_its_folder)
 
 
 def registered_product_carriers() -> frozenset[str]:
-    return frozenset(_CARRIERS)
+    return _those(lambda one: one.carries_products)
 
 
 async def made_by(job_type: str, named: Sequence[str]) -> tuple[str, ...]:
-    unnamed = _UNNAMED_MAKE.get(job_type)
-    if named or unnamed is None:
+    one = _TYPES.get(job_type)
+    if named or one is None or one.unnamed_make is None:
         return tuple(named)
     from sift.kernel.jobs.switchboard import one_reading
 
     try:
         async with one_reading():
-            return tuple(await unnamed())
+            return tuple(await one.unnamed_make())
     except Exception:
         log.exception("jobs.unnamed_products_unread", job_type=job_type)
         return ()
 
 
 async def products_of_job(job_type: str, payload: Mapping[str, Any]) -> tuple[str, ...] | None:
-    if job_type not in _CARRIERS:
+    one = _TYPES.get(job_type)
+    if one is None or not one.carries_products:
         return None
     named = payload.get("products")
-    return await made_by(job_type, [str(one) for one in named] if isinstance(named, list) else ())
+    return await made_by(job_type, [str(key) for key in named] if isinstance(named, list) else ())
 
 
 def registered_follows() -> dict[str, str]:
-    return dict(_FOLLOWS)
+    return {job_type: one.follows for job_type, one in _TYPES.items() if one.follows is not None}
 
 
 def registered_urgency(job_type: str) -> int | None:
-    return _URGENCY.get(job_type)
+    one = _TYPES.get(job_type)
+    return None if one is None else one.urgency
 
 
 def keeps_its_urgency(job_type: str) -> bool:
-    return job_type in _KEEPS_URGENCY
+    one = _TYPES.get(job_type)
+    return one is not None and one.keeps_urgency
 
 
 _HOLDS: dict[type[BaseException], float] = {}
@@ -336,16 +208,18 @@ TRAILING_RANK = UNDECLARED_RANK + 1
 
 
 def claim_rank(job_type: str) -> int:
-    if job_type in _TRAILS:
+    one = _TYPES.get(job_type)
+    if one is not None and one.trails:
         return TRAILING_RANK
-    if job_type not in _FOLLOWS:
+    follows = registered_follows()
+    if job_type not in follows:
         return UNDECLARED_RANK
     rank = 1
-    seen = _FOLLOWS[job_type]
-    while seen in _FOLLOWS:
-        seen = _FOLLOWS[seen]
+    seen = follows[job_type]
+    while seen in follows:
+        seen = follows[seen]
         rank += 1
-        if rank > len(_FOLLOWS):
+        if rank > len(follows):
             raise ValueError(f"the job types {job_type!r} follows run in a circle")
     return rank
 
@@ -355,12 +229,14 @@ def in_claim_order(job_types: Sequence[str]) -> list[str]:
 
 
 def family_of(job_type: str) -> Family:
-    return _FAMILIES.get(job_type, Family.OTHER)
+    one = _TYPES.get(job_type)
+    return Family.OTHER if one is None else one.family
 
 
 def registered_job_names() -> dict[str, str]:
-    return dict(_NAMES)
+    return {job_type: one.name for job_type, one in _TYPES.items()}
 
 
 def job_name(job_type: str) -> str:
-    return _NAMES.get(job_type, job_type)
+    one = _TYPES.get(job_type)
+    return job_type if one is None else one.name

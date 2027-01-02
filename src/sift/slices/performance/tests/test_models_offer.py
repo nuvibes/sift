@@ -582,7 +582,7 @@ def test_without_its_wiring_the_press_is_not_registered(
 ) -> None:
     from sift.kernel.jobs import registry
 
-    monkeypatch.setattr(registry, "_HANDLERS", {}, raising=False)
+    monkeypatch.setattr(registry, "_TYPES", {})
     jobs.register_handlers(settings=settings)
     assert models_offer.MODELS_ALL not in registry.registered_handlers()
 

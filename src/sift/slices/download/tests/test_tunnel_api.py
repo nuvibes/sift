@@ -12,11 +12,11 @@ from fastapi.testclient import TestClient
 
 from sift.kernel.config import get_settings
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
-from sift.kernel.jobs import worker_pool
 from sift.kernel.tunnels import TunnelError, TunnelView
 from sift.main import create_app
 from sift.slices.auth.crypto import generate_master_key
 from sift.testing.auth import establish_session
+from sift.testing.jobs import handled_by
 
 pytestmark = [pytest.mark.integration]
 
@@ -105,7 +105,7 @@ def client(app: FastAPI) -> Iterator[TestClient]:
         async def noop(_ctx: object) -> None:
             return None
 
-        worker_pool._HANDLERS["download"] = noop
+        handled_by("download", noop)
         yield started
 
 

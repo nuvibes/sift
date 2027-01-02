@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import asyncio
 import json
+from dataclasses import replace
 from pathlib import Path
 
 from sift.kernel.db import Database
+from sift.kernel.jobs import registry
+from sift.kernel.jobs.worker_pool import Handler
 
 _INSERT_JOB = """
 INSERT INTO jobs (id, parent_id, type, state, payload, error, created_at, updated_at, root_id)
@@ -16,6 +19,11 @@ VALUES (?, ?, ?, ?, ?, ?, unixepoch(), unixepoch(),
 
 _SET_ROLE = "UPDATE users SET role = ? WHERE id = ?"
 _SET_DISABLED = "UPDATE users SET disabled = ? WHERE id = ?"
+
+
+def handled_by(job_type: str, handler: Handler) -> None:
+    known = registry._TYPES.get(job_type) or registry.JobType(handler, name=job_type)
+    registry._TYPES[job_type] = replace(known, handler=handler)
 
 
 def _write(db_path: Path, sql: str, params: tuple[object, ...]) -> None:

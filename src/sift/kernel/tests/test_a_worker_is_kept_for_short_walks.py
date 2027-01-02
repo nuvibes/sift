@@ -19,7 +19,6 @@ from sift.kernel.jobs import (
 )
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.kept_workers import take_kept
-from sift.kernel.jobs.registry import hands_out_walks, keep_a_worker_for
 from sift.kernel.jobs.tuning import PRESSED_FILE_PRIORITY, WAITED_ON_PRIORITY
 from sift.kernel.tests.test_jobs_pool import wait_until
 
@@ -47,8 +46,14 @@ def work() -> Work:
     work = Work()
     register_handler("tool", work.long, name="Long work")
     register_handler("walk", work.walk, name="Walking", family=Family.SCAN)
-    register_handler("count", work.short, name="Counting", family=Family.SCAN, alone=True)
-    keep_a_worker_for("count")
+    register_handler(
+        "count",
+        work.short,
+        name="Counting",
+        family=Family.SCAN,
+        alone=True,
+        has_its_worker=True,
+    )
     return work
 
 
@@ -149,8 +154,9 @@ async def test_a_pressed_scan_of_every_folder_is_known_by_its_type(job_queue: Jo
         return None
 
     register_handler("asked", nothing, name="Asked for")
-    register_handler("every_folder", nothing, name="Every folder", family=Family.SCAN)
-    hands_out_walks("every_folder")
+    register_handler(
+        "every_folder", nothing, name="Every folder", family=Family.SCAN, hands_out_walks=True
+    )
     older = await job_queue.enqueue(
         "asked", {}, priority=PRESSED_FILE_PRIORITY, requested_by=None, at="now"
     )

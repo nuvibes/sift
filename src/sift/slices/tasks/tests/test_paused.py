@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from functools import partial
 from typing import Any
 
@@ -251,7 +252,8 @@ def test_a_task_a_person_is_watching_is_not_paused_with_the_rest(
 ) -> None:
     sign_in(client, "admin")
     _queue(client, [("dedup_scan", {})])
-    monkeypatch.setattr(registry, "_WATCHED", {"dedup_scan"})
+    scan = registry._TYPES["dedup_scan"]
+    monkeypatch.setitem(registry._TYPES, "dedup_scan", replace(scan, watched=True))
     client.post("/api/jobs/pause", json={})
 
     paused, _page = _said(client)

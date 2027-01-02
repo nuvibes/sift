@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from types import SimpleNamespace
 from typing import Any
 
@@ -68,7 +69,8 @@ async def test_files_still_to_be_read_are_another_pass_s_before_any_task_is_queu
     async def both() -> tuple[str, ...]:
         return ("faces", "meaning")
 
-    monkeypatch.setitem(registry._UNNAMED_MAKE, "identify_file", both)
+    identify = registry._TYPES["identify_file"]
+    monkeypatch.setitem(registry._TYPES, "identify_file", replace(identify, unnamed_make=both))
     reads: Any = SimpleNamespace(carriers=["identify_file"], lines=[])
     work = {
         "semantic_describe": KindOfWork(done=0, outstanding=0, failed=0, waiting=5, total=5),

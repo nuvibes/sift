@@ -42,6 +42,7 @@ from sift.slices.player.tests.conftest import (
     write,
 )
 from sift.testing.eventually import EVENTUALLY_SECONDS
+from sift.testing.jobs import handled_by
 
 pytestmark = [pytest.mark.integration]
 
@@ -525,7 +526,7 @@ def test_no_more_transcodes_run_at_the_same_time_than_this_machine_allows(
     asset_id = library.id_of("hevc")
     database = app.state.database
     running = peak = 0
-    plain = worker_pool._HANDLERS[TRANSCODE]
+    plain = worker_pool.registered_handlers()[TRANSCODE]
 
     async def asked_for() -> int:
         rows = await database.fetch_all("SELECT id FROM jobs WHERE type = 'transcode'")
@@ -543,7 +544,7 @@ def test_no_more_transcodes_run_at_the_same_time_than_this_machine_allows(
         finally:
             running -= 1
 
-    monkeypatch.setitem(worker_pool._HANDLERS, TRANSCODE, counted)
+    handled_by(TRANSCODE, counted)
     monkeypatch.setattr(service_module, "segments_at_once", lambda _encoder: 5)
     gives_up = time.monotonic() + EVENTUALLY_SECONDS
     with ThreadPoolExecutor(max_workers=5) as pool:

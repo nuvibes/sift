@@ -6,12 +6,13 @@ import pytest
 
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.db import Database
-from sift.kernel.jobs import JobContext, JobQueue, registry
+from sift.kernel.jobs import JobContext, JobQueue
 from sift.kernel.jobs import register_handler as register
 from sift.kernel.jobs.families import Family, pass_of
 from sift.kernel.jobs.ledger import CURRENT_FAMILY, Ledger, RunRecord
 from sift.kernel.jobs.worker_pool import WorkerPool
 from sift.kernel.tests.jobs_helpers import WORKER
+from sift.testing.jobs import handled_by
 
 pytestmark = pytest.mark.usefixtures("clean_handlers")
 
@@ -165,7 +166,7 @@ async def test_the_pool_tells_the_ledger_which_press_a_task_is_of(
             "generate_file", [{"asset_id": "a-1", "products": ["fingerprints"]}], priority=10
         )
 
-    monkeypatch.setitem(registry._HANDLERS, "generate", hands_out)
+    handled_by("generate", hands_out)
     top = await job_queue.enqueue("generate", {"products": ["fingerprints"]}, requested_by="user-1")
     pool = WorkerPool(job_queue, concurrency=1, ledger=book)
     page = await job_queue.claim(WORKER)

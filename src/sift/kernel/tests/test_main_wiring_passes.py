@@ -627,7 +627,7 @@ async def test_the_first_benchmark_reads_the_application_only_when_it_runs(
         handed.update(kwargs)
 
     monkeypatch.setattr(performance, "run_benchmark", run_benchmark)
-    await worker_pool._HANDLERS[performance.BENCHMARK](cast(Any, object()))
+    await worker_pool.registered_handlers()[performance.BENCHMARK](cast(Any, object()))
     with pytest.raises(RuntimeError, match="hardware"):
         await handed["in_force"]()
     [receipts] = undo

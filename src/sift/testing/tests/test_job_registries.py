@@ -22,7 +22,7 @@ def claimed():
     yield
 
 def test_claims(claimed):
-    assert "kept_apart" in worker_pool._HANDLERS
+    assert "kept_apart" in worker_pool.registered_handlers()
 """
 
 _CLAIMS_AGAIN = """
@@ -32,7 +32,7 @@ async def _nothing(job, context):
     return None
 
 def test_claims_again():
-    assert "kept_apart" not in worker_pool._EXCLUSIVE
+    assert "kept_apart" not in worker_pool.exclusive_job_types()
     worker_pool.register_handler("kept_apart", _nothing, name="Kept apart")
 """
 
@@ -89,5 +89,5 @@ def test_what_a_boot_claims_inside_the_keeping_is_gone_after_it() -> None:
 
     with job_registries_kept():
         worker_pool.register_handler("kept_apart", nothing, name="Kept apart", exclusive=True)
-    assert "kept_apart" not in worker_pool._HANDLERS
-    assert "kept_apart" not in worker_pool._EXCLUSIVE
+    assert "kept_apart" not in worker_pool.registered_handlers()
+    assert "kept_apart" not in worker_pool.exclusive_job_types()
