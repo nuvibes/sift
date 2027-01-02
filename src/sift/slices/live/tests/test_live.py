@@ -14,6 +14,7 @@ import pytest
 from fastapi import FastAPI, WebSocket, status
 from fastapi.testclient import TestClient
 from fastapi.websockets import WebSocketDisconnect
+from starlette.testclient import WebSocketTestSession
 
 from sift.kernel.access import Role, Viewer
 from sift.kernel.audience import EVERY_ADMIN, Audience
@@ -90,6 +91,14 @@ def only(user_id: str) -> Audience:
 def messages_waiting(socket: object) -> int:
     waiting: int = socket._send_rx.statistics().current_buffer_used  # type: ignore[attr-defined]
     return waiting
+
+
+def nothing_more_of_the_start(socket: WebSocketTestSession) -> None:
+    time.sleep(QUIET_SECONDS)
+    while waiting := messages_waiting(socket):
+        for _ in range(waiting):
+            socket.receive_json()
+        time.sleep(QUIET_SECONDS)
 
 
 def a_tag_there_to_share(client: TestClient) -> str:
@@ -372,7 +381,7 @@ def test_an_idle_connection_that_missed_nothing_is_sent_nothing(client: TestClie
     marker = client.get(STATE).json()["marker"]
 
     with client.websocket_connect(f"{STREAM}?since={marker}") as socket:
-        time.sleep(QUIET_SECONDS)
+        nothing_more_of_the_start(socket)
         sent = messages_waiting(socket)
 
     assert sent == 0
@@ -382,7 +391,7 @@ def test_a_first_connection_is_told_nothing_until_something_happens(client: Test
     guest_id = sign_in(client, "guest")
 
     with client.websocket_connect(STREAM) as socket:
-        time.sleep(QUIET_SECONDS)
+        nothing_more_of_the_start(socket)
         assert messages_waiting(socket) == 0, "a browser that had just loaded was told to re-read"
         bus_of(client).publish(only(guest_id), About.LIBRARY)
         assert socket.receive_json()["about"] == ["library"]
@@ -395,7 +404,7 @@ def test_a_guest_on_a_live_connection_is_not_told_what_only_an_admin_may_hear(
     marker = client.get(STATE).json()["marker"]
 
     with client.websocket_connect(f"{STREAM}?since={marker}") as socket:
-        time.sleep(QUIET_SECONDS)
+        nothing_more_of_the_start(socket)
         bus_of(client).publish(EVERY_ADMIN, About.JOBS)
         time.sleep(QUIET_SECONDS)
         heard = messages_waiting(socket)
@@ -408,7 +417,7 @@ def test_an_admin_on_a_live_connection_is_told_it(client: TestClient) -> None:
     marker = client.get(STATE).json()["marker"]
 
     with client.websocket_connect(f"{STREAM}?since={marker}") as socket:
-        time.sleep(QUIET_SECONDS)
+        nothing_more_of_the_start(socket)
         bus_of(client).publish(EVERY_ADMIN, About.JOBS)
 
         heard = socket.receive_json()
@@ -431,7 +440,7 @@ def test_an_old_count_told_with_the_last_word_is_put_right(
     sign_in(client, "admin")
     marker = client.get(STATE).json()["marker"]
     with client.websocket_connect(f"{STREAM}?since={marker}") as socket:
-        time.sleep(QUIET_SECONDS)
+        nothing_more_of_the_start(socket)
         bus_of(client).publish(EVERY_ADMIN, About.JOBS)
         time.sleep(2 * QUIET_SECONDS)
         heard = [socket.receive_json() for _ in range(messages_waiting(socket))]
@@ -467,7 +476,7 @@ def test_a_queue_that_cannot_be_read_holds_no_message_back(
     sign_in(client, "admin")
     marker = client.get(STATE).json()["marker"]
     with client.websocket_connect(f"{STREAM}?since={marker}") as socket:
-        time.sleep(QUIET_SECONDS)
+        nothing_more_of_the_start(socket)
         bus_of(client).publish(EVERY_ADMIN, About.JOBS)
         heard = socket.receive_json()
 
@@ -485,7 +494,7 @@ def test_a_command_from_a_phone_does_not_wait_for_the_count(client: TestClient) 
     marker = client.get(STATE).json()["marker"]
     press = RemoteCommand(id="c1", screen="s1", action=RemoteAction.MUTE, value=1)
     with client.websocket_connect(f"{STREAM}?since={marker}") as socket:
-        time.sleep(QUIET_SECONDS)
+        nothing_more_of_the_start(socket)
         asked.clear()
         (open_now,) = bus_of(client)._by_user[admin]
 
@@ -841,7 +850,7 @@ def test_a_guest_back_after_others_acted_is_not_told_to_read_again(client: TestC
     bus_of(client).publish(EVERY_ADMIN, About.JOBS)
 
     with client.websocket_connect(f"{STREAM}?since={since}") as socket:
-        time.sleep(QUIET_SECONDS)
+        nothing_more_of_the_start(socket)
         assert messages_waiting(socket) == 0, "a guest was repaired for what others were told"
 
     bus_of(client).publish(only(guest), About.LIBRARY)

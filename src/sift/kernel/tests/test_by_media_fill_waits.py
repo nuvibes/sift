@@ -28,9 +28,10 @@ async def _held(database: Database) -> tuple[str, int]:
     return str(row["upto"]), int(row["done"])
 
 
-async def test_a_library_with_no_marker_owes_no_fill(temp_db: Database) -> None:
+async def test_a_library_with_no_marker_owes_no_fill_and_no_check(temp_db: Database) -> None:
     assert await temp_db.fetch_all(bm.BY_MEDIA.sql(bm._HOLDS)) == []
     assert await bm.fill_owed(temp_db) is False
+    assert await bm.check_owed(temp_db) is False
 
 
 async def test_a_write_to_a_library_with_no_such_set_lands_and_asks_no_fill(
