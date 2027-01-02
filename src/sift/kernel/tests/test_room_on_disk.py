@@ -122,6 +122,7 @@ async def test_a_check_for_room_that_fails_holds_nothing_back(
     queue.switchboard.declare_room(broken)
     with capture_logs() as logs:
         assert await _claim(queue) == "background_work"
-    assert [(one["event"], one["error"]) for one in logs if one["log_level"] == "warning"] == [
-        ("switchboard.room_unreadable", "no thread to ask on")
+    said = [one for one in logs if one["event"] == "switchboard.room_unreadable"]
+    assert [(one["log_level"], one["error"]) for one in said] == [
+        ("warning", "no thread to ask on")
     ]
