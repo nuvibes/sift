@@ -270,3 +270,15 @@ async def test_a_change_that_ends_after_the_give_up_is_undone(
     await _until(lambda: said)
     assert said == ["storage.late_change_undone"]
     assert renamed.exists() and not here.exists()
+
+
+def test_a_drive_that_stopped_answering_is_refused_in_sifts_words() -> None:
+    with (
+        pytest.raises(storage_waits.DriveSilent) as refused,
+        storage_waits.said_when_silent(),
+    ):
+        raise lanes.StoppedAnswering(Path("there"), "there")
+    assert (refused.value.status, refused.value.told()) == (409, storage_waits.NOT_ANSWERING)
+
+    with storage_waits.said_when_silent():
+        pass

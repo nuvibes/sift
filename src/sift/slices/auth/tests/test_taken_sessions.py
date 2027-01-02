@@ -405,6 +405,23 @@ async def test_a_sign_in_from_no_known_device_ends_none_of_the_users_other_sessi
     assert await service.resolve_session_state(second.session_token) is not None
 
 
+async def test_a_link_whose_password_was_changed_before_it_signed_in_no_longer_works(
+    service: AuthService, auth_db: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    admin = await service.create_first_admin("kate", PASSWORD)
+    guest = await service.create_guest(Viewer(admin.user_id, Role.ADMIN), "visitor", PASSWORD_TWO)
+    link = (await service.invite(guest.id)).token
+    admit = service._admit
+
+    async def changed_meanwhile(row: Any, password: str, *args: Any, **kwargs: Any) -> Any:
+        await auth_db.execute("UPDATE users SET password_hash = 'x' WHERE id = ?", (guest.id,))
+        return await admit(row, password, *args, **kwargs)
+
+    monkeypatch.setattr(service, "_admit", changed_meanwhile)
+    with pytest.raises(NoSuchInvite):
+        await service.accept_invite(link, "Ch0sen-by-the-guest!7")
+
+
 async def test_a_guest_turned_off_while_their_link_set_the_password_is_not_signed_in(
     service: AuthService, auth_db: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:

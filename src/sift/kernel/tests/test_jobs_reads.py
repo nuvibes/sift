@@ -1538,3 +1538,4 @@ def test_types_counted_in_the_same_words_do_the_same_work() -> None:
     for job_type, words in (("one", "Things"), ("two", "Things"), ("three", "Others")):
         register_handler(job_type, nothing, name="Test job", counts=words)
     assert registry.counted_alike("one") == {"two"}
+    assert registry.counted_alike("a type nobody counts") == frozenset()
