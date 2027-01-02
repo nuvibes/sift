@@ -1,7 +1,8 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 
 import { api } from '$lib/api/client';
-import { Fields } from '$lib/entity/records.svelte';
+import { Fields, fields as shared } from '$lib/entity/records.svelte';
+import { saveSettings } from '$lib/settings-ui/settings';
 
 vi.mock('$lib/api/client', () => ({
 	api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), del: vi.fn() }
@@ -104,6 +105,17 @@ it("draws them once the switch is on, in the record's own order rather than in a
 	expect(fields.showEvery).toBe(true);
 	expect(fields.behindMore('person').map((one) => one.key)).toEqual(['details', 'eye_color']);
 	expect(fields.drawn('person').map((one) => one.key)).toEqual(['aliases', 'details', 'eye_color']);
+});
+
+it('follows the switch as it is saved, and nothing else that is', async () => {
+	await saveSettings({ 'records.show_every_field': true });
+	expect(shared.showEvery).toBe(true);
+
+	await saveSettings({ 'another.setting': false });
+	expect(shared.showEvery).toBe(true);
+
+	await saveSettings({ 'records.show_every_field': false });
+	expect(shared.showEvery).toBe(false);
 });
 
 it('keeps the registry when the preference cannot be read', async () => {

@@ -159,6 +159,24 @@ describe('work that arrives while the list is held', () => {
 
 		expect(order()).toEqual(['a', 'a1', 'b']);
 	});
+
+	it('is held again after the press while the focus is still in the list', async () => {
+		const { props, list, order } = render(jobs('a', 'b'));
+		const pressed = list.querySelector('li[data-id="a"]') as HTMLElement;
+		const drawn = () => new Promise((done) => requestAnimationFrame(done));
+
+		pressed.tabIndex = 0;
+		pressed.focus();
+		pressed.click();
+		await drawn();
+		props.items = jobs('b', 'a');
+		flushSync();
+		expect(order()).toEqual(['a', 'b']);
+
+		pressed.blur();
+		flushSync();
+		expect(order()).toEqual(['b', 'a']);
+	});
 });
 
 const Columned = DataRows as unknown as Component<{

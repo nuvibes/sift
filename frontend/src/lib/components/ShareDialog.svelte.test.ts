@@ -6,6 +6,7 @@ import { api } from '$lib/api/client';
 import type { Grant, ShareableUser, ShareTarget } from '$lib/library/sharing';
 import { ONE_GUEST_EACH } from '$lib/library/sharing-marks';
 import { ApiError } from '$lib/api/client';
+import { libraryChanges } from '$lib/library/changes.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
 import { wordsOf, type ToastPiece } from '$lib/components/common/toast-pieces';
 
@@ -792,6 +793,59 @@ describe('a site that holds Sites within it', () => {
 		await open([ADMIN, GUEST], [[]], [{ type: 'site', id: 's2', label: 'Solo Site' }]);
 
 		expect(panel()?.querySelector('.reaches')).toBeNull();
+	});
+});
+
+describe('a change of the library while the panel is open', () => {
+	const shared = (effect: Grant['effect']): Grant => ({
+		subject_user_id: 'u2',
+		username: 'sam',
+		effect,
+		created_at: 0,
+		direct: true,
+		through: []
+	});
+	const settle = async () => {
+		for (let turn = 0; turn < 6; turn += 1) {
+			await tick();
+			flushSync();
+		}
+	};
+	const elsewhere = async () => {
+		libraryChanges.changed();
+		await settle();
+	};
+
+	it('says what was shared elsewhere, and who has come since', async () => {
+		await open([ADMIN, GUEST], [[]]);
+		expect(standingShown()).toEqual(['Not shared']);
+
+		mocks.fetchUsers.mockResolvedValue([ADMIN, GUEST, { ...GUEST, id: 'u3', username: 'alex' }]);
+		mocks.fetchGrants.mockResolvedValue([shared('share')]);
+		await elsewhere();
+
+		expect(text()).toContain('alex');
+		expect(standingShown()).toEqual(['Shared', 'Not shared']);
+	});
+
+	it('drops what it read when it has been opened on something else meanwhile', async () => {
+		let land: (grants: Grant[]) => void = () => {};
+		mocks.fetchUsers.mockResolvedValue([ADMIN, GUEST]);
+		mocks.fetchGrants.mockResolvedValue([]);
+		host = document.createElement('div');
+		document.body.append(host);
+		const props = reactiveProps({ open: true, targets: [TARGET] });
+		mount(ShareDialog, { target: host, props });
+		await settle();
+
+		mocks.fetchGrants.mockImplementationOnce(() => new Promise((done) => (land = done)));
+		await elsewhere();
+		props.targets = [OTHER];
+		await settle();
+		land([shared('share')]);
+		await settle();
+
+		expect(standingShown()).toEqual(['Not shared']);
 	});
 });
 
