@@ -203,6 +203,17 @@ _WORKED_OUT = {
 }
 
 
+def _with_its_views(step: str, views: dict[str, str]) -> str:
+    written, ahead = [step], [step]
+    left = dict(views)
+    while ahead:
+        text = ahead.pop()
+        for name in set(re.findall(r"\w+", text)) & left.keys():
+            ahead.append(left.pop(name))
+            written.append(ahead[-1])
+    return "\n".join(written)
+
+
 async def test_no_trigger_indexes_a_table_for_a_row(tmp_path: Path) -> None:
     _statements()
     path = tmp_path / "library.sqlite3"
@@ -215,6 +226,9 @@ async def test_no_trigger_indexes_a_table_for_a_row(tmp_path: Path) -> None:
     tables, worked_out, read, unread = [], set(), 0, []
     connection = sqlite3.connect(path)
     try:
+        views = dict(
+            connection.execute("SELECT name, sql FROM sqlite_master WHERE type = 'view'").fetchall()
+        )
         for name, body in connection.execute(
             "SELECT name, substr(sql, instr(sql, 'BEGIN') + 5) FROM sqlite_master"
             " WHERE type = 'trigger'"
@@ -230,9 +244,12 @@ async def test_no_trigger_indexes_a_table_for_a_row(tmp_path: Path) -> None:
                     unread.append(f"{name}: {refused}")
                     continue
                 read += 1
+                written = _with_its_views(step, views)
                 for asked in filter(None, (_INDEXED.match(row[3]) for row in plan)):
                     said = asked.group(1)
-                    if re.search(rf"\)\s+(?:AS\s+)?{said}\b|\b{said}\s*\([^)]*\)\s+AS\s*\(", step):
+                    if re.search(
+                        rf"\)\s+(?:AS\s+)?{said}\b|\b{said}\s*\([^)]*\)\s+AS\s*\(", written
+                    ):
                         worked_out.add(said)
                     else:
                         tables.append(f"{name}: {asked.string}")

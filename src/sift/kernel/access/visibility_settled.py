@@ -5,6 +5,7 @@ from __future__ import annotations
 import functools
 import re
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from sift.kernel.access import (
@@ -16,6 +17,7 @@ from sift.kernel.access import (
     visibility_moving,
     visibility_newest,
     visibility_owing,
+    visibility_sources,
     visibility_sums,
     visibility_verdict,
 )
@@ -53,8 +55,6 @@ _DROP_ONE_VIEW = "DROP VIEW IF EXISTS visibility_recompute"
 
 RUN = "INSERT INTO visibility_step_<<STEP>> (user_id) VALUES (NULL)"
 RUN_USER = "INSERT INTO visibility_step_user (user_id) VALUES (<<USER>>)"
-THINGS, LINKS = "_things", "_links"
-PARTS = (THINGS, LINKS)
 
 CREATE = """
 CREATE TABLE IF NOT EXISTS visibility_decided (
@@ -176,12 +176,16 @@ TOUCH, ANSWERS, ROWS, FOLD, OWE, GOING = "touch", "answers", "rows", "fold", "ow
 TOUCH_CALL, ROWS_CALL = (RUN.replace("<<STEP>>", step) for step in (TOUCH, ROWS))
 
 FOLD_PAGE = "fold_page"
+RECORD = "record"
 
 # quirk: SQLite from 3.54 refuses a CTE in a program that already holds 1,000 cursors
-FOLD_READ, FOLD_ANSWERS = "fold_read", "fold_answers"
-ANSWERS_A_STEP = 12
+FOLD_ANSWERS = "fold_answers"
+ANSWERS_A_STEP = 30
 
-FOLD_BEFORE = "fold_before"
+READ = "read"
+CREATE_READ_STEP = (
+    "CREATE VIEW IF NOT EXISTS visibility_step_<<STEP>> (side) AS SELECT NULL WHERE 0"
+)
 
 OWED_FROM = 1_000
 LEFT_FROM = 250
@@ -195,6 +199,7 @@ _STAGED_FILES = "SELECT asset_id FROM visibility_pending"
 _STAGED_THERE = (
     "SELECT DISTINCT s.asset_id FROM visibility_pending s JOIN assets a ON a.id = s.asset_id"
 )
+_BEFORE, _NOW = 0, 1
 
 _STALE_MEMBERS = (
     "DELETE FROM visibility_members WHERE asset_id IN (SELECT asset_id FROM visibility_pending)"
@@ -215,18 +220,21 @@ _FILL_MOVED = (
 )
 _ANSWER_MOVED = "visibility_moved"
 CLEAR_MOVED = "DELETE FROM visibility_moved"
-_MOVED_READ = "SELECT asset_id FROM visibility_moved WHERE read = 1"
+_MOVED_READ = "SELECT DISTINCT asset_id FROM visibility_moved WHERE read = 1"
 _MOVED_READ_GO = "DELETE FROM visibility_moved WHERE read = 1"
 
 CREATE_READ = (
     "CREATE TABLE IF NOT EXISTS visibility_read (asset_id TEXT NOT NULL PRIMARY KEY) WITHOUT ROWID"
 )
 CLEAR_READ = "DELETE FROM visibility_read"
-_LIST_READ = (
-    "INSERT INTO visibility_read (asset_id) SELECT DISTINCT asset_id FROM visibility_members"
-    " WHERE side = 0 AND asset_id IN (<<ASSETS>>)"
+_READ_BEFORE = (
+    "SELECT DISTINCT asset_id FROM visibility_members WHERE side = 0 AND asset_id IN (<<ASSETS>>)"
 )
-_READ_LISTED = "SELECT asset_id FROM visibility_read"
+_LIST = "INSERT INTO visibility_read (asset_id) "
+_READ_LISTED = (
+    "INSERT INTO visibility_step_<<STEP>> (side) SELECT <<SIDE>>"
+    " WHERE EXISTS (SELECT 1 FROM visibility_read)"
+)
 _KIND_MOVED = (
     "INSERT INTO viewer_entity_counts (user_id, kind, object_id, permitted, concealed,"
     " permitted_bytes, concealed_bytes, permitted_ms, concealed_ms)<<SUMMED>>"
@@ -333,28 +341,25 @@ DUE_USERS = "SELECT DISTINCT user_id FROM visibility_owed WHERE owed = 0"
 
 DROP_USER_OWED = "DELETE FROM visibility_owed WHERE user_id = <<USER>>"
 
+_MARK = (
+    "EXISTS (SELECT 1 FROM visibility_members r"
+    " WHERE r.asset_id = <<ID>> AND r.side = 0 AND r.kind = <<KIND>>)"
+)
 _ARM = (
-    "SELECT m.asset_id, '<<KIND>>' AS kind, m.<<COLUMN>> AS object_id, <<N>> AS n,"
-    " <<BYTES>> AS bytes, <<MS>> AS ms FROM <<SOURCE>> m<<SIZED>>"
-    " WHERE m.asset_id IN (<<ASSETS>>) AND <<READ>> GROUP BY m.asset_id, m.<<COLUMN>>"
+    "SELECT <<DISTINCT>>m.asset_id, NEW.side, '<<KIND>>', m.<<COLUMN>>, <<N>>, <<BYTES>>, <<MS>>"
+    " FROM visibility_read f CROSS JOIN <<SOURCE>> m ON m.asset_id = f.asset_id<<SIZED>>"
+    " WHERE (<<MARK>>) = NEW.side<<GROUPED>>"
 )
 _FILE_ARM = (
-    "SELECT a.id AS asset_id, '' AS kind, '' AS object_id, 1 AS n,"
-    " COALESCE(a.size_bytes, 0) AS bytes, COALESCE(a.duration_ms, 0) AS ms"
-    " FROM assets a WHERE a.id IN (<<ASSETS>>) AND <<READ>>"
+    "SELECT a.id, NEW.side, '', '', 1, COALESCE(a.size_bytes, 0), COALESCE(a.duration_ms, 0)"
+    " FROM visibility_read f CROSS JOIN assets a ON a.id = f.asset_id WHERE (<<MARK>>) = NEW.side"
 )
 _MARK_ARM = (
-    "SELECT a.id, k.column1, '', 0, 0, 0 FROM assets a CROSS JOIN (VALUES <<MARKS>>) k"
-    " WHERE a.id IN (<<ASSETS>>) AND NOT EXISTS (SELECT 1 FROM visibility_members r"
-    " WHERE r.asset_id = a.id AND r.side = 0 AND r.kind = k.column1)"
-)
-_MARKED = (
-    "EXISTS (SELECT 1 FROM visibility_members r"
-    " WHERE r.asset_id = <<ID>> AND r.side = 0 AND r.kind = '#<<KIND>>')"
+    "SELECT f.asset_id, 0, k.column1, '', 0, 0, 0"
+    " FROM visibility_read f CROSS JOIN (VALUES <<MARKS>>) k WHERE NEW.side = 0 AND NOT <<MARK>>"
 )
 _READ_MEMBERS = (
-    "INSERT INTO visibility_members (asset_id, side, kind, object_id, n, bytes, ms)"
-    " SELECT asset_id, <<SIDE>>, kind, object_id, n, bytes, ms FROM (<<ARMS>>)"
+    "INSERT INTO visibility_members (asset_id, side, kind, object_id, n, bytes, ms) <<ARMS>>"
 )
 
 _ANY_MEMBERS = "(SELECT 1 FROM visibility_members LIMIT 1) g"
@@ -428,67 +433,78 @@ _PAIRS_MOVED = (
 )
 
 
-def _read_members(
-    kinds: Sequence[Counted], side: int, assets: str, own: frozenset[str], *, file: bool = True
-) -> str:
+def _marked(ident: str, kind: str) -> str:
+    return vt._filled(_MARK, ID=ident, KIND=kind)
 
-    def read(ident: str, kind: str) -> str:
-        marked = vt._filled(_MARKED, ID=ident, KIND=kind if kind in own else "")
-        return "NOT " + marked if side == 0 else marked
 
-    arms = [vt._filled(_FILE_ARM, READ=read("a.id", ""))] if file else []
-    for one in kinds:
+def _read_members(kinds: Sequence[Counted], own: frozenset[str], *, file: bool = False) -> str:
+    arms = [vt._filled(_FILE_ARM, MARK=_marked("f.asset_id", "'#'"))] if file else []
+    for one in map(visibility_sources.named, kinds):
         n = "1" if one.distinct else "COUNT(*)"
-        sized = " CROSS JOIN assets a ON a.id = m.asset_id" if one.sized else ""
+        once = one.distinct and not one.sized
         arms.append(
             vt._filled(
                 _ARM,
+                DISTINCT="DISTINCT " if once else "",
                 KIND=one.kind,
                 COLUMN=one.column,
                 SOURCE=one.source,
                 N=n,
                 BYTES=f"COALESCE(MAX(a.size_bytes), 0) * {n}" if one.sized else "0",
                 MS=f"COALESCE(MAX(a.duration_ms), 0) * {n}" if one.sized else "0",
-                SIZED=sized,
-                READ=read("m.asset_id", one.kind),
+                SIZED=" CROSS JOIN assets a ON a.id = m.asset_id" if one.sized else "",
+                MARK=_marked("m.asset_id", f"'#{one.kind if one.kind in own else ''}'"),
+                GROUPED="" if once else f" GROUP BY m.asset_id, m.{one.column}",
             )
         )
-    names = ([""] if file else []) + [one.kind for one in kinds if one.kind in own]
-    if side == 0 and names:
+    names = [""] if file else [one.kind for one in kinds if one.kind in own]
+    if names:
         marks = ", ".join(f"('#{name}')" for name in names)
-        arms.append(vt._filled(_MARK_ARM, MARKS=marks))
-    return vt._filled(_READ_MEMBERS, SIDE=str(side), ARMS=" UNION ALL ".join(arms)).replace(
-        ASSETS, assets
-    )
+        arms.append(vt._filled(_MARK_ARM, MARKS=marks, MARK=_marked("f.asset_id", "k.column1")))
+    return vt._filled(_READ_MEMBERS, ARMS=" UNION ALL ".join(arms))
+
+
+@dataclass(frozen=True)
+class _Group:
+    name: str
+    tables: frozenset[str]
+    kinds: tuple[Counted, ...]
+    moved: bool
+
+    @property
+    def with_the_file(self) -> bool:
+        return not self.tables and not self.moved
+
+
+def _groups(kinds: Sequence[Counted], pairs: Sequence[tuple[Counted, Counted]]) -> list[_Group]:
+    over = {table: {one.kind for one in some} for table, some in kinds_over(kinds, pairs).items()}
+    found: dict[tuple[bool, bool, frozenset[str]], list[Counted]] = {}
+    for one in kinds:
+        tables = frozenset(table for table, named in over.items() if one.kind in named)
+        moved = visibility_moving.moved_by([one])
+        found.setdefault((not tables, not moved, tables), []).append(one)
+    in_order = sorted(found, key=lambda key: (key[0], key[1], sorted(key[2])))
+    return [
+        _Group(f"{READ}_{at}", key[2], tuple(found[key]), not key[1])
+        for at, key in enumerate(in_order, 1)
+    ]
+
+
+def _listed(files: str, side: int, steps: Sequence[str] = (READ,)) -> list[str]:
+    read = [vt._filled(_READ_LISTED, STEP=step, SIDE=str(side)) for step in steps]
+    return [_LIST + files, *read, CLEAR_READ]
 
 
 def fold(
-    kinds: Sequence[Counted],
-    pairs: Sequence[tuple[Counted, Counted]],
-    assets: str,
-    *,
-    staying: bool = True,
-    paged: bool = False,
+    pairs: Sequence[tuple[Counted, Counted]], assets: str, *, staying: bool = True
 ) -> list[str]:
-
     paired = ", ".join(f"('{a.kind}', '{b.kind}')" for a, b in pairs)
     things, files = "m.kind != ''", "m.kind = ''"
-    own = _own(kinds, pairs)
-    head, _apart = split_kinds(kinds)
     made = [
         visibility_owing.gives_back(ASSETS),
         _FILL_MOVED,
-        RUN.replace("<<STEP>>", FOLD_READ),
-        *(
-            [
-                _LIST_READ,
-                *_each_part(FOLD_BEFORE),
-                _read_members(head, 1, _READ_LISTED, own),
-                CLEAR_READ,
-            ]
-            if staying
-            else []
-        ),
+        *_listed(_MOVED_READ, _BEFORE),
+        *(_listed(_READ_BEFORE, _NOW) if staying else []),
         vt._filled(_COUNTS_MOVED, SIDES=vt._filled(_SIDES, WHICH=things), MOVED=_MOVED),
         vt._filled(_PAIRS_MOVED, PAIR_SIDES=vt._filled(_PAIR_SIDES, PAIRED=paired)),
         vt._filled(_STATS_MOVED, SIDES=vt._filled(_SIDES, WHICH=files), MOVED=_MOVED),
@@ -509,29 +525,27 @@ _MOVED_BY = {
 }
 
 
-def _answers_moved(
-    kinds: Sequence[Counted], pairs: Sequence[tuple[Counted, Counted]], *, file: bool = True
-) -> list[str]:
+def _answers_moved(summed: Sequence[tuple[str, str]]) -> list[str]:
+    by_table: dict[str, list[str]] = {}
+    for table, one in summed:
+        by_table.setdefault(table, []).append(one)
     return [
-        _MOVED_BY[table].replace("<<SUMMED>>", summed)
-        for table, summed in visibility_sums.answers_summed(kinds, pairs, _ANSWER_MOVED, file=file)
+        _MOVED_BY[table].replace("<<SUMMED>>", " UNION ALL".join(some))
+        for table, some in by_table.items()
     ]
 
 
-def split_kinds(kinds: Sequence[Counted]) -> tuple[list[Counted], dict[str, list[Counted]]]:
+def split_kinds(kinds: Sequence[Counted]) -> tuple[list[Counted], ...]:
     from sift.kernel.access.visibility_by_link import KINDS as BY_LINK
     from sift.kernel.access.visibility_by_media import BY_COLUMN_KINDS
     from sift.kernel.access.visibility_by_thing import KINDS as BY_THING
 
     things = {*BY_THING, *BY_COLUMN_KINDS} - BY_LINK
-    return [one for one in kinds if one.kind not in things | BY_LINK], {
-        THINGS: [one for one in kinds if one.kind in things],
-        LINKS: [one for one in kinds if one.kind in BY_LINK],
-    }
-
-
-def _each_part(step: str) -> list[str]:
-    return [RUN.replace("<<STEP>>", step + part) for part in PARTS]
+    return (
+        [one for one in kinds if one.kind not in things | BY_LINK],
+        [one for one in kinds if one.kind in things],
+        [one for one in kinds if one.kind in BY_LINK],
+    )
 
 
 def kinds_over(
@@ -566,17 +580,10 @@ def moving_steps(
 ) -> list[tuple[str, list[str]]]:
     from sift.kernel.access import visibility as v
 
-    own = _own(kinds, pairs)
-    head, apart = split_kinds(kinds)
-    touch = [
-        _STALE_MEMBERS,
-        *_WAS_STAGED,
-        *_each_part(TOUCH),
-        _read_members(head, 0, _STAGED_THERE, own),
-        _DUE_NOW_BACK,
-        _DUE_NOW,
-        _RECORD,
-    ]
+    groups = _groups(kinds, pairs)
+    record = [_DUE_NOW_BACK, _DUE_NOW, _RECORD]
+    run_record = RUN.replace("<<STEP>>", RECORD)
+    touch = [_STALE_MEMBERS, *_WAS_STAGED, *_listed(_STAGED_THERE, _BEFORE), run_record]
     rows = [
         vt._CLEAR_PLACES,
         v._FILL_STAGED_PLACES,
@@ -587,40 +594,29 @@ def moving_steps(
     ]
     going = [
         vt._DELETE_STAGED,
-        *fold(kinds, pairs, _STAGED_FILES, staying=False),
+        *fold(pairs, _STAGED_FILES, staying=False),
         vt._CLEAR_PENDING,
     ]
-    alone = [
-        (
-            TOUCH + "_" + table,
-            [
-                _STALE_MEMBERS,
-                *(_WAS_STAGED if visibility_moving.moved_by(over) else ()),
-                _read_members(over, 0, _STAGED_THERE, own, file=False),
-                _DUE_NOW_BACK,
-                _DUE_NOW,
-                _RECORD,
-            ],
-        )
-        for table, over in sorted(kinds_over(kinds, pairs).items())
-    ]
-    answers = [_STALE_MEMBERS, _DUE_NOW_BACK, _DUE_NOW, _RECORD]
+    alone = []
+    for table, over in sorted(kinds_over(kinds, pairs).items()):
+        reads = [one.name for one in groups if table in one.tables]
+        was = _WAS_STAGED if visibility_moving.moved_by(over) else ()
+        body = [_STALE_MEMBERS, *was, *_listed(_STAGED_THERE, _BEFORE, reads), run_record]
+        alone.append((TOUCH + "_" + table, body))
+    answers = [_STALE_MEMBERS, *record]
     owe = [visibility_owing.takes_in("SELECT asset_id FROM visibility_pending"), _OWE]
     return [
         (TOUCH, touch),
+        (RECORD, record),
         (ANSWERS, answers),
         *alone,
         (ROWS, rows),
         (OWE, owe),
         (visibility_owing.CATCH_UP, list(visibility_owing.CATCH_UP_BODY)),
         (visibility_owing.TOTAL, list(visibility_owing.TOTAL_BODY)),
-        *(
-            (TOUCH + part, [_read_members(kept, 0, _STAGED_THERE, own, file=False)])
-            for part, kept in apart.items()
-        ),
+        *_read_steps(groups, _own(kinds, pairs)),
         *_fold_steps(kinds, pairs),
         (GOING, going),
-        *_was_steps(kinds, pairs),
         *visibility_moving.steps(),
     ]
 
@@ -628,63 +624,48 @@ def moving_steps(
 def _fold_steps(
     kinds: Sequence[Counted], pairs: Sequence[tuple[Counted, Counted]]
 ) -> list[tuple[str, list[str]]]:
-    own = _own(kinds, pairs)
-    head, apart = split_kinds(kinds)
-    parts = [
-        step
-        for part, kept in apart.items()
-        for step in (
-            (FOLD_READ + part, [_read_members(kept, 0, _MOVED_READ, own, file=False)]),
-            (FOLD_BEFORE + part, [_read_members(kept, 1, _READ_LISTED, own, file=False)]),
+    def moved(some: Sequence[Counted], of: Sequence[tuple[Counted, Counted]] = ()) -> list[str]:
+        named = visibility_sources.all_named(some)
+        return _answers_moved(
+            visibility_sums.answers_summed(named, of, _ANSWER_MOVED, file=bool(of))
         )
-    ]
+
+    by_size = sorted(kinds, key=lambda one: not one.sized)
     answers = [
-        (
-            f"{FOLD_ANSWERS}_{at // ANSWERS_A_STEP + 1}",
-            _answers_moved(kinds[at : at + ANSWERS_A_STEP], (), file=False),
-        )
-        for at in range(0, len(kinds), ANSWERS_A_STEP)
+        (f"{FOLD_ANSWERS}_{at // ANSWERS_A_STEP + 1}", moved(by_size[at : at + ANSWERS_A_STEP]))
+        for at in range(0, len(by_size), ANSWERS_A_STEP)
     ]
+    whole = [*(RUN.replace("<<STEP>>", step) for step, _moved in answers), *moved((), pairs)]
     return [
-        (FOLD_READ, [*_each_part(FOLD_READ), _read_members(head, 0, _MOVED_READ, own)]),
-        (
-            FOLD_ANSWERS,
-            [
-                *(RUN.replace("<<STEP>>", step) for step, _moved in answers),
-                *_answers_moved((), pairs),
-                CLEAR_MOVED,
-            ],
-        ),
+        (FOLD_ANSWERS, [*whole, CLEAR_MOVED]),
         *answers,
-        *parts,
-        (FOLD, [*_WAS_TOUCHED, *fold(kinds, pairs, _TOUCHED)]),
-        (FOLD_PAGE, [*_WAS_TOUCHED, *fold(kinds, pairs, _TOUCHED, paged=True)]),
+        (FOLD, [*_WAS_TOUCHED, *fold(pairs, _TOUCHED)]),
+        (FOLD_PAGE, [RUN_FOLD]),
     ]
 
 
 _WAS_STAGED = (visibility_moving.LIST_STAGED, visibility_moving.RUN_WAS)
 _WAS_TOUCHED = (visibility_moving.LIST_TOUCHED, visibility_moving.RUN_WAS)
+_RUN_READ = "INSERT INTO visibility_step_<<STEP>> (side) VALUES (<<SIDE>>)"
 
 
-def _was_steps(
-    kinds: Sequence[Counted], pairs: Sequence[tuple[Counted, Counted]]
-) -> list[tuple[str, list[str]]]:
-    own = _own(kinds, pairs)
-    head, apart = split_kinds(kinds)
-    listed, was = visibility_moving.LISTED, visibility_moving.WAS
-    read = [
-        *_each_part(was),
-        _read_members(visibility_moving.as_listed(head), 0, listed, own),
-    ]
+def _read_steps(groups: Sequence[_Group], own: frozenset[str]) -> list[tuple[str, list[str]]]:
+    def run(step: str, side: str) -> str:
+        return vt._filled(_RUN_READ, STEP=step, SIDE=side)
+
+    def was(group: _Group) -> str:
+        return visibility_moving.WAS + group.name.removeprefix(READ)
+
+    listed = visibility_moving.as_listed
+    then = [run(was(one) if one.moved else one.name, str(_BEFORE)) for one in groups]
     return [
-        (was, visibility_moving.was_body(read)),
-        *(
-            (
-                was + part,
-                [_read_members(visibility_moving.as_listed(kept), 0, listed, own, file=False)],
-            )
-            for part, kept in apart.items()
+        (READ, [run(one.name, "NEW.side") for one in groups]),
+        *((one.name, [_read_members(one.kinds, own, file=one.with_the_file)]) for one in groups),
+        (
+            visibility_moving.WAS,
+            visibility_moving.was_body([_LIST + visibility_moving.LISTED, *then, CLEAR_READ]),
         ),
+        *((was(one), [_read_members(listed(one.kinds), own)]) for one in groups if one.moved),
     ]
 
 
@@ -829,6 +810,8 @@ async def create_step_views(
             create = visibility_moving.CREATE_STEP if step in moved else _CREATE_STEP
             if step.startswith(visibility_hiding.STEP):
                 create = visibility_hiding.CREATE_STEP
+            if step == READ or step.startswith((READ + "_", visibility_moving.WAS + "_")):
+                create = CREATE_READ_STEP
             create = visibility_owing.CREATE_STEPS.get(step, create)
             kind = step.removeprefix(visibility_hiding.STEP)
             await connection.execute(vt._filled(create, STEP=step, KIND=kind))

@@ -147,7 +147,11 @@ _SINCE_LISTED = (
 )
 
 
-def _then(source: str, moves: str) -> str:
+REACH_THEN = vt._filled(_REACH_THEN, MOVES=SINCE_ANY)
+REACH_LISTED = vt._filled(_REACH_THEN, MOVES=_SINCE_LISTED)
+
+
+def _then(source: str, reach: str) -> str:
     file = _FILE.match(source)
     if file is None:  # pragma: no cover
         raise RuntimeError("a source a move changes names its file first")
@@ -175,7 +179,7 @@ def _then(source: str, moves: str) -> str:
 
     def reached(found: re.Match[str]) -> str:
         name = found.group(1)
-        return f"JOIN ({vt._filled(_REACH_THEN, MOVES=moves)}) {name} ON {name}.at = {since} AND "
+        return f"JOIN ({reach}) {name} ON {name}.at = {since} AND "
 
     for shape, written, holds in ((_FACT, fact, 1), (_UNDER, under, 1), (_REACHED, reached, 2)):
         made, times = shape.subn(written, made)
@@ -187,14 +191,22 @@ def _then(source: str, moves: str) -> str:
     return made
 
 
-def as_it_was(kinds: Sequence[Counted], moves: str = SINCE_ANY) -> list[Counted]:
+def as_it_was(kinds: Sequence[Counted]) -> list[Counted]:
     return [
-        replace(one, source=_then(one.source, moves)) if moved_by([one]) else one for one in kinds
+        replace(one, source=_then(one.source, REACH_THEN), moment="_then")
+        if moved_by([one])
+        else one
+        for one in kinds
     ]
 
 
 def as_listed(kinds: Sequence[Counted]) -> list[Counted]:
-    return as_it_was(kinds, _SINCE_LISTED)
+    return [
+        replace(one, source=_then(one.source, REACH_LISTED), moment="_listed")
+        if f"({SITE_REACH})" in one.source
+        else then
+        for one, then in zip(kinds, as_it_was(kinds), strict=True)
+    ]
 
 
 def moved_by(kinds: Sequence[Counted]) -> bool:

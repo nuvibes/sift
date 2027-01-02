@@ -449,13 +449,13 @@ async def test_the_version_24_step_calls_the_shared_parts_of_a_fold_and_keeps_ev
     temp_db: Database, world: World, actors: Actors, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     await hide(temp_db, "tag", world.tag, actors.guest.id)
-    shared = ["vis_recompute_fold_read", "vis_recompute_fold_answers"]
+    shared = ["vis_recompute_read", "vis_recompute_fold_answers"]
     assert shared == [
         "vis_recompute_" + step
-        for step in (visibility_settled.FOLD_READ, visibility_settled.FOLD_ANSWERS)
+        for step in (visibility_settled.READ, visibility_settled.FOLD_ANSWERS)
     ]
     async with temp_db.write() as connection:
-        await connection.execute("DROP TRIGGER vis_recompute_fold_read")
+        await connection.execute("DROP TRIGGER vis_recompute_read")
         await connection.execute("DROP TRIGGER vis_recompute_fold_answers")
     stored = await temp_db.fetch_all("SELECT * FROM viewer_entity_counts ORDER BY 1, 2, 3")
 

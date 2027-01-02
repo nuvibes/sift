@@ -40,6 +40,7 @@ class Counted:
     distinct: bool = False
     sized: bool = False
     also: tuple[Watched, ...] = ()
+    moment: str = ""
 
     def watched(self) -> tuple[Watched, ...]:
         return (Watched(self.table, self.update, self.keys), *self.also)

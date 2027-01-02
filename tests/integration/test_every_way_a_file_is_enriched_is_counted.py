@@ -55,12 +55,16 @@ async def test_a_started_application_holds_the_slices_triggers(
                     "SELECT tbl_name, sql FROM sqlite_schema WHERE type = 'trigger'"
                     " AND name LIKE 'vis_%'"
                 ).fetchall()
+                [[read]] = connection.execute(
+                    "SELECT sql FROM sqlite_schema WHERE name = 'visibility_of_enriched'"
+                ).fetchall()
     finally:
         get_settings.cache_clear()
     for table in (*visibility_by_link.SLICE_TABLES, "stash_boxes"):
         assert any(table == name for name, _sql in held), table
-    fold = [sql for _name, sql in held if "'enriched'" in sql]
-    assert any(all(way in sql for way in visibility_by_link.WAYS) for sql in fold)
+    counted = [sql for _name, sql in held if "'enriched'" in sql]
+    assert counted and all("visibility_of_enriched" in sql for sql in counted)
+    assert [way for way in visibility_by_link.WAYS if way not in read] == []
 
 
 @pytest.mark.parametrize("missing", visibility_by_link.SLICE_TABLES)

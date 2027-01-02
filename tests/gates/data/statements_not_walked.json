@@ -757,5 +757,8 @@
   "kernel.access.visibility_hiding select:sites": 2,
   "kernel.access.visibility_hiding select:song_files": 2,
   "kernel.access.visibility_hiding update:viewer_assets": 8
+ },
+ "the text of a view of what a reader is owed, run only inside the statements that name the view": {
+  "kernel.access.visibility_due select:visibility_owing": 2
  }
 }

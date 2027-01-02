@@ -19,8 +19,8 @@ SETTLED_BY = (
     "viewer_arrivals",
 )
 _PRESENT = (
-    "SELECT name FROM sqlite_master WHERE type = 'table'"
-    " AND name IN (SELECT value FROM json_each(?))"
+    "SELECT n.value FROM json_each(?) n"
+    " WHERE EXISTS (SELECT 1 FROM pragma_table_info(n.value, 'main'))"
 )
 _NAMED = json.dumps(SETTLED_BY)
 

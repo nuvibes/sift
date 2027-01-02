@@ -43,7 +43,8 @@ def heard(library: Library, monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
 
 def _of_the_schema(asked: list[str]) -> int:
-    return sum("sqlite_master" in one or "sqlite_schema" in one for one in asked)
+    of_it = ("sqlite_master", "sqlite_schema", "pragma_table")
+    return sum(any(name in one for name in of_it) for one in asked)
 
 
 async def test_a_connections_writes_read_the_schema_once_in_all(

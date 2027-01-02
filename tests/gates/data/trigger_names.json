@@ -280,6 +280,26 @@
     "vis_recompute_hide_photo_set",
     "vis_recompute_hide_site",
     "vis_recompute_hide_song",
-    "vis_recompute_hide_tag"
+    "vis_recompute_hide_tag",
+    "vis_recompute_record",
+    "vis_recompute_read",
+    "vis_recompute_read_1",
+    "vis_recompute_read_2",
+    "vis_recompute_read_3",
+    "vis_recompute_read_4",
+    "vis_recompute_read_5",
+    "vis_recompute_read_6",
+    "vis_recompute_read_7",
+    "vis_recompute_read_8",
+    "vis_recompute_read_9",
+    "vis_recompute_read_10",
+    "vis_recompute_read_11",
+    "vis_recompute_read_12",
+    "vis_recompute_read_13",
+    "vis_recompute_read_14",
+    "vis_recompute_was_1",
+    "vis_recompute_was_2",
+    "vis_recompute_was_3",
+    "vis_recompute_was_13"
   ]
 }

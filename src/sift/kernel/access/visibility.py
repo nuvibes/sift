@@ -22,7 +22,9 @@ from sift.kernel.access import (
     visibility_owing,
     visibility_panel,
     visibility_refill,
+    visibility_retired,
     visibility_settled,
+    visibility_sources,
     visibility_sums,
     visibility_triggers,
     visibility_walls,
@@ -135,7 +137,7 @@ log = get_logger(__name__)
 
 
 COMPONENT = "visibility"
-VERSION = 56
+VERSION = 57
 
 
 def _agree_on_keys(new: Watched) -> None:
@@ -156,6 +158,7 @@ def register_enriched(way: EnrichedWay, *, component: str) -> None:
     add_schema_dependency(COMPONENT, component)
     _built.cache_clear()
     _due_views.cache_clear()
+    _source_views.cache_clear()
 
 
 def register_counted(new: Counted, *, component: str) -> None:
@@ -169,6 +172,7 @@ def register_counted(new: Counted, *, component: str) -> None:
     add_schema_dependency(COMPONENT, component)
     _built.cache_clear()
     _due_views.cache_clear()
+    _source_views.cache_clear()
 
 
 _FILL_STAGED_PLACES = _filled(_PLACE_ROWS, PLACES=_STAGED_PLACES)
@@ -180,9 +184,7 @@ _INSERT_STAGED = _filled(_INSERT_ROWS, ROWS=_filled(_VERDICT_ROWS, PAIRS=_STAGED
 class _Recompute:
     taken: tuple[str, ...]
     given: tuple[str, ...]
-    fill_entity_counts: str
-    fill_pair_counts: str
-    fill_apart: tuple[tuple[str, str], ...]
+    fill_counts: tuple[str, ...]
     moving: tuple[tuple[str, tuple[str, ...]], ...] = ()
     version_13: bool = False
 
@@ -239,29 +241,46 @@ class _Recompute:
             _filled(_INSERT_USER_ROWS, USER=user),
             _CLEAR_PLACES,
             _filled(_USER_STATS, USER=user),
-            _filled(_filled(self.fill_entity_counts, SCOPE=_USER_SCOPE), USER=user),
-            *(
-                _filled(fill if self.version_13 else _RUN_USER_PART, USER=user, PART=part)
-                for part, fill in self.user_parts().items()
-            ),
-            *([] if self.version_13 else [visibility_newest.filled(user)]),
-            _filled(_filled(self.fill_pair_counts, SCOPE=_USER_SCOPE), USER=user),
+            *self.counted(user),
         ]
 
-    def user_parts(self) -> dict[str, str]:
-        return {part: _filled(fill, SCOPE=_USER_SCOPE) for part, fill in self.fill_apart}
+    def counted(self, user: str) -> list[str]:
+        fills = [_filled(one, SCOPE=_USER_SCOPE, USER=user) for one in self.fill_counts]
+        if self.version_13:
+            return fills
+        by_call = [_filled(_RUN_USER_PART, USER=user, PART=part) for part in _USER_PARTS]
+        return [fills[0], *by_call, visibility_newest.filled(user), fills[-1]]
+
+    def user_parts(self) -> list[tuple[str, list[str]]]:
+        fills = [_filled(one, SCOPE=_USER_SCOPE, USER="NEW.user_id") for one in self.fill_counts]
+        return [
+            ("user" + part, [fill]) for part, fill in zip(_USER_PARTS, fills[1:-1], strict=True)
+        ]
 
 
+_USER_PARTS = ("_things", "_links")
 _RUN_USER_PART = "INSERT INTO visibility_step_user<<PART>> (user_id) VALUES (<<USER>>)"
+_NAMES = re.compile(
+    r" AS (?:user_id|kind|object_id|kind_[ab]|id_[ab]|(?:permitted|concealed)\w*)\b"
+)
+
+
+def _user_fills(kinds: Sequence[Counted], pair_rows: str) -> tuple[str, ...]:
+    return (
+        *(
+            _filled(_FILL_ENTITY_COUNTS, ROWS=_every_kind_joined(_ENTITY_COUNT_ROWS_ONE, some))
+            for some in visibility_settled.split_kinds(kinds)
+        ),
+        _filled(_FILL_PAIR_COUNTS, ROWS=pair_rows),
+    )
 
 
 def _recompute_for(
     kinds: Sequence[Counted],
     pairs: Sequence[tuple[Counted, Counted]],
-    fill_entity_counts: str,
-    fill_pair_counts: str,
-    fill_apart: tuple[tuple[str, str], ...],
+    pair_rows: str,
 ) -> _Recompute:
+    fills = _user_fills(visibility_sources.all_named(kinds), pair_rows)
     return _Recompute(
         taken=(
             _STATS_TAKEN,
@@ -281,9 +300,7 @@ def _recompute_for(
             _CLEAR_PLACES,
             _CLEAR_PENDING,
         ),
-        fill_entity_counts=fill_entity_counts,
-        fill_pair_counts=fill_pair_counts,
-        fill_apart=fill_apart,
+        fill_counts=tuple(_NAMES.sub("", fill) for fill in fills),
         moving=visibility_settled.moving(kinds, pairs),
     )
 
@@ -309,24 +326,17 @@ class _Built:
 def _built() -> _Built:
     kinds = counted()
     rows = _every_kind_joined(_ENTITY_COUNT_ROWS_ONE, kinds)
-    head, apart = visibility_settled.split_kinds(kinds)
-    fill = _filled(_FILL_ENTITY_COUNTS, ROWS=_every_kind_joined(_ENTITY_COUNT_ROWS_ONE, head))
-    fill_apart = tuple(
-        (part, _filled(_FILL_ENTITY_COUNTS, ROWS=_every_kind_joined(_ENTITY_COUNT_ROWS_ONE, kept)))
-        for part, kept in apart.items()
-    )
     by_kind = {one.kind: one for one in kinds}
     pairs = tuple((by_kind[a], by_kind[b]) for a, b in PAIRED)
     pair_rows = " UNION ALL ".join(_each_pair(_PAIR_COUNT_ROWS_ONE, pairs))
     fill_pairs = _filled(_FILL_PAIR_COUNTS, ROWS=pair_rows)
-    recompute = _recompute_for(kinds, pairs, fill, fill_pairs, fill_apart)
+    recompute = _recompute_for(kinds, pairs, pair_rows)
+    version_13 = replace(recompute, version_13=True, fill_counts=_user_fills(kinds, pair_rows))
     triggers = (
         *visibility_triggers.build(recompute, kinds),
         *visibility_panel.SHELVES_EMPTIED_FIRST,
     )
-    version_13_triggers = tuple(
-        visibility_triggers.build(replace(recompute, version_13=True), kinds)
-    )
+    version_13_triggers = tuple(visibility_triggers.build(version_13, kinds))
     loop = by_kind[_LOOP_KIND]
     loop_pairs = tuple(pair for pair in pairs if loop in pair)
     fill_loop_counts = (
@@ -373,39 +383,7 @@ def triggers() -> tuple[tuple[str, str, str], ...]:
     return _built().triggers
 
 
-RETIRED_TRIGGERS = (
-    "vis_folders_name_before",
-    "vis_recompute_fold_before",
-    "vis_recompute_fold_answers_things",
-    "vis_recompute_take",
-    "vis_recompute_give",
-    "vis_stats_insert",
-    "vis_stats_delete",
-    "vis_stats_update",
-    "vis_accounts_platform",
-    "vis_platforms_parent",
-    "vis_acl_grants_insert_platform",
-    "vis_acl_grants_delete_platform",
-    "vis_acl_grants_update_platform",
-    "vis_platform_user_state_insert",
-    "vis_platform_user_state_delete",
-    "vis_platform_user_state_update",
-    "vis_accounts_site",
-    "vis_accounts_site_before",
-    "vis_accounts_delete_before",
-    "vis_asset_accounts_insert",
-    "vis_asset_accounts_insert_before",
-    "vis_asset_accounts_delete",
-    "vis_asset_accounts_delete_before",
-    "vis_asset_accounts_update",
-    "vis_asset_accounts_update_before",
-    *(
-        f"vis_{table}_{verb}{half}"
-        for table in ("asset_tags", "asset_people", "collection_items")
-        for verb in ("insert", "delete", "update")
-        for half in ("_plain", "")
-    ),
-)
+RETIRED_TRIGGERS = visibility_retired.TRIGGERS
 
 _FILL_EVERY_PLACE = _filled(_PLACE_ROWS, PLACES=_EVERY_USER_EVERY_PLACE)
 
@@ -424,6 +402,15 @@ def _due_views() -> tuple[tuple[str, str], ...]:
     pairs = [(by_kind[a], by_kind[b]) for a, b in PAIRED]
     own = visibility_settled._own(kinds, pairs)
     return tuple(visibility_due.views(kinds, pairs, own))
+
+
+@functools.cache
+def _source_views() -> tuple[tuple[str, str], ...]:
+    return tuple(visibility_sources.views(counted()))
+
+
+async def _write_source_views(connection: Connection) -> None:
+    await visibility_due.write_views(connection, _source_views(), visibility_sources.PREFIX)
 
 
 async def _drop_triggers(connection: Connection) -> None:
@@ -446,6 +433,7 @@ async def _create_triggers(connection: Connection) -> None:
     await connection.execute(visibility_settled.CREATE_READ)
     await connection.execute(visibility_hiding.CREATE)
     await visibility_moving.create(connection)
+    await _write_source_views(connection)
     await visibility_settled.create_step_views(connection, _built().triggers)
     for _name, _table, ddl in _built().triggers:
         await connection.execute(ddl)
@@ -631,7 +619,14 @@ def _steps() -> tuple[tuple[int, int, _Step], ...]:
         (53, 54, _alone(pass_over_copies_nobody_has)),
         (54, 55, _alone(list_no_file_for_a_show)),
         (55, 56, _alone(call_what_every_hide_does)),
+        (56, 57, _alone(name_what_a_kind_is_read_from)),
     )
+
+
+async def name_what_a_kind_is_read_from(connection: Connection) -> None:
+    await _drop_triggers(connection)
+    await _create_triggers(connection)
+    log.info("visibility.sources_named")
 
 
 async def call_what_every_hide_does(connection: Connection) -> None:
@@ -920,6 +915,9 @@ async def keep_true(connection: Connection) -> None:
     present = {str(row[0]): _body_of(str(row[1])) for row in rows}
     wanted = {name: _body_of(ddl) for name, _table, ddl in _built().triggers}
     missing = [name for name, body in wanted.items() if present.get(name) != body]
+    missing += await visibility_due.out_of_step(
+        connection, _source_views(), visibility_sources.PREFIX
+    )
     stale = sorted(name for name in present if name not in wanted)
     unknown = [name for name in stale if name not in RETIRED_TRIGGERS]
     if missing or stale:

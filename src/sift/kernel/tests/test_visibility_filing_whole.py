@@ -16,6 +16,7 @@ from sift.kernel.access import (
     visibility_deferred,
     visibility_due,
     visibility_refill,
+    visibility_sources,
 )
 from sift.kernel.db import Database, StatementRun, statement_budget
 from sift.kernel.db_writer import PagePacer
@@ -577,6 +578,7 @@ async def test_a_cover_is_picked_beside_a_filing_before_the_step_that_adds_the_m
         )
         await visibility._drop_triggers(connection)
         await visibility_due.write_views(connection, ())
+        await visibility_due.write_views(connection, (), visibility_sources.PREFIX)
         await connection.execute("DROP TABLE visibility_move")
         tables_held.forget(connection)
         await connection.execute("ALTER TABLE collection_items ADD COLUMN position INTEGER")

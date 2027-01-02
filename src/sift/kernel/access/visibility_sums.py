@@ -220,23 +220,21 @@ _SIZES = {
 }
 _KIND_SUMMED = (
     " SELECT d.user_id, '<<KIND>>', d.object_id, SUM(d.dn), SUM(d.dc), <<B>>, <<CB>>, <<MS>>,"
-    " <<CMS>> FROM (SELECT <<DISTINCT>>d.user_id, d.asset_id, d.dn, d.dc, d.size, d.time,"
+    " <<CMS>> FROM (SELECT <<DISTINCT>>d.user_id, d.asset_id, d.dn, d.dc,<<SIZED>>"
     " m.<<COLUMN>> AS object_id FROM <<ANSWER_MOVED>> d CROSS JOIN <<SOURCE>> m"
-    " ON m.asset_id = d.asset_id) d WHERE 1 = 1"
-    " GROUP BY d.user_id, d.object_id HAVING <<SUMS_MOVED>>"
+    " ON m.asset_id = d.asset_id) d GROUP BY d.user_id, d.object_id HAVING <<SUMS_MOVED>>"
 )
 _PAIR_SUMMED = (
     " SELECT d.user_id, '<<KIND_A>>', ma.<<COLUMN_A>>, '<<KIND_B>>', mb.<<COLUMN_B>>,"
     " SUM(d.dn), SUM(d.dc)"
     " FROM <<ANSWER_MOVED>> d CROSS JOIN <<TABLE_A>> ma ON ma.asset_id = d.asset_id"
     " CROSS JOIN <<TABLE_B>> mb ON mb.asset_id = d.asset_id"
-    " WHERE 1 = 1 GROUP BY d.user_id, ma.<<COLUMN_A>>, mb.<<COLUMN_B>>"
+    " GROUP BY d.user_id, ma.<<COLUMN_A>>, mb.<<COLUMN_B>>"
     " HAVING SUM(d.dn) != 0 OR SUM(d.dc) != 0"
 )
 _FILE_SUMMED = (
     " SELECT d.user_id, SUM(d.dn), SUM(d.dc), SUM(d.dn * d.size), SUM(d.dc * d.size)"
-    " FROM <<ANSWER_MOVED>> d WHERE 1 = 1"
-    " GROUP BY d.user_id HAVING <<SUMS_MOVED>>"
+    " FROM <<ANSWER_MOVED>> d GROUP BY d.user_id HAVING <<SUMS_MOVED>>"
 )
 
 
@@ -255,6 +253,7 @@ def answers_summed(
                 ANSWER_MOVED=moved,
                 SUMS_MOVED=_SUMS_MOVED if one.sized else _COUNTS_MOVED_ONLY,
                 DISTINCT="DISTINCT " if one.distinct else "",
+                SIZED=" d.size, d.time," if one.sized else "",
                 KIND=one.kind,
                 COLUMN=one.column,
                 SOURCE=one.source,

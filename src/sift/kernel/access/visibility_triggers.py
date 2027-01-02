@@ -778,13 +778,6 @@ def user_step(halves: _Recompute) -> list[str]:
     ]
 
 
-def user_part_steps(halves: _Recompute) -> list[tuple[str, list[str]]]:
-    return [
-        ("user" + part, [fill.replace("<<USER>>", "NEW.user_id")])
-        for part, fill in halves.user_parts().items()
-    ]
-
-
 LARGE_LIBRARY = "((SELECT COUNT(*) FROM (SELECT 1 FROM assets LIMIT <<N>>)) >= <<N>>)".replace(
     "<<N>>", str(visibility_deferred.DEFER_FROM)
 )
@@ -862,7 +855,7 @@ def build(halves: _Recompute, watched: Sequence[Counted]) -> list[tuple[str, str
         made.append(_on_table("vis_filing_folded", folded))
         for step, body in (
             ("user", user_step(halves)),
-            *user_part_steps(halves),
+            *halves.user_parts(),
             (visibility_refill.STEP, list(visibility_refill.STEP_BODY)),
             (visibility_owing.STEP, list(visibility_owing.STEP_BODY)),
             (visibility_deferred.WITHDRAW, list(visibility_deferred.WITHDRAW_BODY)),

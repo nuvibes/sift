@@ -629,7 +629,8 @@ def test_no_step_can_be_entered_while_it_runs() -> None:
         return seen
 
     moving = {"vis_recompute_" + step for step in (*visibility_moving.MOVED.values(), "was")}
-    moving |= {"vis_recompute_was_things", "vis_recompute_fold", "vis_recompute_fold_page"}
+    moving |= {name for name in writes if name.startswith("vis_recompute_was_")}
+    moving |= {"vis_recompute_read", "vis_recompute_fold", "vis_recompute_fold_page"}
     assert moving <= set(writes)
     again = sorted(name for name in moving if name in reached(name))
     assert again == [], f"{again} can be reached from inside itself, and would be passed over"
@@ -758,7 +759,7 @@ async def test_a_library_at_version_thirty_six_takes_the_recorded_moves_without_
         for table in ("visibility_move", "visibility_move_files", "visibility_was_list"):
             # nosemgrep: sift-no-string-built-sql
             await connection.execute("DROP TABLE " + table)
-        for step in ("was", "was_things", *visibility_moving.MOVED.values()):
+        for step in ("was", *visibility_moving.MOVED.values()):
             # nosemgrep: sift-no-string-built-sql
             await connection.execute("DROP VIEW visibility_step_" + step)
         await connection.execute("DELETE FROM viewer_stats")

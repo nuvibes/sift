@@ -349,31 +349,22 @@ async def test_a_library_at_version_thirty_four_takes_the_owed_moves_without_a_r
         assert not await connection.execute_fetchall("SELECT 1 FROM viewer_stats")
     built = {name: ddl for name, _table, ddl in visibility.triggers()}
     assert set(present) == set(built)
-    assert "visibility_step_fold_read" in present["vis_recompute_fold_page"]
-
-
-async def test_a_page_of_owed_files_reads_their_members_on_the_key(
-    temp_db: Database, world: World
-) -> None:
-    await _members_read_on_the_key(temp_db, "_fold_page")
+    assert "visibility_step_read" in present["vis_recompute_fold"]
+    assert "visibility_step_fold (" in present["vis_recompute_fold_page"]
 
 
 async def test_a_write_folds_its_own_files_on_the_key_whatever_else_is_owed(
     temp_db: Database, world: World
 ) -> None:
-    await _members_read_on_the_key(temp_db, "_fold")
-
-
-async def _members_read_on_the_key(database: Database, fold: str) -> None:
-    body = next(ddl for name, _table, ddl in visibility.triggers() if name.endswith(fold))
+    body = next(ddl for name, _table, ddl in visibility.triggers() if name.endswith("_fold"))
     statements = body.split(" BEGIN\n", 1)[1].rsplit(";\nEND", 1)[0].split(";\n")
     reading = [
         one
         for one in statements
         if one.startswith(("INSERT INTO visibility_read", "DELETE FROM visibility_members"))
     ]
-    assert len(reading) == 2
+    assert len(reading) == 3
     for statement in reading:
         # nosemgrep: sift-no-string-built-sql
-        plan = await database.fetch_all("EXPLAIN QUERY PLAN " + statement)
+        plan = await temp_db.fetch_all("EXPLAIN QUERY PLAN " + statement)
         assert not [row for row in plan if "SCAN visibility_members" in str(row["detail"])]
