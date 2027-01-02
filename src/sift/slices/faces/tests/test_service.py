@@ -1347,6 +1347,47 @@ async def test_a_face_set_aside_stays_set_aside_when_its_file_is_scanned_again(
     assert all(track.person_id is None for track in held)
 
 
+async def test_one_face_set_aside_out_of_a_group_stays_aside_when_its_file_is_scanned_again(
+    service: FaceService,
+    store: Store,
+    clip: Ingested,
+    other_clip: Ingested,
+    detector: FakeDetector,
+    recognizer: FakeRecognizer,
+) -> None:
+    await _two_files_of_one_stranger(service, detector, recognizer, clip, other_clip)
+    await service.regroup()
+    pile_id = str((await store.piles(PileStatus.OPEN))[0]["id"])
+    aside = (await store.tracks_of(clip.asset.id))[0].id
+    moved = str(await service.set_aside([aside]))
+    assert moved != pile_id
+
+    await service.scan(clip.asset.id)
+
+    held = await store.pile_tracks(moved)
+    assert [track.asset_id for track in held] == [clip.asset.id], "the next scan brought it back"
+    assert [str(row["id"]) for row in await store.piles(PileStatus.IGNORED)] == [moved]
+
+
+async def test_a_face_set_aside_after_it_was_grouped_by_hand_stays_aside(
+    service: FaceService,
+    store: Store,
+    clip: Ingested,
+    other_clip: Ingested,
+    detector: FakeDetector,
+    recognizer: FakeRecognizer,
+) -> None:
+    await _two_files_of_one_stranger(service, detector, recognizer, clip, other_clip)
+    one, other = [(await store.tracks_of(file.asset.id))[0].id for file in (clip, other_clip)]
+    grouped = str(await service.move_faces([one, other], None))
+    moved = str(await service.set_aside([one]))
+
+    await service.scan(clip.asset.id)
+
+    assert [track.asset_id for track in await store.pile_tracks(moved)] == [clip.asset.id]
+    assert [track.id for track in await store.pile_tracks(grouped)] == [other]
+
+
 async def test_bringing_a_pile_back_stops_it_setting_itself_aside_at_the_next_scan(
     service: FaceService,
     store: Store,

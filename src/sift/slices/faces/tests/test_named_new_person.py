@@ -13,6 +13,7 @@ from sift.slices.faces.tests.test_routes import (  # noqa: F401
     app,
     client,
     db_path,
+    make_pile,
     scene,
     sign_in,
     turn_on,
@@ -64,6 +65,23 @@ def test_undo_removes_the_person_the_naming_made(client: TestClient, scene: Scen
     )
     assert _read(client, "SELECT COUNT(*) FROM people WHERE id = ?", person) == [(0,)]
     assert _read(client, "SELECT person_id FROM face_tracks WHERE id = ?", scene.track) == [(None,)]
+
+
+def test_undo_removes_the_person_the_naming_of_a_whole_group_made(
+    client: TestClient,  # noqa: F811
+    scene: Scene,  # noqa: F811
+) -> None:
+    turn_on(client)
+    sign_in(client)
+    make_pile(client, scene)
+    named = {"track_ids": [scene.track], "name": "Bryn Calloway", "whole_group": True}
+    answer = client.post("/api/faces/name", json=named).json()
+    assert answer["changed"] == 1 and answer["person_id"] != scene.person
+
+    undone = client.post(f"/api/workbench/decisions/{answer['decision_id']}/undo", json={})
+
+    assert undone.status_code == 200
+    assert _read(client, "SELECT COUNT(*) FROM people WHERE id = ?", answer["person_id"]) == [(0,)]
 
 
 def test_undo_leaves_a_person_something_else_was_put_on_and_says_so(
