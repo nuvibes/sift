@@ -231,6 +231,11 @@
 		color: var(--sift-bad-text);
 	}
 
+	:global(.ui-menu .item.destructive[data-highlighted]) {
+		background: var(--sift-bad-bg);
+		color: var(--sift-bad-text);
+	}
+
 	:global(.ui-menu .arrow) {
 		display: inline-flex;
 		margin-inline-start: auto;
@@ -248,5 +253,9 @@
 		contain: inline-size;
 		font: var(--text-label);
 		color: var(--sift-ink-3);
+	}
+
+	:global(.ui-menu .item[data-highlighted]) .note {
+		color: var(--sift-ink);
 	}
 </style>

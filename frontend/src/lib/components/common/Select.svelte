@@ -660,6 +660,11 @@
 		font: var(--text-body-sm);
 	}
 
+	:global(.ui-select-item[data-highlighted]) .ui-select-item-note,
+	:global(.ui-select-item[data-highlighted]) .ui-select-item-detail {
+		color: var(--sift-ink);
+	}
+
 	.ui-select-filter {
 		padding: var(--space-2);
 		margin-block-end: var(--space-1);
@@ -669,6 +674,10 @@
 	:global(.ui-select-more) {
 		color: var(--sift-ink-2);
 		font: var(--text-body-sm);
+	}
+
+	:global(.ui-select-more[data-highlighted]) {
+		color: var(--sift-ink);
 	}
 
 	.ui-select-none {

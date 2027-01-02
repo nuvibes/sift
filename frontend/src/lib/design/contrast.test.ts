@@ -228,8 +228,8 @@ const PAIRS: Pair[] = [
 	{
 		front: '--sift-bad-text',
 		back: '--sift-surface-3',
-		floor: ELEMENT,
-		why: 'the border of a field in error'
+		floor: TEXT,
+		why: '"Delete" in a menu, and the border of a field in error'
 	},
 	{
 		front: '--sift-surface-1',
@@ -693,6 +693,101 @@ describe('every colour pair the components actually draw', () => {
 		const pairs = drawn();
 		expect(pairs.length).toBeGreaterThan(20);
 		expect(pairs.some(({ front }) => front === '--destructive-foreground')).toBe(true);
+	});
+});
+
+describe('the words of a row that lights up', () => {
+	const COMMON = resolve(HERE, '..', 'components', 'common');
+	const LIT = '[data-highlighted]';
+
+	const LISTS = [
+		{
+			file: 'ContextMenuItem.svelte',
+			ground: ['ContextMenu.svelte', '.ui-menu'],
+			row: '.item',
+			words: ['.item', '.item.destructive', '.note']
+		},
+		{
+			file: 'Select.svelte',
+			ground: ['Select.svelte', '.ui-select-content'],
+			row: '.ui-select-item',
+			words: [
+				'.ui-select-item',
+				'.ui-select-item-note',
+				'.ui-select-item-detail',
+				'.ui-select-more'
+			]
+		},
+		{
+			file: 'SuggestInput.svelte',
+			ground: ['SuggestInput.svelte', '.ui-combobox-content'],
+			row: '.ui-combobox-item',
+			words: ['.ui-combobox-item']
+		},
+		{
+			file: 'RatingChoices.svelte',
+			ground: ['ContextMenu.svelte', '.ui-menu'],
+			row: '.choice',
+			words: ['.choice']
+		}
+	] as const;
+
+	const MARKS_ONLY = ['Scroller.svelte'];
+
+	const painted = (file: string, property: string): Map<string, string> => {
+		const found = new Map<string, string>();
+		const style = readFileSync(join(COMMON, file), 'utf8').split('<style>')[1] ?? '';
+		for (const block of style.replace(/\/\*[\s\S]*?\*\//g, ' ').matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+			const token = new RegExp(`(?<![-\\w])${property}:\\s*var\\((--[\\w-]+)\\)\\s*;`).exec(
+				block[2]
+			);
+			if (!token) continue;
+			for (const one of block[1].split(',')) {
+				const selector = one.replace(/:global\(([^()]*)\)/g, '$1').trim();
+				found.set(selector.replace(/^\.ui-menu (?=\S)/, ''), token[1]);
+			}
+		}
+		return found;
+	};
+
+	const needed = (found: string | undefined, what: string): string => {
+		if (!found) throw new Error(`nothing says ${what} any more`);
+		return found;
+	};
+
+	it.each(BASES)('read on %s, at rest and under the pointer', (base) => {
+		const variables = variablesFor(base, 'blue');
+		const faint: string[] = [];
+		for (const { file, ground, row, words } of LISTS) {
+			const under = needed(
+				painted(ground[0], 'background').get(ground[1]),
+				`what ${ground[1]} lies on`
+			);
+			const list = colourOf(under, variables);
+			const [inks, backs] = [painted(file, 'color'), painted(file, 'background')];
+			const lights = needed(backs.get(row + LIT), `how ${row} lights up`);
+			for (const word of words) {
+				const rests = needed(inks.get(word), `the colour of ${word}`);
+				const lit = inks.get(word + LIT) ?? inks.get(`${row}${LIT} ${word}`) ?? rests;
+				const light = colourOf(backs.get(word + LIT) ?? lights, variables);
+				for (const [when, ink, back] of [
+					['at rest', rests, list],
+					['under the pointer', lit, composite(light, list)]
+				] as const) {
+					const ratio = contrastRatio(colourOf(ink, variables), back);
+					if (ratio < TEXT) faint.push(`${file} ${word} ${when}: ${ink} is ${ratio.toFixed(2)}:1`);
+				}
+			}
+		}
+		expect(faint).toEqual([]);
+	});
+
+	it('are measured in every list that lights a row', () => {
+		const lighting = componentSources()
+			.filter(({ text }) => text.includes('var(--menu-row-highlight)'))
+			.map(({ path }) => path.split(/[\\/]/).pop());
+		expect(lighting.sort()).toEqual([...LISTS.map(({ file }) => file), ...MARKS_ONLY].sort());
+		expect(colourOf('--menu-row-highlight', variablesFor('midnight', 'blue')).a).toBeGreaterThan(0);
 	});
 });
 
