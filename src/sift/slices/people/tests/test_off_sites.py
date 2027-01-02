@@ -184,6 +184,7 @@ async def test_a_receipt_taken_back_while_the_press_runs_is_left_and_another_beg
 ) -> None:
     monkeypatch.setattr(service_files, "PAGE_FIRST", 2)
     monkeypatch.setattr(service_files, "PAGE_MOST", 2)
+    monkeypatch.setattr(service_files, "PRESS_HOLD_TARGET_MS", 60_000.0)
     admin = await create_user(temp_db, Role.ADMIN)
     off = OffSites(temp_db, access, recorder=WorkbenchStore(temp_db), touched=_Told())
     files = await some_files(temp_db, 4)
